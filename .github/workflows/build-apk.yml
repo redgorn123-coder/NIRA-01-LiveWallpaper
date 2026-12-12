@@ -1,4 +1,4 @@
-name: Build NIRA 01 Live Wallpaper APK
+name: Build NIRA 01 Live Wallpaper APK (V2.0.0)
 
 on:
   push:
@@ -24,22 +24,43 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Unzip project and copy MP4 videos
+      - name: Unzip V2.0 project and bundle Modular Stage & Character assets (Zero MP4)
         run: |
           set -e
           rm -rf build_src
           ZIP_FILE="NIRA_01_LiveWallpaper_APK_Project.zip"
-          [ -f "$ZIP_FILE" ] || ZIP_FILE="NIRA_01_LiveWallpaper_APK_Project_V1.1.zip"
+          [ -f "$ZIP_FILE" ] || ZIP_FILE="NIRA_01_LiveWallpaper_APK_Project_V2.0.zip"
           test -f "$ZIP_FILE"
           unzip -o "$ZIP_FILE" -d build_src
-          mkdir -p build_src/app/src/main/assets/videos
-          find . -maxdepth 2 -type f \( -iname "*.mp4" -o -iname "*.m4v" \) -not -path "./build_src/*" -print0 | while IFS= read -r -d '' f; do
-            base=$(basename "$f" | tr '[:upper:]' '[:lower:]')
-            cp -f "$f" "build_src/app/src/main/assets/videos/$base"
-          done
-          ls -lh build_src/app/src/main/assets/videos
 
-      - name: Build Debug APK
+          # Ensure zero legacy MP4 videos are bundled in V2.0.0
+          rm -rf build_src/app/src/main/assets/videos
+          mkdir -p build_src/app/src/main/assets/stages
+          mkdir -p build_src/app/src/main/assets/characters/nira_01
+          mkdir -p build_src/app/src/main/assets/icons
+
+          # Layer 1 Static Stage (Fail-Fast check)
+          STAGE_SRC="03_CyberLab_Home_Calm_AMOLED.png"
+          test -s "$STAGE_SRC"
+          cp -f "$STAGE_SRC" build_src/app/src/main/assets/stages/cyberlab_calm.png
+          test -s build_src/app/src/main/assets/stages/cyberlab_calm.png
+
+          # Layer 3 Modular Character Body (Fail-Fast check)
+          CHAR_SRC="nira_01_avatar.png"
+          [ -s "$CHAR_SRC" ] || CHAR_SRC="nira_01_avatar_V3.2.6.png"
+          test -s "$CHAR_SRC"
+          cp -f "$CHAR_SRC" build_src/app/src/main/assets/characters/nira_01/body.png
+          test -s build_src/app/src/main/assets/characters/nira_01/body.png
+
+          # Verify character manifest & zero legacy .mp4 files
+          test -s build_src/app/src/main/assets/characters/nira_01/character.json
+          MP4_COUNT=$(find build_src/app/src/main/assets -type f -iname "*.mp4" | wc -l)
+          test "$MP4_COUNT" -eq 0
+
+          ls -lh build_src/app/src/main/assets/stages/cyberlab_calm.png
+          ls -lh build_src/app/src/main/assets/characters/nira_01/
+
+      - name: Build Debug APK (V2.0.0 / VC 3)
         working-directory: build_src
         run: gradle assembleDebug --no-daemon
 
@@ -61,4 +82,4 @@ jobs:
           name: NIRA_01_LiveWallpaper_APK
           path: release_output/NIRA_01_LiveWallpaper.apk
           retention-days: 30
-# EOF_VERIFIED: build-apk_V1.1.yml
+# EOF_VERIFIED: build-apk_V2.0.yml
