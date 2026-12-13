@@ -1,9 +1,15 @@
-name: Build NIRA 01 Live Wallpaper APK (V2.0.0)
+name: Build NIRA 01 Live Wallpaper APK (V2.1.0 Fixed Keystore)
 
 on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
+    inputs:
+      allow_debug_fallback:
+        description: 'Allow Debug APK fallback if Fixed Keystore secrets are missing'
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   build:
@@ -24,19 +30,20 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Unzip V2.0 project and bundle Modular Stage & Character assets (Zero MP4)
+      - name: Unzip V2.1 project and bundle Modular Stage & Character assets (Zero MP4)
         run: |
           set -e
           rm -rf build_src
           ZIP_FILE="NIRA_01_LiveWallpaper_APK_Project.zip"
-          [ -f "$ZIP_FILE" ] || ZIP_FILE="NIRA_01_LiveWallpaper_APK_Project_V2.0.zip"
+          [ -f "$ZIP_FILE" ] || ZIP_FILE="NIRA_01_LiveWallpaper_APK_Project_V2.1.zip"
           test -f "$ZIP_FILE"
           unzip -o "$ZIP_FILE" -d build_src
 
-          # Ensure zero legacy MP4 videos are bundled in V2.0.0
+          # Ensure zero legacy MP4 videos are bundled
           rm -rf build_src/app/src/main/assets/videos
           mkdir -p build_src/app/src/main/assets/stages
           mkdir -p build_src/app/src/main/assets/characters/nira_01
+          mkdir -p build_src/app/src/main/assets/accessories
           mkdir -p build_src/app/src/main/assets/icons
 
           # Layer 1 Static Stage (Fail-Fast check)
@@ -60,21 +67,88 @@ jobs:
           ls -lh build_src/app/src/main/assets/stages/cyberlab_calm.png
           ls -lh build_src/app/src/main/assets/characters/nira_01/
 
-      - name: Build Debug APK (V2.0.0 / VC 3)
+      - name: Validate & Decode Fixed Signing Keystore from GitHub Secrets
+        id: keystore
+        env:
+          NIRA_KEYSTORE_BASE64: ${{ secrets.NIRA_KEYSTORE_BASE64 }}
+          NIRA_KEYSTORE_PASSWORD: ${{ secrets.NIRA_KEYSTORE_PASSWORD }}
+          NIRA_KEY_ALIAS: ${{ secrets.NIRA_KEY_ALIAS }}
+          NIRA_KEY_PASSWORD: ${{ secrets.NIRA_KEY_PASSWORD }}
+          ALLOW_DEBUG_FALLBACK: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_debug_fallback }}
+        run: |
+          set -e
+          KS_FILE="$RUNNER_TEMP/nira_release.jks"
+          rm -f "$KS_FILE"
+
+          if [ -n "$NIRA_KEYSTORE_BASE64" ] && [ -n "$NIRA_KEYSTORE_PASSWORD" ] && [ -n "$NIRA_KEY_ALIAS" ] && [ -n "$NIRA_KEY_PASSWORD" ]; then
+            printf '%s' "$NIRA_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$KS_FILE"
+            test -s "$KS_FILE"
+            echo "Fixed Release Keystore decoded safely to RUNNER_TEMP."
+            echo "build_mode=release" >> "$GITHUB_OUTPUT"
+          elif [ "$ALLOW_DEBUG_FALLBACK" = "true" ]; then
+            echo "::warning::Fixed Keystore secrets missing; running manual allow_debug_fallback=true (Debug APK signed with ephemeral key)."
+            echo "build_mode=debug" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Missing Fixed Signing Keystore secrets! Please configure ALL 4 GitHub Repository Secrets under Settings -> Secrets and variables -> Actions:"
+            echo "  1) NIRA_KEYSTORE_BASE64"
+            echo "  2) NIRA_KEYSTORE_PASSWORD"
+            echo "  3) NIRA_KEY_ALIAS"
+            echo "  4) NIRA_KEY_PASSWORD"
+            echo "Fail-Fast triggered to prevent accidental unsigned/debug APK overwrite. (For temporary testing only, use Manual workflow_dispatch with allow_debug_fallback=true.)"
+            exit 1
+          fi
+
+      - name: Build Signed Release APK (V2.1.0 / VC 5)
+        if: steps.keystore.outputs.build_mode == 'release'
+        working-directory: build_src
+        env:
+          NIRA_KEYSTORE_PATH: ${{ runner.temp }}/nira_release.jks
+          NIRA_KEYSTORE_PASSWORD: ${{ secrets.NIRA_KEYSTORE_PASSWORD }}
+          NIRA_KEY_ALIAS: ${{ secrets.NIRA_KEY_ALIAS }}
+          NIRA_KEY_PASSWORD: ${{ secrets.NIRA_KEY_PASSWORD }}
+        run: gradle assembleRelease --no-daemon
+
+      - name: Build Debug Fallback APK (Manual Dispatch Only)
+        if: steps.keystore.outputs.build_mode == 'debug'
         working-directory: build_src
         run: gradle assembleDebug --no-daemon
 
-      - name: Verify APK size > 1 MB (Fail-Fast Gate)
+      - name: Verify APK size > 1 MB & Cryptographic Signature (Fail-Fast Gate)
+        env:
+          BUILD_MODE: ${{ steps.keystore.outputs.build_mode }}
         run: |
           set -e
-          APK="build_src/app/build/outputs/apk/debug/app-debug.apk"
+          if [ "$BUILD_MODE" = "release" ]; then
+            APK="build_src/app/build/outputs/apk/release/app-release.apk"
+          else
+            APK="build_src/app/build/outputs/apk/debug/app-debug.apk"
+          fi
           test -f "$APK"
           SIZE=$(stat -c%s "$APK")
-          echo "Built APK size: $SIZE bytes"
+          echo "Built APK ($BUILD_MODE) size: $SIZE bytes"
           test "$SIZE" -gt 1048576
+
+          if [ "$BUILD_MODE" = "release" ]; then
+            SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+            APKSIGNER=$(find "$SDK_ROOT/build-tools" -maxdepth 2 -type f -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
+            if [ -n "$APKSIGNER" ] && [ -x "$APKSIGNER" ]; then
+              echo "Verifying APK signature with $APKSIGNER"
+              "$APKSIGNER" verify --verbose --print-certs "$APK"
+            else
+              echo "apksigner not found; verifying APK signature with jarsigner"
+              jarsigner -verify -verbose "$APK"
+            fi
+          fi
+
           mkdir -p release_output
-          cp "$APK" release_output/NIRA_01_LiveWallpaper.apk
+          cp -f "$APK" release_output/NIRA_01_LiveWallpaper.apk
           ls -lh release_output/NIRA_01_LiveWallpaper.apk
+
+      - name: Cleanup temporary Keystore (Always)
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/nira_release.jks"
+          echo "Temporary keystore cleanup complete."
 
       - name: Upload NIRA_01_LiveWallpaper.apk
         uses: actions/upload-artifact@v4
@@ -82,4 +156,4 @@ jobs:
           name: NIRA_01_LiveWallpaper_APK
           path: release_output/NIRA_01_LiveWallpaper.apk
           retention-days: 30
-# EOF_VERIFIED: build-apk_V2.0.yml
+# EOF_VERIFIED: build-apk_V2.1.yml
