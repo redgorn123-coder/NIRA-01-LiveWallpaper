@@ -1,4 +1,4 @@
-name: Build NIRA 01 Live Wallpaper APK (V2.1.0 Fixed Keystore)
+name: Build NIRA 01 Live Wallpaper APK (V2.3.0 Identity & Vault)
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       allow_debug_fallback:
-        description: 'Allow Debug APK fallback if Fixed Keystore secrets are missing'
+        description: 'Allow Debug APK fallback if Fixed Keystore / Firebase secrets are missing'
         required: false
         default: false
         type: boolean
@@ -30,12 +30,12 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Unzip V2.1 project and bundle Modular Stage & Character assets (Zero MP4)
+      - name: Unzip V2.3 project and bundle Modular Stage & Character assets (Zero MP4)
         run: |
           set -e
           rm -rf build_src
           ZIP_FILE="NIRA_01_LiveWallpaper_APK_Project.zip"
-          [ -f "$ZIP_FILE" ] || ZIP_FILE="NIRA_01_LiveWallpaper_APK_Project_V2.1.zip"
+          [ -f "$ZIP_FILE" ] || ZIP_FILE="NIRA_01_LiveWallpaper_APK_Project_V2.3.zip"
           test -f "$ZIP_FILE"
           unzip -o "$ZIP_FILE" -d build_src
 
@@ -66,6 +66,37 @@ jobs:
 
           ls -lh build_src/app/src/main/assets/stages/cyberlab_calm.png
           ls -lh build_src/app/src/main/assets/characters/nira_01/
+
+      - name: Validate & Decode Firebase google-services.json from GitHub Secret
+        env:
+          NIRA_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.NIRA_GOOGLE_SERVICES_JSON_BASE64 }}
+          ALLOW_DEBUG_FALLBACK: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_debug_fallback }}
+        run: |
+          set -e
+          GS_FILE="build_src/app/google-services.json"
+          rm -f "$GS_FILE"
+
+          if [ -n "$NIRA_GOOGLE_SERVICES_JSON_BASE64" ]; then
+            printf '%s' "$NIRA_GOOGLE_SERVICES_JSON_BASE64" | tr -d '[:space:]' | base64 -d > "$GS_FILE"
+            test -s "$GS_FILE"
+            python3 - << 'PYEOF'
+import json
+with open("build_src/app/google-services.json", "r", encoding="utf-8") as f:
+    data = json.load(f)
+clients = data.get("client", [])
+pkgs = [
+    c.get("client_info", {}).get("android_client_info", {}).get("package_name")
+    for c in clients
+]
+assert "com.nira.livewallpaper" in pkgs, "google-services.json missing package com.nira.livewallpaper"
+print("Firebase google-services.json validated (package com.nira.livewallpaper confirmed; zero PII logged).")
+PYEOF
+          elif [ "$ALLOW_DEBUG_FALLBACK" = "true" ]; then
+            echo "::warning::NIRA_GOOGLE_SERVICES_JSON_BASE64 missing; continuing manual allow_debug_fallback=true without Firebase config."
+          else
+            echo "::error::Missing GitHub Secret NIRA_GOOGLE_SERVICES_JSON_BASE64! Please configure it under Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
 
       - name: Validate & Decode Fixed Signing Keystore from GitHub Secrets
         id: keystore
@@ -98,7 +129,7 @@ jobs:
             exit 1
           fi
 
-      - name: Build Signed Release APK (V2.1.0 / VC 5)
+      - name: Build Signed Release APK (V2.3.0 / VC 7)
         if: steps.keystore.outputs.build_mode == 'release'
         working-directory: build_src
         env:
@@ -144,11 +175,12 @@ jobs:
           cp -f "$APK" release_output/NIRA_01_LiveWallpaper.apk
           ls -lh release_output/NIRA_01_LiveWallpaper.apk
 
-      - name: Cleanup temporary Keystore (Always)
+      - name: Cleanup temporary Keystore & google-services.json (Always)
         if: always()
         run: |
           rm -f "$RUNNER_TEMP/nira_release.jks"
-          echo "Temporary keystore cleanup complete."
+          rm -f "build_src/app/google-services.json"
+          echo "Temporary keystore and google-services.json cleanup complete."
 
       - name: Upload NIRA_01_LiveWallpaper.apk
         uses: actions/upload-artifact@v4
@@ -156,4 +188,4 @@ jobs:
           name: NIRA_01_LiveWallpaper_APK
           path: release_output/NIRA_01_LiveWallpaper.apk
           retention-days: 30
-# EOF_VERIFIED: build-apk_V2.1.yml
+# EOF_VERIFIED: build-apk_V2.2.yml
