@@ -35,6 +35,7 @@ jobs:
           set -e
           rm -rf build_src
           ZIP_FILE="NIRA_01_LiveWallpaper_APK_Project.zip"
+          [ -f "$ZIP_FILE" ] || ZIP_FILE="NIRA_01_LiveWallpaper_APK_Project_V2.3.1.zip"
           [ -f "$ZIP_FILE" ] || ZIP_FILE="NIRA_01_LiveWallpaper_APK_Project_V2.3.zip"
           test -f "$ZIP_FILE"
           unzip -o "$ZIP_FILE" -d build_src
@@ -79,18 +80,7 @@ jobs:
           if [ -n "$NIRA_GOOGLE_SERVICES_JSON_BASE64" ]; then
             printf '%s' "$NIRA_GOOGLE_SERVICES_JSON_BASE64" | tr -d '[:space:]' | base64 -d > "$GS_FILE"
             test -s "$GS_FILE"
-            python3 - << 'PYEOF'
-import json
-with open("build_src/app/google-services.json", "r", encoding="utf-8") as f:
-    data = json.load(f)
-clients = data.get("client", [])
-pkgs = [
-    c.get("client_info", {}).get("android_client_info", {}).get("package_name")
-    for c in clients
-]
-assert "com.nira.livewallpaper" in pkgs, "google-services.json missing package com.nira.livewallpaper"
-print("Firebase google-services.json validated (package com.nira.livewallpaper confirmed; zero PII logged).")
-PYEOF
+            python3 -c 'import json; d=json.load(open("build_src/app/google-services.json",encoding="utf-8")); pkgs=[c.get("client_info",{}).get("android_client_info",{}).get("package_name") for c in d.get("client",[])]; assert "com.nira.livewallpaper" in pkgs, "Missing com.nira.livewallpaper"; print("Firebase google-services.json validated (com.nira.livewallpaper confirmed; zero PII logged).")'
           elif [ "$ALLOW_DEBUG_FALLBACK" = "true" ]; then
             echo "::warning::NIRA_GOOGLE_SERVICES_JSON_BASE64 missing; continuing manual allow_debug_fallback=true without Firebase config."
           else
@@ -188,4 +178,4 @@ PYEOF
           name: NIRA_01_LiveWallpaper_APK
           path: release_output/NIRA_01_LiveWallpaper.apk
           retention-days: 30
-# EOF_VERIFIED: build-apk_V2.2.yml
+# EOF_VERIFIED: build-apk_V2.3.yml
