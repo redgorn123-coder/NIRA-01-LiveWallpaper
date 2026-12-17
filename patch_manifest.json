@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "patchVersion": "2.3.0-https-test-1",
+  "minAppVersionCode": 7,
+  "releaseNotes": "NIRA 01 Online HTTPS OTA Verification Patch (22 Locked Params)",
+  "files": [
+    {
+      "path": "config/stage_tuning.json",
+      "url": "https://redgorn123-coder.github.io/NIRA-01-LiveWallpaper/stage_tuning.json",
+      "sha256": "7b769bacd28aa177212c76e6457d43e5ca365d37800d24caaccfc13059ebe7b3",
+      "sizeBytes": 627
+    }
+  ]
+}
