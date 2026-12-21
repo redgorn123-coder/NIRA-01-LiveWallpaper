@@ -1,4 +1,4 @@
-name: Build NIRA 01 Live Wallpaper APK (V2.3.0 Identity & Vault)
+name: Build NIRA 01 Live Wallpaper APK & AAB (V3.2.0 Dual-Path & Play Store)
 
 on:
   push:
@@ -25,22 +25,22 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Set up Gradle 8.7
+      - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.7'
+          gradle-version: '8.9'
 
-      - name: Unzip V2.3 project and bundle Modular Stage & Character assets (Zero MP4)
+      - name: Unzip V3.2.0 project and bundle Modular Stage & Character assets (Zero Bundled MP4)
         run: |
           set -e
           rm -rf build_src
           ZIP_FILE="NIRA_01_LiveWallpaper_APK_Project.zip"
-          [ -f "$ZIP_FILE" ] || ZIP_FILE="NIRA_01_LiveWallpaper_APK_Project_V2.3.1.zip"
-          [ -f "$ZIP_FILE" ] || ZIP_FILE="NIRA_01_LiveWallpaper_APK_Project_V2.3.zip"
+          [ -f "$ZIP_FILE" ] || ZIP_FILE="NIRA_01_LiveWallpaper_APK_Project_V3.2.0.zip"
+          [ -f "$ZIP_FILE" ] || ZIP_FILE="NIRA_01_LiveWallpaper_APK_Project_V3.1.2.zip"
           test -f "$ZIP_FILE"
           unzip -o "$ZIP_FILE" -d build_src
 
-          # Ensure zero legacy MP4 videos are bundled
+          # Ensure zero legacy MP4 videos are bundled inside APK/AAB assets
           rm -rf build_src/app/src/main/assets/videos
           mkdir -p build_src/app/src/main/assets/stages
           mkdir -p build_src/app/src/main/assets/characters/nira_01
@@ -60,7 +60,8 @@ jobs:
           cp -f "$CHAR_SRC" build_src/app/src/main/assets/characters/nira_01/body.png
           test -s build_src/app/src/main/assets/characters/nira_01/body.png
 
-          # Verify character manifest & zero legacy .mp4 files
+          # Verify stage & character manifests + strict Zero-Bundled-MP4 gate in app/src/main/assets/
+          test -s build_src/app/src/main/assets/stages/cyberlab_calm/stage.json
           test -s build_src/app/src/main/assets/characters/nira_01/character.json
           MP4_COUNT=$(find build_src/app/src/main/assets -type f -iname "*.mp4" | wc -l)
           test "$MP4_COUNT" -eq 0
@@ -119,7 +120,7 @@ jobs:
             exit 1
           fi
 
-      - name: Build Signed Release APK (V2.3.0 / VC 7)
+      - name: Build Signed Release APK & AAB (V3.2.0 / VC 13 everyday25d 16KB Safe + R8)
         if: steps.keystore.outputs.build_mode == 'release'
         working-directory: build_src
         env:
@@ -127,27 +128,32 @@ jobs:
           NIRA_KEYSTORE_PASSWORD: ${{ secrets.NIRA_KEYSTORE_PASSWORD }}
           NIRA_KEY_ALIAS: ${{ secrets.NIRA_KEY_ALIAS }}
           NIRA_KEY_PASSWORD: ${{ secrets.NIRA_KEY_PASSWORD }}
-        run: gradle assembleRelease --no-daemon
+        run: gradle assembleEveryday25dRelease bundleEveryday25dRelease --no-daemon
 
       - name: Build Debug Fallback APK (Manual Dispatch Only)
         if: steps.keystore.outputs.build_mode == 'debug'
         working-directory: build_src
-        run: gradle assembleDebug --no-daemon
+        run: gradle assembleEveryday25dDebug --no-daemon
 
-      - name: Verify APK size > 1 MB & Cryptographic Signature (Fail-Fast Gate)
+      - name: Verify APK & AAB size > 1 MB & Cryptographic Signatures (Fail-Fast Gate)
         env:
           BUILD_MODE: ${{ steps.keystore.outputs.build_mode }}
         run: |
           set -e
+          mkdir -p release_output
+
           if [ "$BUILD_MODE" = "release" ]; then
-            APK="build_src/app/build/outputs/apk/release/app-release.apk"
+            APK="build_src/app/build/outputs/apk/everyday25d/release/app-everyday25d-release.apk"
+            AAB="build_src/app/build/outputs/bundle/everyday25dRelease/app-everyday25d-release.aab"
           else
-            APK="build_src/app/build/outputs/apk/debug/app-debug.apk"
+            APK="build_src/app/build/outputs/apk/everyday25d/debug/app-everyday25d-debug.apk"
+            AAB=""
           fi
+
           test -f "$APK"
-          SIZE=$(stat -c%s "$APK")
-          echo "Built APK ($BUILD_MODE) size: $SIZE bytes"
-          test "$SIZE" -gt 1048576
+          APK_SIZE=$(stat -c%s "$APK")
+          echo "Built APK ($BUILD_MODE) size: $APK_SIZE bytes"
+          test "$APK_SIZE" -gt 1048576
 
           if [ "$BUILD_MODE" = "release" ]; then
             SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
@@ -159,9 +165,17 @@ jobs:
               echo "apksigner not found; verifying APK signature with jarsigner"
               jarsigner -verify -verbose "$APK"
             fi
+
+            test -f "$AAB"
+            AAB_SIZE=$(stat -c%s "$AAB")
+            echo "Built AAB ($BUILD_MODE) size: $AAB_SIZE bytes"
+            test "$AAB_SIZE" -gt 1048576
+            echo "Verifying Signed AAB with jarsigner"
+            jarsigner -verify -verbose "$AAB"
+            cp -f "$AAB" release_output/NIRA_01_LiveWallpaper.aab
+            ls -lh release_output/NIRA_01_LiveWallpaper.aab
           fi
 
-          mkdir -p release_output
           cp -f "$APK" release_output/NIRA_01_LiveWallpaper.apk
           ls -lh release_output/NIRA_01_LiveWallpaper.apk
 
@@ -178,4 +192,12 @@ jobs:
           name: NIRA_01_LiveWallpaper_APK
           path: release_output/NIRA_01_LiveWallpaper.apk
           retention-days: 30
-# EOF_VERIFIED: build-apk_V2.3.yml
+
+      - name: Upload NIRA_01_LiveWallpaper.aab (Play Store Internal Testing)
+        if: steps.keystore.outputs.build_mode == 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: NIRA_01_LiveWallpaper_AAB
+          path: release_output/NIRA_01_LiveWallpaper.aab
+          retention-days: 30
+# EOF_VERIFIED: build-apk_V2.4.yml
