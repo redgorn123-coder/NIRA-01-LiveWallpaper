@@ -1,4 +1,4 @@
-name: Build NIRA 01 Live Wallpaper APK & AAB (V2.5 Direct Source & PR Gate)
+name: Build NIRA 01 Live Wallpaper APK & AAB (V2.6 Direct Source, Secret Gate & PR Gate)
 
 on:
   push:
@@ -21,6 +21,87 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Secret & Sensitive File Fail-Fast Gate (Zero-Leak Scan)
+        run: |
+          set -e
+          python3 - <<'PYEOF'
+          import os
+          import re
+          import sys
+
+          FORBIDDEN_EXTS = (".jks", ".keystore", ".p12", ".pfx", ".pem", ".key", ".der")
+          FORBIDDEN_NAMES = {
+              "google-services.json",
+              "local.properties",
+              "base64.txt",
+              "nsa_system_config.ini",
+              ".env",
+              "id_rsa",
+              "id_ed25519",
+          }
+          SENSITIVE_CONFIG_EXTS = (
+              ".json", ".txt", ".ini", ".properties", ".env", ".cfg", ".csv", ".yml", ".yaml"
+          )
+          BINARY_EXTS = (
+              ".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp4", ".mov", ".zip",
+              ".glb", ".gltf", ".ktx2", ".m4a", ".mp3", ".ogg", ".wav", ".jar",
+              ".so", ".ttf", ".otf", ".ico", ".pdf", ".apk", ".aab",
+          )
+          CONTENT_RULES = [
+              ("PRIVATE_KEY_HEADER", re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----")),
+              ("GITHUB_CLASSIC_PAT", re.compile(r"\bghp_[A-Za-z0-9]{36}\b")),
+              ("GITHUB_FINE_GRAINED_PAT", re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b")),
+              ("GOOGLE_API_KEY", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),
+              ("AWS_ACCESS_KEY", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+          ]
+
+          violations = []
+          scanned_files = 0
+
+          for root, dirs, files in os.walk("."):
+              dirs[:] = [d for d in dirs if d not in (".git", ".gradle", "build", "release_output")]
+              for name in files:
+                  rel_path = os.path.relpath(os.path.join(root, name), ".").replace("\\", "/")
+                  lower_name = name.lower()
+                  scanned_files += 1
+
+                  if lower_name in FORBIDDEN_NAMES or lower_name.startswith(".env."):
+                      violations.append(f"[FORBIDDEN_FILE] {rel_path}")
+                      continue
+                  if lower_name.endswith(FORBIDDEN_EXTS):
+                      violations.append(f"[FORBIDDEN_EXT] {rel_path}")
+                      continue
+                  if lower_name.startswith("service-account") and lower_name.endswith(".json"):
+                      violations.append(f"[FORBIDDEN_SERVICE_ACCOUNT] {rel_path}")
+                      continue
+                  if ("secret" in lower_name or "credential" in lower_name) and lower_name.endswith(SENSITIVE_CONFIG_EXTS):
+                      violations.append(f"[FORBIDDEN_SENSITIVE_CONFIG] {rel_path}")
+                      continue
+
+                  if lower_name.endswith(BINARY_EXTS):
+                      continue
+                  full_path = os.path.join(root, name)
+                  try:
+                      if os.path.getsize(full_path) > 2 * 1024 * 1024:
+                          continue
+                      with open(full_path, "r", encoding="utf-8", errors="ignore") as f:
+                          content = f.read()
+                  except OSError:
+                      continue
+
+                  for rule_name, pattern in CONTENT_RULES:
+                      if pattern.search(content):
+                          violations.append(f"[SECRET_PATTERN:{rule_name}] {rel_path}")
+
+          if violations:
+              print("::error::Secret & Sensitive File Fail-Fast Gate FAILED! Never commit secrets to a public repository:")
+              for v in violations:
+                  print(f"  - {v}")
+              sys.exit(1)
+
+          print(f"Secret & Sensitive File Gate PASSED ({scanned_files} files scanned; 0 violations, 0 secrets logged).")
+          PYEOF
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -198,4 +279,4 @@ jobs:
           name: NIRA_01_LiveWallpaper_AAB
           path: release_output/NIRA_01_LiveWallpaper.aab
           retention-days: 30
-# EOF_VERIFIED: build-apk_V2.5.yml
+# EOF_VERIFIED: build-apk_V2.6.yml
