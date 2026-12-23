@@ -1,0 +1,20 @@
+# Secrets, signing keystores & credentials (NEVER index or read)
+*.jks
+*.keystore
+*.p12
+google-services.json
+**/google-services.json
+local.properties
+.env
+.env*
+
+# Build outputs & Gradle caches
+*.apk
+*.aab
+.gradle/
+build/
+app/build/
+build_src/
+release_output/
+
+# EOF_VERIFIED: .aiexclude

@@ -1,0 +1,26 @@
+# Secrets, signing keystores & credentials (NEVER commit)
+*.jks
+*.keystore
+*.p12
+google-services.json
+**/google-services.json
+local.properties
+.env
+.env*
+
+# Android / Gradle build outputs & caches
+*.apk
+*.aab
+.gradle/
+build/
+app/build/
+build_src/
+release_output/
+
+# IDE & OS metadata
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# EOF_VERIFIED: .gitignore

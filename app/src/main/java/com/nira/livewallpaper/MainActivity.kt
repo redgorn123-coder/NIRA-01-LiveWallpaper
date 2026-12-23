@@ -1,0 +1,3801 @@
+package com.nira.livewallpaper
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.app.WallpaperManager
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.BatteryManager
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
+import android.provider.Settings
+import android.text.InputType
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.SurfaceHolder
+import android.view.SurfaceView
+import android.view.View
+import android.view.ViewConfiguration
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.Switch
+import android.widget.TextView
+import android.widget.Toast
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.Executors
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * NIRA 01 Live Wallpaper — V3.3.1 (VC 15 • Hybrid GL 3-Layer Rescue, LKG Safe-Mode, Smart Dock 3 Forms & Opt-In Blackbox).
+ * Pure android.app.Activity + SurfaceView + Edge-to-Edge WindowInsets (API 26-36, Zero AppCompat Bloat).
+ *
+ * V3.3.1 Rescue & Reliability Additions:
+ *   - SafeModeStateGuard.evaluateAndRescueIfNeeded() runs at the start of onCreate() (Zero-Uninstall Rescue from VC < 15 Hybrid GL).
+ *   - Safe-Mode Recovery Banner with 1-Tap Opt-In Issue Reporter (pre-selecting Hybrid GL / Crash) + Dismiss button.
+ *   - LKG Two-Phase Commit (beginRenderTrial) armed before enabling Hybrid GL 3-Layer overlays or importing SAF video.
+ *   - Permanent Opt-In "รายงานปัญหาการใช้งาน" button in Tab 3 (Vault) -> ManualIssueReporter (Zero-PII <= 16 KB, 60s cooldown, Offline Copy/Share).
+ *   - Preserves 100% V3.3.0 / V3.2.0 / V3.1.2: Smart Dock 3 Forms (4x1/2x2/4x2 + 1-Tap Pin + NIRA PWA Bridge),
+ *     Theme Schema V3, Battery Color Drive, AudioDeviceTrigger toggle, Play In-App Updates Flexible Banner,
+ *     2-Step Delete Account, Smart Auto-Clean Piggyback + LRU Cap, LTPO FPS & Diagnostics V3.3.1 (VC 15).
+ */
+class MainActivity : Activity(), SurfaceHolder.Callback {
+
+    companion object {
+        private const val APP_VERSION_DISPLAY = "V3.5.0 (VC 22)"
+        private const val REQ_IMPORT_PATCH_ZIP = 2101
+        private const val REQ_IMPORT_LOCAL_VIDEO = 2102
+        private const val REQ_GOOGLE_SIGN_IN = 2301
+        private const val REQ_GOOGLE_REAUTH_DELETE = 2302
+
+        private const val URL_PRIVACY_POLICY = "https://redgorn123-coder.github.io/NIRA-01-LiveWallpaper/privacy.html"
+        private const val URL_DELETE_ACCOUNT = "https://redgorn123-coder.github.io/NIRA-01-LiveWallpaper/delete-account.html"
+
+        private const val NAV_THEMES = 0
+        private const val NAV_WIDGETS = 1
+        private const val NAV_VAULT = 2
+        private const val NAV_STORE = 3
+
+        private const val COLOR_OBSIDIAN = 0xFF050912.toInt()
+        private const val COLOR_GLASS_DOCK = 0xDE07101E.toInt()
+        private const val COLOR_GLASS_SHEET = 0xF2060D19.toInt()
+        private const val COLOR_CARD_BG = 0xCC0D182B.toInt()
+        private const val COLOR_CYBER = 0xFF00E5FF.toInt()
+        private const val COLOR_EMERALD = 0xFF0DF5AD.toInt()
+        private const val COLOR_ROYAL = 0xFFF5B82E.toInt()
+        private const val COLOR_DANGER = 0xFFFF4D6D.toInt()
+        private const val COLOR_BORDER = 0xFF203856.toInt()
+    }
+
+    private enum class PreviewEnginePath {
+        NONE,
+        DIRECT_VIDEO,
+        GL_STAGE
+    }
+
+    private lateinit var firebaseAuthProvider: FirebaseAuthProvider
+    private lateinit var playUpdateCoordinator: PlayUpdateCoordinator
+    private var playBillingManager: PlayBillingManager? = null
+    private var billingStoreUiHandles: BillingStoreUiBinder.UiHandles? = null
+    private var widgetConfigUiHandles: WidgetConfigUiBinder.UiHandles? = null
+    private var customizeSheetUiHandles: CustomizeSheetUiBinder.UiHandles? = null
+    private var themeStoreUiHandles: ThemeStoreUiBinder.UiHandles? = null
+    private var currentSession: AuthSession? = null
+    private var serverBaseEntitlements: UserEntitlements = UserEntitlements.defaultFree()
+    private var currentEntitlements: UserEntitlements = UserEntitlements.defaultFree()
+    private var signingShaShort: String = "UNKNOWN"
+    private var deviceMaxHz: Float = 60f
+    private var deviceSupports120Hz: Boolean = false
+    private val ioExecutor = Executors.newSingleThreadExecutor()
+
+    // Full-Bleed Live Preview (Exclusive Engine Lifecycle + Singleton MediaCodecLeaseGuard)
+    private var previewSurfaceView: SurfaceView? = null
+    private var previewSurfaceHolder: SurfaceHolder? = null
+    private var previewStageRenderer: ModularStageRenderer? = null
+    private var previewDirectVideo: DirectVideoWallpaperRenderer? = null
+    private var previewGyro: GyroParallaxController? = null
+    private var previewEnginePath: PreviewEnginePath = PreviewEnginePath.NONE
+    private var previewSurfaceReady = false
+    private var previewVideoFallback = false
+    private var previewWidth = 1080
+    private var previewHeight = 2400
+
+    private var previewParallaxOffset = 0.5f
+    private var touchSlopPx = 20f
+    private var stageDownX = 0f
+    private var stageDownY = 0f
+    private var stageDownMs = 0L
+    private var stageLastDragX = 0f
+    private var stageDragging = false
+
+    // Battery & Live Simulator State
+    private var realBatteryPct = 72
+    private var realCharging = false
+    private var simBatteryPct = 72
+    private var simCharging = false
+    private var isSimulatingBattery = false
+    private var receiverRegistered = false
+    private var patchBusy = false
+    private var cloudBusy = false
+
+    // UI Lifecycle, Debounced Sync & Re-Entrancy Guards (V3.3.2 Cold-Start + V3.3.3 Lease/Perf Hotfix)
+    @Volatile private var isUiInitialized: Boolean = false
+    private var isBindingControls: Boolean = false
+    private val mainUiHandler = Handler(Looper.getMainLooper())
+    @Volatile private var pendingWallpaperSyncOnPause: Boolean = false
+    private val debouncedWallpaperReloadRunnable = Runnable {
+        if (!isFinishing && !isDestroyed) {
+            pendingWallpaperSyncOnPause = false
+            PatchManager.broadcastPatchUpdated(this, WallpaperPrefs.getActivePatchVersion(this))
+            SmartDockStateManager.broadcastSync(this)
+        }
+    }
+
+    // UI Navigation State
+    private var activeNavTab = NAV_THEMES
+    private var activeCarouselIndex = 0
+    private var uiHidden = false
+    private var customizeSheetOpen = false
+    private var customizeSheetExpanded = false
+
+    private var safeTopPx = 0
+    private var safeBottomPx = 0
+    private var safeLeftPx = 0
+    private var safeRightPx = 0
+
+    // Core Chrome Views
+    private lateinit var topBarContainer: LinearLayout
+    private lateinit var safeModeBannerRow: LinearLayout
+    private lateinit var safeModeBannerText: TextView
+    private lateinit var engineBadgeText: TextView
+    private lateinit var accountPillBtn: Button
+    private lateinit var stageHintPill: TextView
+    private lateinit var themeDockContainer: LinearLayout
+    private lateinit var themeCarouselRow: LinearLayout
+    private lateinit var themeVideoActionRow: LinearLayout
+    private lateinit var btnUseThemeNow: Button
+    private lateinit var btnOpenCustomize: Button
+    private lateinit var bottomNavBar: LinearLayout
+    private lateinit var navBtnStore: Button
+    private lateinit var navBtnThemes: Button
+    private lateinit var navBtnWidgets: Button
+    private lateinit var navBtnVault: Button
+    private lateinit var restoreUiPillBtn: Button
+
+    // Tab 1 (Store), Tab 2 (Library/Widgets & Icons), Tab 3/4 (Downloads & Profile) Overlays
+    private lateinit var storeOverlayScroll: ScrollView
+    private lateinit var widgetsOverlayScroll: ScrollView
+    private lateinit var vaultOverlayScroll: ScrollView
+    private lateinit var dockOpacityLabel: TextView
+    private lateinit var dockOpacitySeekBar: SeekBar
+    private lateinit var dockFavoritesSummaryText: TextView
+    private lateinit var dockPwaBridgeSwitch: Switch
+    private lateinit var dockCardsContainer: LinearLayout
+
+    // Customize Bottom Sheet ("🎛️ แต่ง")
+    private lateinit var customizeScrim: View
+    private lateinit var customizeSheetPanel: LinearLayout
+    private lateinit var btnSheetSnapToggle: Button
+    private lateinit var colorDriveRow: LinearLayout
+    private lateinit var audioTriggerSwitch: Switch
+    private lateinit var themeCatalogContainer: LinearLayout
+    private var weatherFxUiHandles: WeatherFxUiBinder.UiHandles? = null
+    private lateinit var stylePresetsContainer: LinearLayout
+    private lateinit var standardSkinsContainer: LinearLayout
+    private lateinit var extraCharListContainer: LinearLayout
+    private lateinit var showCharSwitch: Switch
+    private lateinit var videoHudOverlaySwitch: Switch
+    private lateinit var localVideoStatusText: TextView
+    private lateinit var realDotView: View
+    private lateinit var realStatusText: TextView
+    private lateinit var realSubText: TextView
+    private lateinit var simReadoutText: TextView
+    private lateinit var simSeekBar: SeekBar
+    private lateinit var simChargeSwitch: Switch
+    private lateinit var gyroSwitch: Switch
+    private lateinit var gyroStrengthLabel: TextView
+    private lateinit var gyroStrengthSeekBar: SeekBar
+    private lateinit var unlockGreetingSwitch: Switch
+    private lateinit var fpsButtonsRow: LinearLayout
+    private lateinit var fpsHardwareNoteText: TextView
+    private lateinit var parallaxSwitch: Switch
+    private lateinit var dimmerLabelText: TextView
+    private lateinit var dimmerSeekBar: SeekBar
+    private lateinit var lab3dCard: LinearLayout
+    private lateinit var exp3dSwitch: Switch
+    private lateinit var exp3dScaleSection: LinearLayout
+    private lateinit var qualityButtonsRow: LinearLayout
+
+    // Tab 3 (Vault & Package) Controls
+    private lateinit var vaultVersionBadgeText: TextView
+    private lateinit var playUpdateBannerRow: LinearLayout
+    private lateinit var playUpdateBannerText: TextView
+    private lateinit var playUpdateActionBtn: Button
+    private var playUpdateState: PlayUpdateCoordinator.UpdateUiState = PlayUpdateCoordinator.UpdateUiState.IDLE
+    private lateinit var accountStatusText: TextView
+    private lateinit var accountSubText: TextView
+    private lateinit var slotsSummaryText: TextView
+    private lateinit var btnGoogleSignIn: Button
+    private lateinit var onlineActionsRow: LinearLayout
+    private lateinit var btnCloudSyncNow: Button
+    private lateinit var btnGoogleSignOut: Button
+    private lateinit var btnDeleteAccount: Button
+    private lateinit var patchUrlInput: EditText
+    private lateinit var btnCloudPatch: Button
+    private lateinit var btnImportZip: Button
+    private lateinit var btnRollback: Button
+    private lateinit var patchProgressBar: ProgressBar
+    private lateinit var patchStatusText: TextView
+    private lateinit var vaultCacheHeaderText: TextView
+    private lateinit var vaultCacheContainer: LinearLayout
+    private lateinit var autoCleanSwitch: Switch
+    private lateinit var autoCleanIntervalRow: LinearLayout
+    private lateinit var vaultCapRow: LinearLayout
+    private lateinit var autoCleanStatsText: TextView
+    private lateinit var diagnosticsText: TextView
+
+    private val batteryReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent != null && !isFinishing && !isDestroyed) {
+                parseRealBatteryIntent(intent)
+            }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Edge-to-Edge compliance for Android 15/16 (API 35/36)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WallpaperPrefs.migrateV311DefaultsIfNeeded(applicationContext)
+
+        // V3.3.1 Zero-Uninstall Upgrade & Boot-Loop Rescue (runs BEFORE inflating preview SurfaceView!)
+        val rescue = SafeModeStateGuard.evaluateAndRescueIfNeeded(applicationContext, "MainActivity")
+        if (rescue.rescued) {
+            notifyWallpaperLocalReload(immediate = true)
+        }
+
+        touchSlopPx = ViewConfiguration.get(this).scaledTouchSlop.toFloat().coerceAtLeast(10f)
+        LiveWeatherDataSource.registerWithRegistry()
+        WeatherSyncScheduler.reconcileSchedule(applicationContext)
+        firebaseAuthProvider = FirebaseAuthProvider(applicationContext)
+        playUpdateCoordinator = PlayUpdateCoordinator(applicationContext)
+        currentSession = firebaseAuthProvider.currentState()
+        updateMergedEntitlements(serverBaseEntitlements)
+        playBillingManager = PlayBillingManager(applicationContext) { snap: PlayBillingManager.BillingUiSnapshot, toastMsg: String? ->
+            if (!isUiInitialized || isFinishing || isDestroyed) return@PlayBillingManager
+            updateMergedEntitlements(serverBaseEntitlements, snap.ownedSkus)
+            billingStoreUiHandles?.refresh(snap)
+            refreshColorDriveAndThemes()
+            refreshWidgetsTabUi()
+            refreshDiagnostics()
+            if (!toastMsg.isNullOrBlank()) {
+                Toast.makeText(this@MainActivity, toastMsg, Toast.LENGTH_LONG).show()
+            }
+        }
+        signingShaShort = PatchManager.getAppSigningSha256Short(applicationContext)
+        deviceMaxHz = LtpoFrameRateController.detectMaxSupportedRefreshRateHz(applicationContext)
+        deviceSupports120Hz = LtpoFrameRateController.supports120Hz(applicationContext)
+
+        activeCarouselIndex = themeModeToCarouselIndex(WallpaperPrefs.getActiveThemeMode(this))
+
+        val gyro = GyroParallaxController(applicationContext)
+        previewGyro = gyro
+        previewStageRenderer = ModularStageRenderer(applicationContext, isPreviewMode = true).apply {
+            attachGyroController(gyro)
+            setDisplayMaxRefreshRate(deviceMaxHz)
+        }
+        previewDirectVideo = DirectVideoWallpaperRenderer(
+            context = applicationContext,
+            ownerTag = "MainPreview"
+        ).apply {
+            setDisplayMaxRefreshRate(deviceMaxHz)
+        }
+
+        // Strictly build and attach ALL View / lateinit var references BEFORE enabling UI callbacks or Sticky Broadcasts!
+        setContentView(buildRootLayout())
+        isUiInitialized = true
+        applySafeInsetsToAllViews()
+
+        // Safe final phase of onCreate(): read sticky battery state -> render full UI -> kick off async listeners
+        readStickyBatteryOnce()
+        val initIconAccent = IconPackVectorRenderer.resolveAccentArgb(
+            applicationContext,
+            WallpaperPrefs.getIconPackAccentMode(applicationContext),
+            realBatteryPct,
+            realCharging
+        )
+        SmartDockBitmapRenderer.syncIconStyleFromPrefs(applicationContext, initIconAccent)
+        refreshAllUi()
+        syncCrashlyticsNonPii()
+        if (intent?.getStringExtra(IconPackRegistry.EXTRA_OPEN_NIRA_TAB) == IconPackRegistry.TAB_WEATHER_TARGET) {
+            openCustomizeSheet()
+            customizeSheetUiHandles?.selectTab(1)
+        }
+        playBillingManager?.startConnection()
+
+        // Non-intrusive Google Play Flexible Update Check (Graceful Sideload No-Op)
+        playUpdateCoordinator.checkForFlexibleUpdate { state: PlayUpdateCoordinator.UpdateUiState, msg: String ->
+            runOnUiThread {
+                if (!isUiInitialized || isFinishing || isDestroyed) return@runOnUiThread
+                playUpdateState = state
+                refreshPlayUpdateBanner(msg)
+                refreshDiagnostics()
+            }
+        }
+
+        val activeSession = currentSession
+        if (activeSession != null && activeSession.mode == AuthMode.ONLINE) {
+            runCloudVaultSync(activeSession, silent = true)
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (isUiInitialized && !isFinishing && !isDestroyed) {
+            registerBatteryReceiverSafe()
+            refreshDiagnostics()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        MediaCodecLeaseGuard.setMainActivityForeground(true)
+        MediaCodecLeaseGuard.tryRecoverMemoryPressureIfHealthy(applicationContext, forceNow = false)
+        deviceMaxHz = LtpoFrameRateController.detectMaxSupportedRefreshRateHz(applicationContext)
+        deviceSupports120Hz = LtpoFrameRateController.supports120Hz(applicationContext)
+        previewStageRenderer?.setDisplayMaxRefreshRate(deviceMaxHz)
+        previewDirectVideo?.setDisplayMaxRefreshRate(deviceMaxHz)
+        if (previewSurfaceReady && activeNavTab == NAV_THEMES) {
+            reconcilePreviewEngine(forceRestart = false)
+            setPreviewRenderRunning(true)
+            previewStageRenderer?.reacquireHybridVideoIfNeeded()
+        }
+        playBillingManager?.onHostResume()
+        if (isUiInitialized && !isFinishing && !isDestroyed) {
+            refreshAllUi()
+        }
+    }
+
+    override fun onPause() {
+        MediaCodecLeaseGuard.setMainActivityForeground(false)
+        mainUiHandler.removeCallbacks(debouncedWallpaperReloadRunnable)
+        // Release Preview MediaCodec lease IMMEDIATELY in onPause() before Home Screen Wallpaper becomes visible!
+        setPreviewRenderRunning(false)
+        previewDirectVideo?.stopSynchronously()
+        previewStageRenderer?.releaseHybridVideoForPause()
+        if (previewEnginePath == PreviewEnginePath.DIRECT_VIDEO) {
+            previewEnginePath = PreviewEnginePath.NONE
+        }
+        MediaCodecLeaseGuard.releasePreviewLeases("MAIN_ACTIVITY_PAUSE")
+        if (pendingWallpaperSyncOnPause) {
+            pendingWallpaperSyncOnPause = false
+            PatchManager.broadcastPatchUpdated(this, WallpaperPrefs.getActivePatchVersion(this))
+            SmartDockStateManager.broadcastSync(this)
+        }
+        super.onPause()
+    }
+
+    override fun onStop() {
+        unregisterBatteryReceiverSafe()
+        // Piggyback Smart Auto-Clean when leaving settings (Zero CPU wakeups!)
+        SmartCacheCleaner.runPiggybackCleanupIfDue(applicationContext, forceNow = false)
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        isUiInitialized = false
+        MediaCodecLeaseGuard.setMainActivityForeground(false)
+        mainUiHandler.removeCallbacks(debouncedWallpaperReloadRunnable)
+        playBillingManager?.release()
+        playBillingManager = null
+        widgetConfigUiHandles?.release()
+        widgetConfigUiHandles = null
+        themeStoreUiHandles?.release()
+        themeStoreUiHandles = null
+        if (::playUpdateCoordinator.isInitialized) {
+            playUpdateCoordinator.release()
+        }
+        previewSurfaceReady = false
+        previewSurfaceHolder = null
+        previewGyro?.stop()
+        previewGyro = null
+        previewDirectVideo?.stopSynchronously()
+        previewDirectVideo = null
+        previewStageRenderer?.stop()
+        previewStageRenderer = null
+        previewEnginePath = PreviewEnginePath.NONE
+        ioExecutor.shutdownNow()
+        super.onDestroy()
+    }
+
+    @Deprecated("Pure Framework Back handler")
+    override fun onBackPressed() {
+        when {
+            customizeSheetOpen -> closeCustomizeSheet()
+            activeNavTab != NAV_THEMES -> selectNavTab(NAV_THEMES)
+            uiHidden -> setUiHiddenMode(false)
+            else -> @Suppress("DEPRECATION") super.onBackPressed()
+        }
+    }
+
+    @Deprecated("Pure Framework Activity result callback")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_IMPORT_PATCH_ZIP && resultCode == RESULT_OK) {
+            data?.data?.let { uri: Uri -> runLocalZipImport(uri) }
+            return
+        }
+        if (requestCode == REQ_IMPORT_LOCAL_VIDEO && resultCode == RESULT_OK) {
+            data?.data?.let { uri: Uri -> runLocalVideoImport(uri) }
+            return
+        }
+        if (requestCode == REQ_GOOGLE_SIGN_IN) {
+            firebaseAuthProvider.handleSignInResult(data) { ok: Boolean, session: AuthSession, msg: String ->
+                cloudBusy = false
+                currentSession = session
+                refreshLobbyStatus()
+                refreshDiagnostics()
+                Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+                if (ok && session.mode == AuthMode.ONLINE) {
+                    runCloudVaultSync(session, silent = false)
+                }
+            }
+            return
+        }
+        if (requestCode == REQ_GOOGLE_REAUTH_DELETE) {
+            firebaseAuthProvider.reauthenticateAndDeleteAccount(data) { ok: Boolean, session: AuthSession, msg: String ->
+                cloudBusy = false
+                currentSession = session
+                if (ok) updateMergedEntitlements(UserEntitlements.defaultFree())
+                refreshAllUi()
+                Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    override fun surfaceCreated(holder: SurfaceHolder) {
+        previewSurfaceReady = true
+        previewSurfaceHolder = holder
+        val frame = holder.surfaceFrame
+        previewWidth = if (frame.width() > 0) frame.width() else resources.displayMetrics.widthPixels
+        previewHeight = if (frame.height() > 0) frame.height() else resources.displayMetrics.heightPixels
+        previewVideoFallback = false
+        reconcilePreviewEngine(forceRestart = true)
+    }
+
+    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+        previewSurfaceHolder = holder
+        previewWidth = width.coerceAtLeast(1)
+        previewHeight = height.coerceAtLeast(1)
+        if (previewEnginePath == PreviewEnginePath.GL_STAGE) {
+            previewStageRenderer?.onSurfaceChanged(previewWidth, previewHeight)
+        }
+    }
+
+    override fun surfaceDestroyed(holder: SurfaceHolder) {
+        previewSurfaceReady = false
+        previewSurfaceHolder = null
+        previewGyro?.stop()
+        previewDirectVideo?.stopSynchronously()
+        previewStageRenderer?.stop()
+        previewEnginePath = PreviewEnginePath.NONE
+    }
+
+    private fun resolvePreviewVideoFile(): File? {
+        if (previewVideoFallback || MediaCodecLeaseGuard.isCircuitTripped()) return null
+        if (WallpaperPrefs.getActiveThemeMode(this) != WallpaperPrefs.THEME_USER_VIDEO) return null
+        val rel = WallpaperPrefs.getLocalVideoPath(this)
+        if (rel.isEmpty()) return null
+        return PatchAssetResolver.resolveLocalFile(this, rel)
+    }
+
+    private fun shouldPreviewUseDirectFastPath(): Boolean {
+        val f = resolvePreviewVideoFile() ?: return false
+        if (!f.isFile || f.length() <= 0L) return false
+        return !WallpaperPrefs.isShowCharacterEnabled(this) && !WallpaperPrefs.isVideoHudOverlayEnabled(this)
+    }
+
+    private fun isHybrid3LayerActive(): Boolean {
+        return WallpaperPrefs.getActiveThemeMode(this) == WallpaperPrefs.THEME_USER_VIDEO &&
+            resolvePreviewVideoFile() != null &&
+            (WallpaperPrefs.isShowCharacterEnabled(this) || WallpaperPrefs.isVideoHudOverlayEnabled(this))
+    }
+
+    private fun armLkgTrialIfRiskyTransition(reasonTag: String) {
+        val mode = WallpaperPrefs.getActiveThemeMode(this)
+        val showChar = WallpaperPrefs.isShowCharacterEnabled(this)
+        val hudOv = WallpaperPrefs.isVideoHudOverlayEnabled(this)
+        if (mode == WallpaperPrefs.THEME_USER_VIDEO && (showChar || hudOv)) {
+            val activeThemeId = WallpaperPrefs.getActiveThemeId(this)
+            val appCtx = applicationContext
+            // Allow immediate RamDowngrade reset when user explicitly enters Hybrid GL while RAM is healthy
+            MediaCodecLeaseGuard.tryRecoverMemoryPressureIfHealthy(appCtx, forceNow = true)
+            // Persist trial_active synchronously via commit() on Background I/O thread (zero Main-Thread stall!)
+            ioExecutor.execute {
+                SafeModeStateGuard.beginRenderTrial(
+                    context = appCtx,
+                    themeMode = mode,
+                    showCharacter = showChar,
+                    videoHudOverlay = hudOv,
+                    activeThemeId = activeThemeId,
+                    reasonTag = reasonTag
+                )
+            }
+        }
+    }
+
+    private fun reconcilePreviewEngine(forceRestart: Boolean) {
+        val holder = previewSurfaceHolder ?: return
+        if (!previewSurfaceReady) return
+        val shouldRun = (activeNavTab == NAV_THEMES)
+        val wantDirect = shouldPreviewUseDirectFastPath()
+        val desired = if (wantDirect) PreviewEnginePath.DIRECT_VIDEO else PreviewEnginePath.GL_STAGE
+
+        if (!forceRestart && desired == previewEnginePath) {
+            if (previewEnginePath == PreviewEnginePath.GL_STAGE) {
+                previewStageRenderer?.setForceFallbackMode(previewVideoFallback)
+                previewStageRenderer?.requestPatchHotReload()
+                previewStageRenderer?.setVisible(shouldRun)
+                if (shouldRun) previewGyro?.start(WallpaperPrefs.isGyroParallaxEnabled(this)) else previewGyro?.stop()
+            } else if (previewEnginePath == PreviewEnginePath.DIRECT_VIDEO) {
+                previewDirectVideo?.setVisible(shouldRun)
+            }
+            syncCrashlyticsNonPii()
+            return
+        }
+
+        if (previewEnginePath == PreviewEnginePath.GL_STAGE) {
+            previewGyro?.stop()
+            previewStageRenderer?.stop()
+        } else if (previewEnginePath == PreviewEnginePath.DIRECT_VIDEO) {
+            previewDirectVideo?.stopSynchronously()
+        }
+        previewEnginePath = PreviewEnginePath.NONE
+
+        if (desired == PreviewEnginePath.DIRECT_VIDEO) {
+            val videoFile = resolvePreviewVideoFile()
+            if (videoFile != null) {
+                previewEnginePath = PreviewEnginePath.DIRECT_VIDEO
+                previewGyro?.stop()
+                previewDirectVideo?.setVisible(shouldRun)
+                previewDirectVideo?.start(holder, videoFile) { reason: String ->
+                    runOnUiThread {
+                        if (!isUiInitialized || isFinishing || isDestroyed) return@runOnUiThread
+                        previewVideoFallback = true
+                        Toast.makeText(this@MainActivity, "วิดีโอสลับเป็น Poster/Shader อัตโนมัติ ($reason)", Toast.LENGTH_SHORT).show()
+                        reconcilePreviewEngine(forceRestart = true)
+                    }
+                }
+                syncCrashlyticsNonPii()
+                return
+            }
+        }
+
+        previewEnginePath = PreviewEnginePath.GL_STAGE
+        val charId = WallpaperPrefs.getSelectedCharacterId(applicationContext)
+        previewStageRenderer?.setForceFallbackMode(previewVideoFallback)
+        previewStageRenderer?.updateBatteryState(
+            if (isSimulatingBattery) simBatteryPct else realBatteryPct,
+            if (isSimulatingBattery) simCharging else realCharging
+        )
+        previewStageRenderer?.start(holder, previewWidth, previewHeight, charId)
+        previewStageRenderer?.setVisible(shouldRun)
+        if (shouldRun) previewGyro?.start(WallpaperPrefs.isGyroParallaxEnabled(this)) else previewGyro?.stop()
+        syncCrashlyticsNonPii()
+    }
+
+    private fun setPreviewRenderRunning(running: Boolean) {
+        if (!running) {
+            previewGyro?.stop()
+            previewDirectVideo?.setVisible(false)
+            previewStageRenderer?.setVisible(false)
+            return
+        }
+        if (previewEnginePath == PreviewEnginePath.DIRECT_VIDEO) {
+            previewGyro?.stop()
+            previewDirectVideo?.setVisible(true)
+        } else if (previewEnginePath == PreviewEnginePath.GL_STAGE) {
+            previewGyro?.start(WallpaperPrefs.isGyroParallaxEnabled(this))
+            previewStageRenderer?.setVisible(true)
+        } else if (previewSurfaceReady) {
+            reconcilePreviewEngine(forceRestart = true)
+        }
+    }
+
+    private fun resolveCurrentEnginePathKey(): String = when {
+        previewEnginePath == PreviewEnginePath.DIRECT_VIDEO -> "direct_video_fast_path"
+        isHybrid3LayerActive() -> "hybrid_gl_3layer"
+        WallpaperPrefs.getActiveThemeMode(this) == WallpaperPrefs.THEME_LIVE_SHADER -> "live_shader_gl"
+        else -> "25d_stage_locked"
+    }
+
+    private fun updateMergedEntitlements(serverEnt: UserEntitlements, verifiedSkus: Set<String> = BillingEntitlementStore.loadVerifiedSkus(applicationContext)) {
+        serverBaseEntitlements = serverEnt
+        currentEntitlements = BillingCatalog.mergeWithBillingSkus(serverEnt, verifiedSkus)
+    }
+
+    private fun syncCrashlyticsNonPii() {
+        val pathLabel = resolveCurrentEnginePathKey()
+        val fpsMode = WallpaperPrefs.getLocalFpsProfile(this)
+        val stageId = WallpaperPrefs.stageAssetPathToId(WallpaperPrefs.getSelectedStageAsset(this))
+        CrashTelemetry.syncNonPiiState(applicationContext, pathLabel, fpsMode, stageId)
+    }
+
+    private fun dp(value: Int): Int =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics).toInt()
+
+    private fun activeAccentColor(): Int {
+        val (accent, _) = SmartDockStateManager.resolveEffectiveColors(this, realBatteryPct, realCharging)
+        return accent
+    }
+
+    private fun makeGlassDrawable(bgColor: Int, borderColor: Int, radiusDp: Int = 18): GradientDrawable {
+        return GradientDrawable().apply {
+            setColor(bgColor)
+            cornerRadius = dp(radiusDp).toFloat()
+            setStroke(dp(1), borderColor)
+        }
+    }
+
+    private fun makeSheetDrawable(bgColor: Int, borderColor: Int, topRadiusDp: Int = 22): GradientDrawable {
+        val r = dp(topRadiusDp).toFloat()
+        return GradientDrawable().apply {
+            setColor(bgColor)
+            cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+            setStroke(dp(1), borderColor)
+        }
+    }
+
+    private fun notifyWallpaperLocalReload(immediate: Boolean = false) {
+        mainUiHandler.removeCallbacks(debouncedWallpaperReloadRunnable)
+        if (immediate) {
+            pendingWallpaperSyncOnPause = false
+            PatchManager.broadcastPatchUpdated(this, WallpaperPrefs.getActivePatchVersion(this))
+            SmartDockStateManager.broadcastSync(this)
+            return
+        }
+        // Foreground Isolation: while MainActivity is active on Video/Hybrid GL, defer WallpaperService wake until Apply/onPause
+        if (MediaCodecLeaseGuard.isMainActivityForeground() &&
+            WallpaperPrefs.getActiveThemeMode(this) == WallpaperPrefs.THEME_USER_VIDEO
+        ) {
+            pendingWallpaperSyncOnPause = true
+            SmartDockStateManager.broadcastSync(this)
+            return
+        }
+        pendingWallpaperSyncOnPause = true
+        mainUiHandler.postDelayed(debouncedWallpaperReloadRunnable, 220L)
+    }
+
+    private fun themeModeToCarouselIndex(mode: String): Int = when (mode) {
+        WallpaperPrefs.THEME_LIVE_SHADER -> 1
+        WallpaperPrefs.THEME_USER_VIDEO -> 2
+        else -> 0
+    }
+
+    private fun carouselIndexToThemeMode(index: Int): String = when (index) {
+        1 -> WallpaperPrefs.THEME_LIVE_SHADER
+        2 -> WallpaperPrefs.THEME_USER_VIDEO
+        else -> WallpaperPrefs.THEME_25D_CYBERLAB
+    }
+
+    private fun queryThermalLabel(): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return "NORMAL"
+        return try {
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+            when (pm?.currentThermalStatus ?: PowerManager.THERMAL_STATUS_NONE) {
+                PowerManager.THERMAL_STATUS_NONE, PowerManager.THERMAL_STATUS_LIGHT -> "NORMAL"
+                PowerManager.THERMAL_STATUS_MODERATE -> "MODERATE(30fps)"
+                PowerManager.THERMAL_STATUS_SEVERE -> "SEVERE(Safe)"
+                PowerManager.THERMAL_STATUS_CRITICAL -> "CRITICAL(Safe)"
+                else -> "GUARD(30fps)"
+            }
+        } catch (_: Exception) {
+            "NORMAL"
+        }
+    }
+
+    // =========================================================================
+    // ROOT LAYOUT (Edge-to-Edge Full-Bleed Stage + Safe-Mode Banner + 3-Tab Chrome)
+    // =========================================================================
+    private fun buildRootLayout(): View {
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(COLOR_OBSIDIAN)
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+
+        val sv = SurfaceView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            holder.addCallback(this@MainActivity)
+            setOnTouchListener { _: View, event: MotionEvent -> handleStageTouch(event) }
+        }
+        previewSurfaceView = sv
+        root.addView(sv)
+
+        // Slim Top Bar + Safe-Mode Recovery Banner Wrapper
+        topBarContainer = buildSlimTopBar()
+        root.addView(topBarContainer)
+
+        stageHintPill = TextView(this).apply {
+            text = "ปัดซ้าย-ขวาเปลี่ยนธีม • แตะตัวละครเพื่อโต้ตอบ"
+            setTextColor(0xFFD6EEFF.toInt())
+            textSize = 11f
+            gravity = Gravity.CENTER
+            background = makeGlassDrawable(0x88050B16.toInt(), 0x4438BDF8, 16)
+            setPadding(dp(12), dp(5), dp(12), dp(5))
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            ).apply { bottomMargin = dp(210) }
+        }
+        root.addView(stageHintPill)
+
+        themeDockContainer = buildTheme2TapDock()
+        root.addView(themeDockContainer)
+
+        storeOverlayScroll = buildStoreTabOverlay()
+        root.addView(storeOverlayScroll)
+
+        widgetsOverlayScroll = buildWidgetsPreviewOverlay()
+        root.addView(widgetsOverlayScroll)
+
+        vaultOverlayScroll = buildVaultAndPackageOverlay()
+        root.addView(vaultOverlayScroll)
+
+        bottomNavBar = buildBottom3TabNavBar()
+        root.addView(bottomNavBar)
+
+        restoreUiPillBtn = Button(this).apply {
+            text = "แตะเพื่อแสดงเมนู"
+            isAllCaps = false
+            textSize = 12f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setTextColor(0xFFEAF7FF.toInt())
+            background = makeGlassDrawable(0xCC091526.toInt(), COLOR_CYBER, 20)
+            setPadding(dp(14), dp(6), dp(14), dp(6))
+            visibility = View.GONE
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                dp(38),
+                Gravity.BOTTOM or Gravity.END
+            ).apply {
+                marginEnd = dp(16)
+                bottomMargin = dp(24)
+            }
+            setOnClickListener { setUiHiddenMode(false) }
+        }
+        root.addView(restoreUiPillBtn)
+
+        customizeScrim = View(this).apply {
+            setBackgroundColor(0x8802050B.toInt())
+            visibility = View.GONE
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            setOnClickListener { closeCustomizeSheet() }
+        }
+        root.addView(customizeScrim)
+        customizeSheetPanel = buildCustomizeBottomSheet()
+        root.addView(customizeSheetPanel)
+
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _: View, windowInsets: WindowInsetsCompat ->
+            val bars = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            safeTopPx = bars.top
+            safeBottomPx = bars.bottom
+            safeLeftPx = bars.left
+            safeRightPx = bars.right
+            applySafeInsetsToAllViews()
+            windowInsets
+        }
+        return root
+    }
+
+    private fun applySafeInsetsToAllViews() {
+        if (!isUiInitialized || !::topBarContainer.isInitialized || !::bottomNavBar.isInitialized ||
+            !::themeDockContainer.isInitialized || !::stageHintPill.isInitialized ||
+            !::safeModeBannerRow.isInitialized || !::widgetsOverlayScroll.isInitialized ||
+            !::vaultOverlayScroll.isInitialized || !::restoreUiPillBtn.isInitialized ||
+            !::customizeSheetPanel.isInitialized
+        ) return
+        val navHeightPx = dp(60) + safeBottomPx
+        topBarContainer.setPadding(
+            dp(12) + safeLeftPx,
+            dp(10) + safeTopPx,
+            dp(12) + safeRightPx,
+            dp(8)
+        )
+        bottomNavBar.setPadding(
+            dp(10) + safeLeftPx,
+            dp(6),
+            dp(10) + safeRightPx,
+            dp(8) + safeBottomPx
+        )
+        (themeDockContainer.layoutParams as FrameLayout.LayoutParams).apply {
+            leftMargin = dp(12) + safeLeftPx
+            rightMargin = dp(12) + safeRightPx
+            bottomMargin = navHeightPx + dp(8)
+        }
+        themeDockContainer.requestLayout()
+
+        (stageHintPill.layoutParams as FrameLayout.LayoutParams).apply {
+            bottomMargin = navHeightPx + dp(148)
+        }
+        stageHintPill.requestLayout()
+
+        val overlayTopPad = dp(if (safeModeBannerRow.visibility == View.VISIBLE) 118 else 68) + safeTopPx
+        if (::storeOverlayScroll.isInitialized) {
+            storeOverlayScroll.setPadding(
+                dp(14) + safeLeftPx,
+                overlayTopPad,
+                dp(14) + safeRightPx,
+                navHeightPx + dp(16)
+            )
+        }
+        widgetsOverlayScroll.setPadding(
+            dp(14) + safeLeftPx,
+            overlayTopPad,
+            dp(14) + safeRightPx,
+            navHeightPx + dp(16)
+        )
+        vaultOverlayScroll.setPadding(
+            dp(14) + safeLeftPx,
+            overlayTopPad,
+            dp(14) + safeRightPx,
+            navHeightPx + dp(16)
+        )
+
+        (restoreUiPillBtn.layoutParams as FrameLayout.LayoutParams).apply {
+            rightMargin = dp(16) + safeRightPx
+            bottomMargin = dp(20) + safeBottomPx
+        }
+        restoreUiPillBtn.requestLayout()
+
+        customizeSheetPanel.setPadding(dp(14), dp(8), dp(14), dp(14) + safeBottomPx)
+    }
+
+    private fun handleStageTouch(event: MotionEvent): Boolean {
+        if (customizeSheetOpen || activeNavTab != NAV_THEMES) return false
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                stageDownX = event.x
+                stageDownY = event.y
+                stageLastDragX = event.x
+                stageDownMs = SystemClock.uptimeMillis()
+                stageDragging = false
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dxTotal = event.x - stageDownX
+                val dyTotal = event.y - stageDownY
+                if (!stageDragging && (dxTotal * dxTotal + dyTotal * dyTotal > touchSlopPx * touchSlopPx)) {
+                    stageDragging = true
+                }
+                if (stageDragging && previewEnginePath == PreviewEnginePath.GL_STAGE) {
+                    val stepDx = event.x - stageLastDragX
+                    stageLastDragX = event.x
+                    val widthF = (previewSurfaceView?.width ?: resources.displayMetrics.widthPixels)
+                        .coerceAtLeast(1).toFloat()
+                    previewParallaxOffset = (previewParallaxOffset + (stepDx / (widthF * 0.75f))).coerceIn(0f, 1f)
+                    previewStageRenderer?.onWallpaperOffset(previewParallaxOffset)
+                }
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                val elapsed = SystemClock.uptimeMillis() - stageDownMs
+                val dxTotal = event.x - stageDownX
+                val dyTotal = event.y - stageDownY
+                val swipeThreshold = dp(64).toFloat()
+                if (stageDragging && abs(dxTotal) > swipeThreshold && abs(dxTotal) > abs(dyTotal) * 1.3f) {
+                    val nextIdx = if (dxTotal < 0f) (activeCarouselIndex + 1) % 3 else (activeCarouselIndex + 2) % 3
+                    selectStarterThemeCard(nextIdx)
+                } else if (!stageDragging && elapsed < 280L) {
+                    if (previewEnginePath == PreviewEnginePath.GL_STAGE) {
+                        previewStageRenderer?.onTap(event.x.toInt(), event.y.toInt())
+                        refreshDiagnostics()
+                    }
+                }
+                stageDragging = false
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                stageDragging = false
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun buildSlimTopBar(): LinearLayout {
+        val wrapper = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(0x66040914)
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP
+            )
+        }
+
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        val brandCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val titleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        titleRow.addView(TextView(this).apply {
+            text = "NIRA 01"
+            setTextColor(0xFFF0F9FF.toInt())
+            textSize = 16f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        })
+        engineBadgeText = TextView(this).apply {
+            text = "2.5D"
+            setTextColor(0xFF04101C.toInt())
+            textSize = 10f
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            background = makeGlassDrawable(COLOR_CYBER, COLOR_CYBER, 8)
+            setPadding(dp(6), dp(1), dp(6), dp(1))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = dp(6) }
+        }
+        titleRow.addView(engineBadgeText)
+        brandCol.addView(titleRow)
+        brandCol.addView(TextView(this).apply {
+            text = "● Modular Live Wallpaper $APP_VERSION_DISPLAY"
+            setTextColor(COLOR_EMERALD)
+            textSize = 10.5f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        })
+        bar.addView(brandCol)
+
+        accountPillBtn = Button(this).apply {
+            text = "Guest"
+            isAllCaps = false
+            textSize = 11f
+            setTextColor(0xFFD8EEFF.toInt())
+            background = makeGlassDrawable(0xAA0A1628.toInt(), COLOR_BORDER, 16)
+            setPadding(dp(10), 0, dp(10), 0)
+            maxWidth = dp(112)
+            isSingleLine = true
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                dp(34)
+            ).apply { marginEnd = dp(6) }
+            setOnClickListener { selectNavTab(NAV_VAULT) }
+        }
+        bar.addView(accountPillBtn)
+
+        bar.addView(EyeIconButtonView(this).apply {
+            contentDescription = "ซ่อนเมนู"
+            background = makeGlassDrawable(0xAA0A1628.toInt(), COLOR_BORDER, 12)
+            layoutParams = LinearLayout.LayoutParams(dp(38), dp(34))
+            setOnClickListener { setUiHiddenMode(true) }
+        })
+        wrapper.addView(bar)
+
+        // V3.3.1 Safe-Mode Recovery Banner (shown ONLY after an automatic Tier C boot-loop rescue)
+        safeModeBannerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            background = makeGlassDrawable(0xE82A141E.toInt(), COLOR_ROYAL, 12)
+            setPadding(dp(10), dp(7), dp(8), dp(7))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(6) }
+        }
+        safeModeBannerText = TextView(this).apply {
+            text = "🛡️ Safe-Mode Rescue: กู้คืนโหมดปลอดภัยให้แล้ว (ข้อมูลและคลังวิดีโออยู่ครบ)"
+            setTextColor(0xFFFFF1D0.toInt())
+            textSize = 10.5f
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(6)
+            }
+        }
+        safeModeBannerRow.addView(safeModeBannerText)
+        safeModeBannerRow.addView(Button(this).apply {
+            text = "รายงาน"
+            isAllCaps = false
+            textSize = 10.5f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setTextColor(0xFF04101C.toInt())
+            background = makeGlassDrawable(COLOR_ROYAL, 0xFFFFE082.toInt(), 9)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30)).apply {
+                marginEnd = dp(4)
+            }
+            setPadding(dp(8), 0, dp(8), 0)
+            setOnClickListener {
+                ManualIssueReporter.showOptInReportDialog(
+                    activity = this@MainActivity,
+                    defaultCategoryKey = "hybrid_gl_3layer",
+                    enginePath = resolveCurrentEnginePathKey(),
+                    fpsMode = WallpaperPrefs.getLocalFpsProfile(this@MainActivity),
+                    dispMaxHz = deviceMaxHz.roundToInt()
+                )
+            }
+        })
+        safeModeBannerRow.addView(Button(this).apply {
+            text = "✕"
+            textSize = 11f
+            setTextColor(0xFFFFD8DC.toInt())
+            background = makeGlassDrawable(0xFF3A1622.toInt(), COLOR_DANGER, 9)
+            layoutParams = LinearLayout.LayoutParams(dp(28), dp(30))
+            setPadding(0, 0, 0, 0)
+            setOnClickListener {
+                SafeModeStateGuard.dismissSafeModeBanner(this@MainActivity)
+                refreshSafeModeBanner()
+                applySafeInsetsToAllViews()
+            }
+        })
+        wrapper.addView(safeModeBannerRow)
+
+        return wrapper
+    }
+
+    private fun refreshSafeModeBanner() {
+        if (!isUiInitialized || !::safeModeBannerRow.isInitialized || !::safeModeBannerText.isInitialized) return
+        val show = SafeModeStateGuard.isSafeModeRecovered(this)
+        safeModeBannerRow.visibility = if (show) View.VISIBLE else View.GONE
+        if (show) {
+            val reason = SafeModeStateGuard.getSafeModeReason(this).take(48)
+            safeModeBannerText.text = "🛡️ กู้คืน Safe-Mode สำเร็จ (บัญชี/คลังอยู่ครบ) • $reason"
+        }
+    }
+
+    // --- Tab 1 (🏠 ธีม): Zero-Friction 2-Tap Dock ---
+    private fun buildTheme2TapDock(): LinearLayout {
+        val dock = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = makeGlassDrawable(COLOR_GLASS_DOCK, COLOR_BORDER, 20)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM
+            )
+        }
+
+        themeCarouselRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        dock.addView(themeCarouselRow)
+
+        themeVideoActionRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        themeVideoActionRow.addView(Button(this).apply {
+            text = "🎬 เลือกวิดีโอจากเครื่องฟรี (.mp4 / .webm)"
+            isAllCaps = false
+            textSize = 11.5f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setTextColor(0xFF04101C.toInt())
+            background = makeGlassDrawable(COLOR_EMERALD, 0xFF66FFD0.toInt(), 10)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36))
+            setOnClickListener { openLocalVideoPickerSaf() }
+        })
+        dock.addView(themeVideoActionRow)
+
+        val actionRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+        btnUseThemeNow = Button(this).apply {
+            text = "⚡ ใช้ธีมนี้เลย"
+            isAllCaps = false
+            textSize = 14.5f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setTextColor(0xFF04101C.toInt())
+            background = makeGlassDrawable(COLOR_CYBER, 0xFF7CEEFF.toInt(), 14)
+            layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(8) }
+            setOnClickListener { applySelectedThemeAndOpenPicker() }
+        }
+        btnOpenCustomize = Button(this).apply {
+            text = "🎛️ แต่ง"
+            isAllCaps = false
+            textSize = 13f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setTextColor(0xFFEAF7FF.toInt())
+            background = makeGlassDrawable(0xFF10243E.toInt(), 0xFF2B5685.toInt(), 14)
+            layoutParams = LinearLayout.LayoutParams(dp(92), dp(46))
+            setOnClickListener { openCustomizeSheet() }
+        }
+        actionRow.addView(btnUseThemeNow)
+        actionRow.addView(btnOpenCustomize)
+        dock.addView(actionRow)
+        return dock
+    }
+
+    private fun buildBottom3TabNavBar(): LinearLayout {
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(0xF5040914.toInt())
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM
+            )
+        }
+        navBtnStore = makeNavTabButton("🏪 Store", NAV_STORE)
+        navBtnThemes = makeNavTabButton("🎨 Live", NAV_THEMES)
+        navBtnWidgets = makeNavTabButton("📚 Library", NAV_WIDGETS)
+        navBtnVault = makeNavTabButton("👤 Profile", NAV_VAULT)
+        nav.addView(navBtnStore)
+        nav.addView(navBtnThemes)
+        nav.addView(navBtnWidgets)
+        nav.addView(navBtnVault)
+        return nav
+    }
+
+    private fun makeNavTabButton(label: String, tabIdx: Int): Button {
+        return Button(this).apply {
+            text = label
+            isAllCaps = false
+            textSize = 11.5f
+            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply {
+                if (tabIdx != NAV_VAULT) marginEnd = dp(6)
+            }
+            setPadding(dp(4), 0, dp(4), 0)
+            setOnClickListener { selectNavTab(tabIdx) }
+        }
+    }
+
+    // --- Tab 1 (🏪 Store): V3.5.0 Dark/AMOLED 4-in-1 Theme Store ---
+    private fun buildStoreTabOverlay(): ScrollView {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(0xF5040812.toInt())
+            visibility = View.GONE
+            isFillViewport = true
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+        val host = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        themeStoreUiHandles = ThemeStoreUiBinder.attachStoreTab(
+            activity = this,
+            parent = host,
+            onProClick = { selectNavTab(NAV_VAULT) },
+            onThemeCardClick = { themeSet: ThemeSetManifest ->
+                ThemePreviewUiBinder.showThemePreviewDialog(
+                    activity = this@MainActivity,
+                    themeSet = themeSet,
+                    entitlements = currentEntitlements,
+                    onLivePreviewClick = { chosen: ThemeSetManifest ->
+                        chosen.applySharedTokensToLocalPrefs(this@MainActivity)
+                        activeCarouselIndex = themeModeToCarouselIndex(chosen.linkedEngineMode)
+                        reconcilePreviewEngine(forceRestart = false)
+                        selectNavTab(NAV_THEMES)
+                        refreshAllUi()
+                    },
+                    onApplyThemeClick = { chosen: ThemeSetManifest ->
+                        chosen.applySharedTokensToLocalPrefs(this@MainActivity)
+                        activeCarouselIndex = themeModeToCarouselIndex(chosen.linkedEngineMode)
+                        reconcilePreviewEngine(forceRestart = false)
+                        notifyWallpaperLocalReload(immediate = true)
+                        refreshAllUi()
+                        openLiveWallpaperPicker()
+                    },
+                    onBuyThemeClick = { chosen: ThemeSetManifest ->
+                        selectNavTab(NAV_VAULT)
+                        playBillingManager?.launchPurchase(this@MainActivity, chosen.pricing.skuId)
+                    }
+                )
+            }
+        )
+        scroll.addView(host)
+        return scroll
+    }
+
+    // --- Tab 2 (🧩 วิดเจ็ต): Live Smart Dock Widgets (3 Forms + 1-Tap Pin + Favorite Apps) ---
+    private fun buildWidgetsPreviewOverlay(): ScrollView {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(0xEA050A14.toInt())
+            visibility = View.GONE
+            isFillViewport = true
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+        body.addView(TextView(this).apply {
+            text = "🧩 Smart Dock Widgets (3 ทรง • วาง 1 แตะ ไร้ลายน้ำ)"
+            setTextColor(0xFFEAF7FF.toInt())
+            textSize = 16.5f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setPadding(0, 0, 0, dp(4))
+        })
+        body.addView(TextView(this).apply {
+            text = "วาดขอบแสงและเกจแบตด้วย Canvas -> Bitmap แบบ Event-Driven (0% polling loop) ซิงก์สีเดียวกับวอลเปเปอร์และ Material You"
+            setTextColor(0xFF93B3D0.toInt())
+            textSize = 11.5f
+            setPadding(0, 0, 0, dp(10))
+        })
+
+        val cfgCard = makeCard("ตั้งค่า Smart Dock (ความโปร่งใส • แอปโปรด • NIRA AI Bridge)")
+        dockOpacityLabel = TextView(this).apply {
+            setTextColor(0xFFB9E5FF.toInt())
+            textSize = 11.5f
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        }
+        cfgCard.addView(dockOpacityLabel)
+        dockOpacitySeekBar = SeekBar(this).apply {
+            max = 100
+            progress = (WallpaperPrefs.getDockOpacity(this@MainActivity) * 100f).roundToInt()
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    dockOpacityLabel.text = "ความโปร่งใสกระจก Dock: $progress%"
+                    if (fromUser) {
+                        WallpaperPrefs.setDockOpacity(this@MainActivity, (progress / 100f).coerceIn(0.05f, 1.0f))
+                    }
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                    SmartDockStateManager.broadcastSync(this@MainActivity)
+                }
+            })
+        }
+        cfgCard.addView(dockOpacitySeekBar)
+
+        dockFavoritesSummaryText = TextView(this).apply {
+            setTextColor(0xFF9AC5E8.toInt())
+            textSize = 11f
+            setPadding(0, dp(6), 0, dp(6))
+        }
+        cfgCard.addView(dockFavoritesSummaryText)
+
+        val btnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        btnRow.addView(Button(this).apply {
+            text = "📱 เลือกแอปโปรดใน Dock (สูงสุด 6)"
+            isAllCaps = false
+            textSize = 11.5f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setTextColor(0xFF04101C.toInt())
+            background = makeGlassDrawable(COLOR_CYBER, 0xFF7CEEFF.toInt(), 10)
+            layoutParams = LinearLayout.LayoutParams(0, dp(36), 1.4f).apply { marginEnd = dp(6) }
+            setOnClickListener { openDockFavoriteAppsPicker() }
+        })
+        btnRow.addView(Button(this).apply {
+            text = "🔄 ซิงก์ Dock"
+            isAllCaps = false
+            textSize = 11.5f
+            setTextColor(0xFFEAF7FF.toInt())
+            background = makeGlassDrawable(0xFF10243E.toInt(), 0xFF285582.toInt(), 10)
+            layoutParams = LinearLayout.LayoutParams(0, dp(36), 0.9f)
+            setOnClickListener {
+                SmartDockStateManager.broadcastSync(this@MainActivity)
+                refreshWidgetsTabUi()
+                Toast.makeText(this@MainActivity, "อัปเดตสีและข้อมูล Smart Dock ทั้งหมดแล้ว", Toast.LENGTH_SHORT).show()
+            }
+        })
+        cfgCard.addView(btnRow)
+
+        val pwaRow = makeSwitchRow(
+            "แสดงปุ่ม 1-Tap เปิด NIRA Executive AI (PWA) บน Deck 4×2",
+            WallpaperPrefs.isDockPwaBridgeEnabled(this)
+        ) { isChecked: Boolean ->
+            WallpaperPrefs.setDockPwaBridgeEnabled(this@MainActivity, isChecked)
+            SmartDockStateManager.broadcastSync(this@MainActivity)
+        }
+        dockPwaBridgeSwitch = pwaRow.second
+        cfgCard.addView(pwaRow.first)
+        body.addView(cfgCard)
+
+        dockCardsContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(dockCardsContainer)
+
+        // V3.4.4 Cyber Glass Frost Tab 2 Live Preview & Widget Configurator (hides legacy mockup cards cleanly)
+        cfgCard.visibility = View.GONE
+        dockCardsContainer.visibility = View.GONE
+        val v344WidgetsHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        widgetConfigUiHandles = WidgetConfigUiBinder.attachWidgetsTab(
+            activity = this,
+            parent = v344WidgetsHost,
+            onOpenFavoritesPicker = { openDockFavoriteAppsPicker() },
+            onSyncWidgets = {
+                SmartDockStateManager.broadcastSync(this@MainActivity)
+                refreshWidgetsTabUi()
+                refreshDiagnostics()
+            }
+        )
+        body.removeAllViews()
+        body.addView(v344WidgetsHost)
+
+        scroll.addView(body)
+        return scroll
+    }
+
+    // --- Tab 3 (👤 คลัง & แพ็กเกจ): Play Update + Account + Opt-In Issue Reporter + Auto-Clean + OTA + Diagnostics ---
+    private fun buildVaultAndPackageOverlay(): ScrollView {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(0xEA050A14.toInt())
+            visibility = View.GONE
+            isFillViewport = true
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+        body.addView(TextView(this).apply {
+            text = "👤 คลัง & แพ็กเกจ (บัญชี • OTA • Auto-Clean • กล่องดำ)"
+            setTextColor(0xFFEAF7FF.toInt())
+            textSize = 16f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        })
+        vaultVersionBadgeText = TextView(this).apply {
+            setTextColor(COLOR_CYBER)
+            textSize = 10.5f
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            setPadding(0, dp(2), 0, dp(8))
+        }
+        body.addView(vaultVersionBadgeText)
+
+        // Google Play In-App Updates Flexible Banner
+        playUpdateBannerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            background = makeGlassDrawable(0xFF0E2942.toInt(), COLOR_EMERALD, 12)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+        }
+        playUpdateBannerText = TextView(this).apply {
+            setTextColor(0xFFEAF7FF.toInt())
+            textSize = 11.5f
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(8)
+            }
+        }
+        playUpdateActionBtn = Button(this).apply {
+            text = "อัปเดต"
+            isAllCaps = false
+            textSize = 11f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setTextColor(0xFF04101C.toInt())
+            background = makeGlassDrawable(COLOR_EMERALD, 0xFF66FFD0.toInt(), 9)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32))
+            setPadding(dp(10), 0, dp(10), 0)
+            setOnClickListener {
+                when (playUpdateState) {
+                    PlayUpdateCoordinator.UpdateUiState.AVAILABLE -> playUpdateCoordinator.startFlexibleDownload(this@MainActivity)
+                    PlayUpdateCoordinator.UpdateUiState.READY_TO_INSTALL -> playUpdateCoordinator.completeFlexibleInstall()
+                    else -> Unit
+                }
+            }
+        }
+        playUpdateBannerRow.addView(playUpdateBannerText)
+        playUpdateBannerRow.addView(playUpdateActionBtn)
+        body.addView(playUpdateBannerRow)
+
+        // Card 1: Firebase Identity, Cloud 10 Slots & Google Play Delete Account
+        val accCard = makeCard("บัญชีผู้ใช้ & Cloud 10 Slots (Firebase)")
+        accountStatusText = TextView(this).apply {
+            setTextColor(0xFFE6F6FF.toInt())
+            textSize = 13.5f
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            setPadding(0, dp(2), 0, dp(2))
+        }
+        accountSubText = TextView(this).apply {
+            setTextColor(0xFF8AA8C6.toInt())
+            textSize = 11f
+            setPadding(0, 0, 0, dp(4))
+        }
+        slotsSummaryText = TextView(this).apply {
+            setTextColor(0xFF9AC5E8.toInt())
+            textSize = 10.5f
+            typeface = Typeface.MONOSPACE
+            setLineSpacing(dp(2).toFloat(), 1.0f)
+            setPadding(0, 0, 0, dp(8))
+        }
+        btnGoogleSignIn = Button(this).apply {
+            text = "เข้าสู่ระบบด้วย Google"
+            isAllCaps = false
+            textSize = 12.5f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setTextColor(0xFF04101C.toInt())
+            background = makeGlassDrawable(0xFF38BDF8.toInt(), 0xFF7DD3FC.toInt(), 10)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38))
+            setOnClickListener { startGoogleSignInFlow() }
+        }
+        onlineActionsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        btnCloudSyncNow = Button(this).apply {
+            text = "ซิงก์ 10 Slots ตอนนี้"
+            isAllCaps = false
+            textSize = 11.5f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setTextColor(0xFF04101C.toInt())
+            background = makeGlassDrawable(COLOR_EMERALD, 0xFF66FFD0.toInt(), 10)
+            layoutParams = LinearLayout.LayoutParams(0, dp(36), 1.3f).apply { marginEnd = dp(6) }
+            setOnClickListener {
+                val sess = currentSession ?: firebaseAuthProvider.currentState()
+                runCloudVaultSync(sess, silent = false)
+            }
+        }
+        btnGoogleSignOut = Button(this).apply {
+            text = "ออกจากระบบ"
+            isAllCaps = false
+            textSize = 11f
+            setTextColor(0xFFFFD8DC.toInt())
+            background = makeGlassDrawable(0xFF2B1219.toInt(), 0xFF703140.toInt(), 10)
+            layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f)
+            setOnClickListener { performGoogleSignOut() }
+        }
+        onlineActionsRow.addView(btnCloudSyncNow)
+        onlineActionsRow.addView(btnGoogleSignOut)
+
+        btnDeleteAccount = Button(this).apply {
+            text = "🗑️ ลบบัญชีและข้อมูลทั้งหมด (Delete Account)"
+            isAllCaps = false
+            textSize = 11.5f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setTextColor(0xFFFFD8DC.toInt())
+            background = makeGlassDrawable(0xFF3A0F1B.toInt(), COLOR_DANGER, 10)
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38))
+            setOnClickListener { showDeleteAccountStep1Dialog() }
+        }
+
+        accCard.addView(accountStatusText)
+        accCard.addView(accountSubText)
+        accCard.addView(slotsSummaryText)
+        accCard.addView(btnGoogleSignIn)
+        accCard.addView(onlineActionsRow)
+        accCard.addView(btnDeleteAccount)
+        body.addView(accCard)
+
+        // Card 1B: V3.4.1 Google Play Billing 8.3.0+ Storefront & Restore Purchases (Option A)
+        billingStoreUiHandles = BillingStoreUiBinder.attachStorefrontCard(
+            activity = this,
+            parent = body,
+            onPurchaseClick = { skuId: String -> playBillingManager?.launchPurchase(this@MainActivity, skuId) },
+            onRestoreClick = { playBillingManager?.restorePurchases(force = true, userInitiated = true) }
+        )
+
+        // Card 2: Smart Auto-Clean
+        val cleanCard = makeCard("Smart Auto-Clean (Piggyback • ไม่ปลุก CPU ตอนจอดับ)")
+        val cleanToggleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(6) }
+        }
+        cleanToggleRow.addView(TextView(this).apply {
+            text = "เปิดล้างแคชอัตโนมัติ (Piggyback ตอนปิดจอ/ออกแอป)"
+            setTextColor(0xFFD6ECFF.toInt())
+            textSize = 12f
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        autoCleanSwitch = Switch(this).apply {
+            isChecked = WallpaperPrefs.isAutoCleanEnabled(this@MainActivity)
+            setOnCheckedChangeListener { _, isChecked: Boolean ->
+                if (!isUiInitialized || isBindingControls || isFinishing || isDestroyed) return@setOnCheckedChangeListener
+                WallpaperPrefs.setAutoCleanEnabled(this@MainActivity, isChecked)
+                refreshAutoCleanControls()
+            }
+        }
+        cleanToggleRow.addView(autoCleanSwitch)
+        cleanCard.addView(cleanToggleRow)
+
+        cleanCard.addView(makeSmallLabel("ชั้นที่ 1 — รอบล้างแคชชั่วคราว (Temp Cache):"))
+        autoCleanIntervalRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        cleanCard.addView(autoCleanIntervalRow)
+
+        cleanCard.addView(makeSmallLabel("ชั้นที่ 2 — เพดานคลัง nira_vault (LRU Eviction • ล็อกธีมที่ใช้อยู่ 100%):"))
+        vaultCapRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        cleanCard.addView(vaultCapRow)
+
+        autoCleanStatsText = TextView(this).apply {
+            setTextColor(0xFF9AC5E8.toInt())
+            textSize = 11f
+            typeface = Typeface.MONOSPACE
+            setPadding(0, 0, 0, dp(8))
+        }
+        cleanCard.addView(autoCleanStatsText)
+
+        cleanCard.addView(Button(this).apply {
+            text = "🧹 ล้างแคชชั่วคราว & ตรวจเพดานคลังทันที"
+            isAllCaps = false
+            textSize = 12f
+            setTextColor(0xFFEAF7FF.toInt())
+            background = makeGlassDrawable(0xFF10243E.toInt(), 0xFF285582.toInt(), 10)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38))
+            setOnClickListener {
+                val rep = SmartCacheCleaner.runPiggybackCleanupIfDue(this@MainActivity, forceNow = true)
+                val freedKb = (rep.tier1FreedBytes + rep.tier2FreedBytes) / 1024L
+                refreshVaultCacheList()
+                refreshAutoCleanControls()
+                Toast.makeText(
+                    this@MainActivity,
+                    "ล้างแคชเรียบร้อย (คืนพื้นที่ ${freedKb} KB • ลบโมดูล LRU ${rep.evictedModulesCount} รายการ)",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        })
+        body.addView(cleanCard)
+
+        // Card 3: OTA Patch Center & nira_vault Per-Module Cache
+        val otaCard = makeCard("ศูนย์อัปเดต OTA (HTTPS) & คลัง nira_vault")
+        patchUrlInput = EditText(this).apply {
+            setText(WallpaperPrefs.getPatchManifestUrl(this@MainActivity))
+            hint = WallpaperPrefs.DEFAULT_PATCH_MANIFEST_URL
+            setHintTextColor(0xFF536C86.toInt())
+            setTextColor(0xFFEAF7FF.toInt())
+            textSize = 12f
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            isSingleLine = true
+            background = makeGlassDrawable(0xFF07101E.toInt(), 0xFF1F3D5E.toInt(), 10)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        otaCard.addView(patchUrlInput)
+
+        btnCloudPatch = Button(this).apply {
+            text = "ตรวจสอบอัปเดตออนไลน์ (HTTPS)"
+            isAllCaps = false
+            textSize = 13f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setTextColor(0xFF04101C.toInt())
+            background = makeGlassDrawable(COLOR_EMERALD, 0xFF66FFD0.toInt(), 12)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(40)
+            ).apply { bottomMargin = dp(6) }
+            setOnClickListener { startCloudPatchCheck() }
+        }
+        otaCard.addView(btnCloudPatch)
+
+        val rowBtns = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        btnImportZip = Button(this).apply {
+            text = "นำเข้าแพตช์ (.zip)"
+            isAllCaps = false
+            textSize = 12f
+            setTextColor(0xFFE4F4FF.toInt())
+            background = makeGlassDrawable(0xFF10243E.toInt(), 0xFF285582.toInt(), 10)
+            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(6) }
+            setOnClickListener { openOfflineZipPicker() }
+        }
+        btnRollback = Button(this).apply {
+            text = "คืนค่าโรงงาน"
+            isAllCaps = false
+            textSize = 12f
+            setTextColor(0xFFFFD8DC.toInt())
+            background = makeGlassDrawable(0xFF2B1219.toInt(), 0xFF703140.toInt(), 10)
+            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f)
+            setOnClickListener { runRollbackBaseline() }
+        }
+        rowBtns.addView(btnImportZip)
+        rowBtns.addView(btnRollback)
+        otaCard.addView(rowBtns)
+
+        patchProgressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            isIndeterminate = true
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(8)
+            ).apply { bottomMargin = dp(6) }
+        }
+        otaCard.addView(patchProgressBar)
+
+        patchStatusText = TextView(this).apply {
+            text = "สถานะ: พร้อมรับแพตช์ 2.5D/Video & themes/*/theme_bundle.json (SHA-256 Verified)"
+            setTextColor(0xFF8AB4D8.toInt())
+            textSize = 11f
+            setPadding(0, 0, 0, dp(8))
+        }
+        otaCard.addView(patchStatusText)
+
+        vaultCacheHeaderText = TextView(this).apply {
+            setTextColor(0xFFB9E5FF.toInt())
+            textSize = 12f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setPadding(0, dp(2), 0, dp(4))
+        }
+        otaCard.addView(vaultCacheHeaderText)
+        vaultCacheContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        otaCard.addView(vaultCacheContainer)
+        body.addView(otaCard)
+
+        // Card 4: Legal Links, Opt-In Manual Issue Reporter & vivo Background Shortcut
+        val legalCard = makeCard("ช่วยเหลือ • รายงานปัญหา (Opt-In) • ความเป็นส่วนตัว")
+        legalCard.addView(Button(this).apply {
+            text = "🛠️ รายงานปัญหาการใช้งาน / ส่งกล่องดำ Zero-PII (Opt-In)"
+            isAllCaps = false
+            textSize = 12f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setTextColor(0xFF04101C.toInt())
+            background = makeGlassDrawable(COLOR_ROYAL, 0xFFFFE082.toInt(), 10)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(40)
+            ).apply { bottomMargin = dp(8) }
+            setOnClickListener {
+                ManualIssueReporter.showOptInReportDialog(
+                    activity = this@MainActivity,
+                    defaultCategoryKey = "crash_black_screen",
+                    enginePath = resolveCurrentEnginePathKey(),
+                    fpsMode = WallpaperPrefs.getLocalFpsProfile(this@MainActivity),
+                    dispMaxHz = deviceMaxHz.roundToInt()
+                )
+            }
+        })
+
+        val legalRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        legalRow.addView(Button(this).apply {
+            text = "นโยบายความเป็นส่วนตัว"
+            isAllCaps = false
+            textSize = 11.5f
+            setTextColor(0xFFD8EEFF.toInt())
+            background = makeGlassDrawable(0xFF102038.toInt(), 0xFF28537E.toInt(), 10)
+            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(6) }
+            setOnClickListener { openExternalHttpsUrl(URL_PRIVACY_POLICY) }
+        })
+        legalRow.addView(Button(this).apply {
+            text = "ขอลบบัญชีผ่านเว็บ"
+            isAllCaps = false
+            textSize = 11.5f
+            setTextColor(0xFFFFD8DC.toInt())
+            background = makeGlassDrawable(0xFF26121A.toInt(), 0xFF6B3242.toInt(), 10)
+            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f)
+            setOnClickListener { openExternalHttpsUrl(URL_DELETE_ACCOUNT) }
+        })
+        legalCard.addView(legalRow)
+
+        legalCard.addView(Button(this).apply {
+            text = "อนุญาตทำงานเบื้องหลัง (vivo / แบตเตอรี่)"
+            isAllCaps = false
+            textSize = 12f
+            setTextColor(0xFFD8EEFF.toInt())
+            background = makeGlassDrawable(0xFF102038.toInt(), 0xFF28537E.toInt(), 10)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38))
+            setOnClickListener { openAppBatterySettings() }
+        })
+        // Card 4+5 folded into V3.4.4 Cyber Glass Frost Diagnostics Accordion (collapsed by default)
+        val diagCard = makeCard("Diagnostics $APP_VERSION_DISPLAY")
+        diagnosticsText = TextView(this).apply {
+            setTextColor(0xFF93B3D0.toInt())
+            textSize = 10.5f
+            typeface = Typeface.MONOSPACE
+            setLineSpacing(dp(2).toFloat(), 1.0f)
+            setPadding(0, dp(4), 0, 0)
+        }
+        diagCard.addView(diagnosticsText)
+        CustomizeSheetUiBinder.attachDiagnosticsAccordion(this, body, listOf(legalCard, diagCard))
+
+        scroll.addView(body)
+        return scroll
+    }
+
+    // --- Power-User Customize Bottom Sheet ("🎛️ แต่ง") ---
+    private fun buildCustomizeBottomSheet(): LinearLayout {
+        val sheet = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = makeSheetDrawable(COLOR_GLASS_SHEET, 0xFF264568.toInt(), 22)
+            visibility = View.GONE
+            isClickable = true
+            isFocusable = true
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                (resources.displayMetrics.heightPixels * 0.56f).toInt(),
+                Gravity.BOTTOM
+            )
+        }
+
+        val handle = View(this).apply {
+            background = makeGlassDrawable(0xFF456385.toInt(), 0xFF456385.toInt(), 4)
+            layoutParams = LinearLayout.LayoutParams(dp(42), dp(4)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                topMargin = dp(2)
+                bottomMargin = dp(8)
+            }
+            setOnClickListener { toggleCustomizeSnap() }
+        }
+        sheet.addView(handle)
+
+        val headerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        headerRow.addView(TextView(this).apply {
+            text = "🎛️ ปรับแต่งขั้นสูง (2.5D / Video / Schema V3)"
+            setTextColor(0xFFEAF7FF.toInt())
+            textSize = 14f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        btnSheetSnapToggle = Button(this).apply {
+            text = "ขยาย 86%"
+            isAllCaps = false
+            textSize = 11f
+            setTextColor(0xFFB9E5FF.toInt())
+            background = makeGlassDrawable(0xFF102038.toInt(), 0xFF25476B.toInt(), 10)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)).apply {
+                marginEnd = dp(6)
+            }
+            setPadding(dp(10), 0, dp(10), 0)
+            setOnClickListener { toggleCustomizeSnap() }
+        }
+        val btnClose = Button(this).apply {
+            text = "✕"
+            textSize = 13f
+            setTextColor(0xFFFFD8DC.toInt())
+            background = makeGlassDrawable(0xFF26121A.toInt(), 0xFF6B3242.toInt(), 10)
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(32))
+            setPadding(0, 0, 0, 0)
+            setOnClickListener { closeCustomizeSheet() }
+        }
+        headerRow.addView(btnSheetSnapToggle)
+        headerRow.addView(btnClose)
+        sheet.addView(headerRow)
+
+        val customizeTabBarHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        sheet.addView(customizeTabBarHost)
+
+        val scroll = ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+            isFillViewport = true
+        }
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+        // A. Layer Mixer & Free SAF Video Import (LKG Two-Phase Commit Armed!)
+        val mixerCard = makeCard("Layer Mixer & วิดีโอจากเครื่อง (Direct Fast Path / Hybrid GL)")
+        localVideoStatusText = TextView(this).apply {
+            setTextColor(0xFF9AC5E8.toInt())
+            textSize = 11f
+            setPadding(0, 0, 0, dp(6))
+        }
+        mixerCard.addView(localVideoStatusText)
+
+        mixerCard.addView(Button(this).apply {
+            text = "🎬 นำเข้าวิดีโอจากเครื่องฟรี (.mp4 / .webm ผ่าน SAF)"
+            isAllCaps = false
+            textSize = 12f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setTextColor(0xFF04101C.toInt())
+            background = makeGlassDrawable(COLOR_EMERALD, 0xFF66FFD0.toInt(), 10)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(38)
+            ).apply { bottomMargin = dp(8) }
+            setOnClickListener { openLocalVideoPickerSaf() }
+        })
+
+        val charRow = makeSwitchRow(
+            "แสดงชั้นตัวละคร (Layer 3 — ซ้อน 2.5D ทับพื้นหลัง/วิดีโอ)",
+            WallpaperPrefs.isShowCharacterEnabled(this)
+        ) { isChecked: Boolean ->
+            MediaCodecLeaseGuard.resetCircuitBreaker()
+            MediaCodecLeaseGuard.tryRecoverMemoryPressureIfHealthy(applicationContext, forceNow = true)
+            previewVideoFallback = false
+            WallpaperPrefs.setShowCharacterEnabled(this@MainActivity, isChecked)
+            armLkgTrialIfRiskyTransition("ToggleShowCharacter")
+            previewStageRenderer?.setShowCharacterLive(isChecked)
+            reconcilePreviewEngine(forceRestart = false)
+            notifyWallpaperLocalReload()
+            refreshAllUi()
+        }
+        showCharSwitch = charRow.second
+        mixerCard.addView(charRow.first)
+
+        val hudRow = makeSwitchRow(
+            "ซ้อนแท่น + HUD แบตบนวิดีโอ (ปิด = Direct Fast Path 0% GL)",
+            WallpaperPrefs.isVideoHudOverlayEnabled(this)
+        ) { isChecked: Boolean ->
+            MediaCodecLeaseGuard.resetCircuitBreaker()
+            MediaCodecLeaseGuard.tryRecoverMemoryPressureIfHealthy(applicationContext, forceNow = true)
+            previewVideoFallback = false
+            WallpaperPrefs.setVideoHudOverlayEnabled(this@MainActivity, isChecked)
+            armLkgTrialIfRiskyTransition("ToggleVideoHudOverlay")
+            reconcilePreviewEngine(forceRestart = false)
+            notifyWallpaperLocalReload()
+            refreshAllUi()
+        }
+        videoHudOverlaySwitch = hudRow.second
+        mixerCard.addView(hudRow.first)
+        body.addView(mixerCard)
+
+        // A2. Battery Color Drive, Audio Device Pulse & Theme Schema V3 Catalog
+        val colorCard = makeCard("Battery Color Drive • Audio Pulse • แคตตาล็อกธีม V3")
+        colorCard.addView(makeSmallLabel("โหมดขับเคลื่อนสี (Charging Burst 3 วิอัตโนมัติเมื่อเสียบชาร์จ):"))
+        colorDriveRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        colorCard.addView(colorDriveRow)
+
+        val audioR = makeSwitchRow(
+            "Audio Device Pulse (ตรวจหูฟังเข้า/ออก 1.8 วิ • ไม่ขอสิทธิ์ Bluetooth)",
+            WallpaperPrefs.isAudioTriggerEnabled(this)
+        ) { isChecked: Boolean ->
+            WallpaperPrefs.setAudioTriggerEnabled(this@MainActivity, isChecked)
+            notifyWallpaperLocalReload()
+            refreshDiagnostics()
+        }
+        audioTriggerSwitch = audioR.second
+        colorCard.addView(audioR.first)
+
+        colorCard.addView(makeSmallLabel("แคตตาล็อกธีม Schema V3 (Free Core / Curated Pack / NIRA Pass):"))
+        themeCatalogContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        colorCard.addView(themeCatalogContainer)
+        body.addView(colorCard)
+
+        // A3. V3.4.0 Modular Cards staged cleanly for 4-Tab Customize Sheet categorization
+        val v340StagingCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        weatherFxUiHandles = WeatherFxUiBinder.attachV340Cards(this, v340StagingCol) { immediate: Boolean ->
+            previewStageRenderer?.requestPatchHotReload()
+            notifyWallpaperLocalReload(immediate = immediate)
+            refreshAllUi()
+        }
+        val v340WeatherCard = v340StagingCol.getChildAt(0)
+        val v340NightTileCard = v340StagingCol.getChildAt(1)
+        val v340DualSceneCard = v340StagingCol.getChildAt(2)
+        v340StagingCol.removeAllViews()
+
+        // B. 3 Standard Skins & Style Presets
+        val styleCard = makeCard("สกิน NIRA 01 (3 ชุดมาตรฐาน) & ชุดแต่งสำเร็จรูป")
+        standardSkinsContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        styleCard.addView(standardSkinsContainer)
+
+        stylePresetsContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(6) }
+        }
+        styleCard.addView(stylePresetsContainer)
+
+        extraCharListContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        styleCard.addView(extraCharListContainer)
+        body.addView(styleCard)
+
+        // C. LTPO Adaptive FPS & 2.5D Power Controls (Local-Only)
+        val perfCard = makeCard("LTPO Adaptive FPS & 2.5D Sensors (Local-Only)")
+        fpsHardwareNoteText = makeSmallLabel("")
+        perfCard.addView(fpsHardwareNoteText)
+
+        fpsButtonsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        perfCard.addView(fpsButtonsRow)
+
+        val gyroR = makeSwitchRow(
+            "Gyroscope 2.5D Parallax (~30Hz)",
+            WallpaperPrefs.isGyroParallaxEnabled(this)
+        ) { isChecked: Boolean ->
+            WallpaperPrefs.setGyroParallaxEnabled(this@MainActivity, isChecked)
+            if (activeNavTab == NAV_THEMES && previewEnginePath == PreviewEnginePath.GL_STAGE) {
+                previewGyro?.start(isChecked)
+            }
+            previewStageRenderer?.requestPatchHotReload()
+            notifyWallpaperLocalReload()
+            refreshDiagnostics()
+        }
+        gyroSwitch = gyroR.second
+        perfCard.addView(gyroR.first)
+
+        gyroStrengthLabel = TextView(this).apply {
+            setTextColor(0xFFB9E5FF.toInt())
+            textSize = 11.5f
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        }
+        perfCard.addView(gyroStrengthLabel)
+        gyroStrengthSeekBar = SeekBar(this).apply {
+            max = 100
+            progress = (WallpaperPrefs.getGyroStrength(this@MainActivity) * 100f).roundToInt()
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    val s = (progress / 100f).coerceIn(0f, 1f)
+                    gyroStrengthLabel.text = "ความแรงมิติ Gyroscope: $progress% (ตั้งต้น 75%)"
+                    if (fromUser) {
+                        WallpaperPrefs.setGyroStrength(this@MainActivity, s)
+                        previewStageRenderer?.setGyroStrengthLive(s)
+                    }
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) { notifyWallpaperLocalReload() }
+            })
+        }
+        perfCard.addView(gyroStrengthSeekBar)
+
+        val greetR = makeSwitchRow(
+            "ทักทายตอนปลดล็อกจอ (คูลดาวน์ 3 นาที)",
+            WallpaperPrefs.isUnlockGreetingEnabled(this)
+        ) { isChecked: Boolean ->
+            WallpaperPrefs.setUnlockGreetingEnabled(this@MainActivity, isChecked)
+            notifyWallpaperLocalReload()
+            refreshDiagnostics()
+        }
+        unlockGreetingSwitch = greetR.second
+        perfCard.addView(greetR.first)
+
+        val parR = makeSwitchRow(
+            "พารัลแลกซ์การปัดหน้าโฮม (Home Offset)",
+            WallpaperPrefs.isParallaxEnabled(this)
+        ) { isChecked: Boolean ->
+            WallpaperPrefs.setParallaxEnabled(this@MainActivity, isChecked)
+            previewStageRenderer?.requestPatchHotReload()
+            notifyWallpaperLocalReload()
+        }
+        parallaxSwitch = parR.second
+        perfCard.addView(parR.first)
+
+        dimmerLabelText = TextView(this).apply {
+            setTextColor(0xFFB9E5FF.toInt())
+            textSize = 11.5f
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        }
+        perfCard.addView(dimmerLabelText)
+        dimmerSeekBar = SeekBar(this).apply {
+            max = 100
+            progress = (WallpaperPrefs.getStageRingDim(this@MainActivity) * 100f).roundToInt()
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    val dimF = (progress / 100f).coerceIn(0f, 1f)
+                    dimmerLabelText.text = "Gunmetal Stage Dimmer: $progress% (ตั้งต้น 0% • 2.5D)"
+                    if (fromUser) {
+                        WallpaperPrefs.setStageRingDim(this@MainActivity, dimF)
+                        previewStageRenderer?.setStageRingDimLive(dimF)
+                    }
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) { notifyWallpaperLocalReload() }
+            })
+        }
+        perfCard.addView(dimmerSeekBar)
+        body.addView(perfCard)
+
+        // D. Battery Live Simulator & Test Unlock Greeting
+        val batCard = makeCard("จำลองแบต & ทดสอบเอฟเฟกต์สด")
+        val realRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(6) }
+        }
+        realDotView = View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(14), dp(14)).apply { marginEnd = dp(8) }
+        }
+        val realCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        realStatusText = TextView(this).apply {
+            setTextColor(0xFFFFFFFF.toInt())
+            textSize = 14f
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        }
+        realSubText = TextView(this).apply {
+            setTextColor(0xFF93B3D0.toInt())
+            textSize = 10.5f
+        }
+        realCol.addView(realStatusText)
+        realCol.addView(realSubText)
+        realRow.addView(realDotView)
+        realRow.addView(realCol)
+        batCard.addView(realRow)
+
+        simReadoutText = TextView(this).apply {
+            setTextColor(COLOR_CYBER)
+            textSize = 12.5f
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            setPadding(0, dp(2), 0, dp(4))
+        }
+        batCard.addView(simReadoutText)
+
+        simSeekBar = SeekBar(this).apply {
+            max = 100
+            progress = simBatteryPct
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    if (fromUser) {
+                        isSimulatingBattery = true
+                        simBatteryPct = progress
+                        applyPreviewBatteryState(broadcastToWallpaper = true)
+                    }
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
+        }
+        batCard.addView(simSeekBar)
+
+        val batChips = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(6), 0, dp(6))
+        }
+        for ((pct, label) in listOf(15 to "15% แดง", 45 to "45% ทอง", 72 to "72% เขียว", 100 to "100% ฟ้า")) {
+            batChips.addView(Button(this).apply {
+                text = label
+                isAllCaps = false
+                textSize = 10.5f
+                setTextColor(0xFFE6F4FF.toInt())
+                background = makeGlassDrawable(0xFF102038.toInt(), 0xFF23476F.toInt(), 10)
+                layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f).apply { marginEnd = dp(4) }
+                setPadding(dp(2), 0, dp(2), 0)
+                setOnClickListener {
+                    isSimulatingBattery = true
+                    simBatteryPct = pct
+                    simSeekBar.progress = pct
+                    applyPreviewBatteryState(broadcastToWallpaper = true)
+                }
+            })
+        }
+        batCard.addView(batChips)
+
+        batCard.addView(Button(this).apply {
+            text = "👋 ทดสอบทักทายปลดล็อกจอ (Unlock Greeting)"
+            isAllCaps = false
+            textSize = 12f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setTextColor(0xFF04101C.toInt())
+            background = makeGlassDrawable(COLOR_CYBER, 0xFF7CEEFF.toInt(), 10)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(38)
+            ).apply { bottomMargin = dp(6) }
+            setOnClickListener {
+                previewStageRenderer?.triggerUnlockGreetingNow()
+                sendBroadcast(Intent(WallpaperPrefs.ACTION_TEST_UNLOCK_GREETING).apply { setPackage(packageName) })
+                Toast.makeText(this@MainActivity, "แสดงท่าทักทายสด: ${ApproachAAnimator.resolveTimeOfDayGreeting()}", Toast.LENGTH_SHORT).show()
+            }
+        })
+
+        val chgR = makeSwitchRow(
+            "จำลองเสียบ/ถอดชาร์จ (3.0s Cyan Burst)",
+            simCharging
+        ) { isChecked: Boolean ->
+            isSimulatingBattery = true
+            simCharging = isChecked
+            applyPreviewBatteryState(broadcastToWallpaper = true)
+        }
+        simChargeSwitch = chgR.second
+        batCard.addView(chgR.first)
+
+        batCard.addView(Button(this).apply {
+            text = "คืนค่าตามแบตเตอรี่จริงของเครื่อง"
+            isAllCaps = false
+            textSize = 11.5f
+            setTextColor(0xFFB9E5FF.toInt())
+            background = makeGlassDrawable(0xFF102038.toInt(), 0xFF24476B.toInt(), 10)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(34))
+            setOnClickListener { resetToRealDeviceBattery() }
+        })
+        body.addView(batCard)
+
+        // E. Dormant 3D Lab Card (Visible ONLY in lab3d flavor)
+        lab3dCard = makeCard("โหมดทดลอง 3D Lab (R&D Flavor — ปิดเริ่มต้น)")
+        lab3dCard.visibility = if (FilamentCharacterRenderer.IS_AVAILABLE_IN_BUILD) View.VISIBLE else View.GONE
+        val expR = makeSwitchRow(
+            "เปิดเอนจิน 3D Filament 1.56.0",
+            WallpaperPrefs.is3dExperimentalEnabled(this)
+        ) { isChecked: Boolean ->
+            WallpaperPrefs.set3dExperimentalEnabled(this@MainActivity, isChecked)
+            if (!isChecked) {
+                val sel = CharacterRegistry.getCharacter(this@MainActivity, WallpaperPrefs.getSelectedCharacterId(this@MainActivity))
+                if (sel.isFilament3D) WallpaperPrefs.setSelectedCharacterId(this@MainActivity, WallpaperPrefs.DEFAULT_CHARACTER_ID)
+            }
+            previewStageRenderer?.requestPatchHotReload()
+            notifyWallpaperLocalReload()
+            refreshAllUi()
+        }
+        exp3dSwitch = expR.second
+        lab3dCard.addView(expR.first)
+
+        exp3dScaleSection = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = if (WallpaperPrefs.is3dExperimentalEnabled(this@MainActivity)) View.VISIBLE else View.GONE
+        }
+        exp3dScaleSection.addView(makeSmallLabel("ความละเอียด 3D Resolution Scale:"))
+        qualityButtonsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        exp3dScaleSection.addView(qualityButtonsRow)
+        lab3dCard.addView(exp3dScaleSection)
+        body.addView(lab3dCard)
+
+        // V3.4.4 Organize all Customize Sheet cards into 4 clean categories + Depth Clock Layer 1.5 controls
+        customizeSheetUiHandles = CustomizeSheetUiBinder.attach4TabCustomizeWorkspace(
+            activity = this,
+            tabBarHost = customizeTabBarHost,
+            scrollBody = body,
+            visualTabCards = listOf(mixerCard, colorCard, styleCard, lab3dCard),
+            weatherTimeTabCards = listOfNotNull(v340WeatherCard, v340NightTileCard),
+            lockTabCards = listOfNotNull(v340DualSceneCard, batCard),
+            powerSystemTabCards = listOf(perfCard),
+            onDepthClockChanged = { immediate: Boolean ->
+                previewStageRenderer?.requestPatchHotReload()
+                notifyWallpaperLocalReload(immediate = immediate)
+                refreshAllUi()
+            }
+        )
+
+        scroll.addView(body)
+        sheet.addView(scroll)
+        return sheet
+    }
+
+    private fun makeCard(title: String): LinearLayout {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = makeGlassDrawable(COLOR_CARD_BG, COLOR_BORDER, 14)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+        }
+        card.addView(TextView(this).apply {
+            text = title
+            setTextColor(0xFFB9E5FF.toInt())
+            textSize = 12.5f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setPadding(0, 0, 0, dp(6))
+        })
+        return card
+    }
+
+    private fun makeSmallLabel(textStr: String): TextView {
+        return TextView(this).apply {
+            text = textStr
+            setTextColor(0xFF93B3D0.toInt())
+            textSize = 11f
+            setPadding(0, dp(2), 0, dp(4))
+        }
+    }
+
+    private fun setSwitchCheckedSilently(sw: Switch, checked: Boolean) {
+        if (sw.isChecked == checked) return
+        val prev = isBindingControls
+        isBindingControls = true
+        try {
+            sw.isChecked = checked
+        } finally {
+            isBindingControls = prev
+        }
+    }
+
+    private fun makeSwitchRow(
+        label: String,
+        initialChecked: Boolean = false,
+        onToggle: (Boolean) -> Unit
+    ): Pair<LinearLayout, Switch> {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(6) }
+        }
+        row.addView(TextView(this).apply {
+            text = label
+            setTextColor(0xFFD6ECFF.toInt())
+            textSize = 11.5f
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(8)
+            }
+        })
+        val sw = Switch(this).apply {
+            // Strictly set initialChecked BEFORE attaching listener so view inflation NEVER triggers callbacks!
+            isChecked = initialChecked
+            setOnCheckedChangeListener { _, isChecked: Boolean ->
+                if (!isUiInitialized || isBindingControls || isFinishing || isDestroyed) {
+                    return@setOnCheckedChangeListener
+                }
+                onToggle(isChecked)
+            }
+        }
+        row.addView(sw)
+        return row to sw
+    }
+
+    // =========================================================================
+    // NAVIGATION, 2-TAP CAROUSEL & CUSTOMIZE SHEET CONTROLLERS
+    // =========================================================================
+    private fun selectNavTab(tabIdx: Int) {
+        activeNavTab = tabIdx
+        closeCustomizeSheet()
+        if (::storeOverlayScroll.isInitialized) {
+            storeOverlayScroll.visibility = if (tabIdx == NAV_STORE) View.VISIBLE else View.GONE
+        }
+        widgetsOverlayScroll.visibility = if (tabIdx == NAV_WIDGETS) View.VISIBLE else View.GONE
+        vaultOverlayScroll.visibility = if (tabIdx == NAV_VAULT) View.VISIBLE else View.GONE
+        themeDockContainer.visibility = if (tabIdx == NAV_THEMES && !uiHidden) View.VISIBLE else View.GONE
+        stageHintPill.visibility = if (tabIdx == NAV_THEMES && !uiHidden) View.VISIBLE else View.GONE
+
+        setPreviewRenderRunning(tabIdx == NAV_THEMES)
+        refreshNavBarStyles()
+        if (tabIdx == NAV_STORE) {
+            themeStoreUiHandles?.refresh(currentEntitlements)
+        } else if (tabIdx == NAV_WIDGETS) {
+            refreshWidgetsTabUi()
+        } else if (tabIdx == NAV_VAULT) {
+            refreshLobbyStatus()
+            refreshVaultCacheList()
+            refreshAutoCleanControls()
+            refreshDiagnostics()
+        }
+    }
+
+    private fun refreshNavBarStyles() {
+        if (!isUiInitialized || !::navBtnThemes.isInitialized || !::navBtnWidgets.isInitialized || !::navBtnVault.isInitialized) return
+        val accent = activeAccentColor()
+        val pairs = listOf(NAV_STORE to navBtnStore, NAV_THEMES to navBtnThemes, NAV_WIDGETS to navBtnWidgets, NAV_VAULT to navBtnVault)
+        for ((idx, btn) in pairs) {
+            val active = idx == activeNavTab
+            btn.setTextColor(if (active) 0xFF04101C.toInt() else 0xFFD8EEFF.toInt())
+            btn.typeface = Typeface.create(Typeface.SANS_SERIF, if (active) Typeface.BOLD else Typeface.NORMAL)
+            btn.background = makeGlassDrawable(
+                if (active) accent else 0xFF0E1B30.toInt(),
+                if (active) accent else 0xFF203856.toInt(),
+                12
+            )
+        }
+    }
+
+    private fun selectStarterThemeCard(index: Int) {
+        activeCarouselIndex = index.coerceIn(0, 2)
+        val mode = carouselIndexToThemeMode(activeCarouselIndex)
+        MediaCodecLeaseGuard.resetCircuitBreaker()
+        MediaCodecLeaseGuard.tryRecoverMemoryPressureIfHealthy(applicationContext, forceNow = true)
+        WallpaperPrefs.setActiveThemeMode(this, mode)
+        previewVideoFallback = false
+        when (mode) {
+            WallpaperPrefs.THEME_25D_CYBERLAB -> {
+                WallpaperPrefs.setActiveThemeId(this, ThemeCatalog.THEME_CYBERLAB_25D)
+                WallpaperPrefs.setShowCharacterEnabled(this, true)
+                if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, true)
+            }
+            WallpaperPrefs.THEME_LIVE_SHADER -> {
+                WallpaperPrefs.setActiveThemeId(this, ThemeCatalog.THEME_OBSIDIAN_SHADER)
+                WallpaperPrefs.setShowCharacterEnabled(this, false)
+                if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, false)
+            }
+            WallpaperPrefs.THEME_USER_VIDEO -> {
+                WallpaperPrefs.setActiveThemeId(this, ThemeCatalog.THEME_USER_LOCAL_VIDEO)
+                if (!WallpaperPrefs.isVideoHudOverlayEnabled(this)) {
+                    WallpaperPrefs.setShowCharacterEnabled(this, false)
+                    if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, false)
+                }
+                armLkgTrialIfRiskyTransition("SelectUserVideo")
+            }
+        }
+        reconcilePreviewEngine(forceRestart = false)
+        notifyWallpaperLocalReload()
+        refreshAllUi()
+    }
+
+    private fun applySelectedThemeAndOpenPicker() {
+        val mode = carouselIndexToThemeMode(activeCarouselIndex)
+        if (mode == WallpaperPrefs.THEME_USER_VIDEO && resolvePreviewVideoFile() == null) {
+            Toast.makeText(this, "กรุณาเลือกไฟล์วิดีโอจากเครื่อง (.mp4/.webm) ก่อนใช้งานโหมดวิดีโอ", Toast.LENGTH_SHORT).show()
+            openLocalVideoPickerSaf()
+            return
+        }
+        WallpaperPrefs.setActiveThemeMode(this, mode)
+        armLkgTrialIfRiskyTransition("ApplyThemeToWallpaper")
+        notifyWallpaperLocalReload(immediate = true)
+        val sess = currentSession ?: firebaseAuthProvider.currentState()
+        if (sess.mode == AuthMode.ONLINE) {
+            CloudVaultRepository.pushCurrentSlotsIfSignedIn(this, sess)
+        }
+        openLiveWallpaperPicker()
+    }
+
+    private fun setUiHiddenMode(hidden: Boolean) {
+        uiHidden = hidden
+        if (hidden) {
+            closeCustomizeSheet()
+            topBarContainer.visibility = View.GONE
+            themeDockContainer.visibility = View.GONE
+            bottomNavBar.visibility = View.GONE
+            stageHintPill.visibility = View.GONE
+            restoreUiPillBtn.visibility = View.VISIBLE
+        } else {
+            topBarContainer.visibility = View.VISIBLE
+            bottomNavBar.visibility = View.VISIBLE
+            themeDockContainer.visibility = if (activeNavTab == NAV_THEMES) View.VISIBLE else View.GONE
+            stageHintPill.visibility = if (activeNavTab == NAV_THEMES) View.VISIBLE else View.GONE
+            restoreUiPillBtn.visibility = View.GONE
+        }
+    }
+
+    private fun openCustomizeSheet() {
+        customizeSheetOpen = true
+        customizeSheetExpanded = false
+        updateCustomizeSheetHeight()
+        refreshAllUi()
+        customizeScrim.visibility = View.VISIBLE
+        customizeSheetPanel.visibility = View.VISIBLE
+        stageHintPill.visibility = View.GONE
+    }
+
+    private fun closeCustomizeSheet() {
+        customizeSheetOpen = false
+        customizeScrim.visibility = View.GONE
+        customizeSheetPanel.visibility = View.GONE
+        if (!uiHidden && activeNavTab == NAV_THEMES) {
+            stageHintPill.visibility = View.VISIBLE
+        }
+    }
+
+    private fun toggleCustomizeSnap() {
+        customizeSheetExpanded = !customizeSheetExpanded
+        updateCustomizeSheetHeight()
+    }
+
+    private fun updateCustomizeSheetHeight() {
+        val ratio = if (customizeSheetExpanded) 0.86f else 0.56f
+        val targetH = (resources.displayMetrics.heightPixels * ratio).toInt()
+        (customizeSheetPanel.layoutParams as FrameLayout.LayoutParams).height = targetH
+        customizeSheetPanel.requestLayout()
+        btnSheetSnapToggle.text = if (customizeSheetExpanded) "ย่อ 56%" else "ขยาย 86%"
+    }
+
+    // =========================================================================
+    // REFRESH UI METHODS
+    // =========================================================================
+    private fun refreshAllUi() {
+        if (!isUiInitialized || isFinishing || isDestroyed) return
+        refreshSafeModeBanner()
+        refreshThemeCarousel()
+        refreshNavBarStyles()
+        themeStoreUiHandles?.refresh(currentEntitlements)
+        refreshWidgetsTabUi()
+        refreshColorDriveAndThemes()
+        weatherFxUiHandles?.refresh()
+        customizeSheetUiHandles?.refresh()
+        billingStoreUiHandles?.refresh(playBillingManager?.getCurrentSnapshot())
+        refreshLobbyStatus()
+        refreshStylePresets()
+        refreshCharacterCards()
+        refreshLocalPerfControls()
+        refreshAutoCleanControls()
+        refreshVaultCacheList()
+        updateRealBatteryUi()
+        updateSimulatorReadout()
+        refreshDiagnostics()
+    }
+
+    private fun refreshPlayUpdateBanner(customMsg: String = "") {
+        if (!isUiInitialized || !::playUpdateBannerRow.isInitialized || !::playUpdateBannerText.isInitialized || !::playUpdateActionBtn.isInitialized) return
+        when (playUpdateState) {
+            PlayUpdateCoordinator.UpdateUiState.AVAILABLE -> {
+                playUpdateBannerRow.visibility = View.VISIBLE
+                playUpdateBannerText.text = customMsg.ifEmpty { "มีอัปเดตเวอร์ชันใหม่บน Google Play (Flexible)" }
+                playUpdateActionBtn.text = "โหลดอัปเดต"
+                playUpdateActionBtn.isEnabled = true
+            }
+            PlayUpdateCoordinator.UpdateUiState.DOWNLOADING -> {
+                playUpdateBannerRow.visibility = View.VISIBLE
+                playUpdateBannerText.text = customMsg.ifEmpty { "กำลังดาวน์โหลดอัปเดตเบื้องหลัง..." }
+                playUpdateActionBtn.text = "กำลังโหลด"
+                playUpdateActionBtn.isEnabled = false
+            }
+            PlayUpdateCoordinator.UpdateUiState.READY_TO_INSTALL -> {
+                playUpdateBannerRow.visibility = View.VISIBLE
+                playUpdateBannerText.text = customMsg.ifEmpty { "โหลดอัปเดตเสร็จแล้ว — พร้อมติดตั้ง" }
+                playUpdateActionBtn.text = "รีสตาร์ตติดตั้ง"
+                playUpdateActionBtn.isEnabled = true
+            }
+            else -> {
+                playUpdateBannerRow.visibility = View.GONE
+            }
+        }
+    }
+
+    private fun refreshWidgetsTabUi() {
+        if (!isUiInitialized || !::dockOpacityLabel.isInitialized || !::dockOpacitySeekBar.isInitialized ||
+            !::dockFavoritesSummaryText.isInitialized || !::dockCardsContainer.isInitialized
+        ) return
+        widgetConfigUiHandles?.refresh(realBatteryPct, realCharging, currentEntitlements)
+        val opPct = (WallpaperPrefs.getDockOpacity(this) * 100f).roundToInt()
+        dockOpacityLabel.text = "ความโปร่งใสกระจก Dock: $opPct%"
+        if (dockOpacitySeekBar.progress != opPct) dockOpacitySeekBar.progress = opPct
+        val favPkgs = SmartDockStateManager.resolveFavoritePackages(this, 6)
+        dockFavoritesSummaryText.text = "แอปโปรดใน Dock (${favPkgs.size}/6): " +
+            favPkgs.take(4).joinToString(", ") { pkg: String -> pkg.substringAfterLast('.') } +
+            if (favPkgs.size > 4) " +${favPkgs.size - 4}" else ""
+
+        dockCardsContainer.removeAllViews()
+        val (accent, _) = SmartDockStateManager.resolveEffectiveColors(this, realBatteryPct, realCharging)
+        data class DockSpec(
+            val formId: String,
+            val title: String,
+            val desc: String,
+            val mockup: String,
+            val providerCls: Class<*>,
+            val tierTag: String
+        )
+        val specs = listOf(
+            DockSpec(
+                SmartDockStateManager.DOCK_HALO_CAPSULE,
+                "Halo Capsule Dock (4×1)",
+                "แคปซูลกระจกดำขอบแสง + 4 แอปโปรด + เกจแบตวงกลมด้านขวา",
+                "[ App1 App2 App3 App4 | ⚡${realBatteryPct}% ]",
+                HaloCapsuleDockProvider::class.java,
+                "FREE CORE"
+            ),
+            DockSpec(
+                SmartDockStateManager.DOCK_ORBIT_RING,
+                "Orbit Ring Pod (2×2)",
+                "วงแหวนพลังงาน 4 ทิศ + เกจแบตโค้งรอบวง + แตะกลางสลับธีมด่วน",
+                "◉ ${realBatteryPct}% • แตะกลางสลับธีมด่วน + 4 แอปโปรด",
+                OrbitRingPodProvider::class.java,
+                if (ThemeCatalog.INTERNAL_TESTING_PREVIEW_UNLOCK) "NIRA PASS • PREVIEW" else "NIRA PASS"
+            ),
+            DockSpec(
+                SmartDockStateManager.DOCK_CYBER_DECK,
+                "Cyber Command Deck (4×2)",
+                "นาฬิกา TextClock แท้ + วันที่ + แถบแบต + สลับธีม + 6 แอป + 1-Tap NIRA AI PWA",
+                "09:16 | ${realBatteryPct}% [สลับธีม] [NIRA AI] • 6 Apps",
+                CyberCommandDeckProvider::class.java,
+                if (ThemeCatalog.INTERNAL_TESTING_PREVIEW_UNLOCK) "NIRA PASS • PREVIEW" else "NIRA PASS"
+            )
+        )
+        for (spec in specs) {
+            val unlocked = ThemeCatalog.isDockFormUnlocked(spec.formId, currentEntitlements)
+            val card = makeCard("${spec.title} [${spec.tierTag}]")
+            card.addView(TextView(this).apply {
+                text = spec.desc
+                setTextColor(0xFF93B3D0.toInt())
+                textSize = 11.5f
+                setPadding(0, 0, 0, dp(6))
+            })
+            card.addView(TextView(this).apply {
+                text = spec.mockup
+                setTextColor(accent)
+                textSize = 11f
+                typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+                gravity = Gravity.CENTER
+                background = makeGlassDrawable(0xFF06101F.toInt(), accent, 12)
+                setPadding(dp(10), dp(12), dp(10), dp(12))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(8) }
+            })
+            card.addView(Button(this).apply {
+                text = if (unlocked) "📌 วางลงหน้าโฮม (1 แตะ • ไร้ลายน้ำ)" else "🔒 ปลดล็อกด้วย NIRA Pass"
+                isAllCaps = false
+                textSize = 12.5f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                setTextColor(0xFF04101C.toInt())
+                background = makeGlassDrawable(if (unlocked) COLOR_EMERALD else COLOR_ROYAL, accent, 10)
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40))
+                setOnClickListener {
+                    if (!unlocked) {
+                        Toast.makeText(this@MainActivity, "พร้อมเปิดสมัคร NIRA Pass ในรุ่น V3.4.0", Toast.LENGTH_SHORT).show()
+                        return@setOnClickListener
+                    }
+                    val pinned = SmartDockStateManager.requestPinWidget(this@MainActivity, spec.providerCls)
+                    if (pinned) {
+                        Toast.makeText(this@MainActivity, "ส่งคำขอวาง ${spec.title} ลงหน้าโฮมแล้ว", Toast.LENGTH_SHORT).show()
+                    } else {
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("วิธีวาง ${spec.title} บน Launcher ของเครื่องนี้")
+                            .setMessage("Launcher เครื่องนี้ไม่รองรับการปักหมุดอัตโนมัติ: กรุณาแตะค้างที่พื้นที่ว่างบนหน้าโฮม -> เลือก 'วิดเจ็ต (Widgets)' -> เลือก 'NIRA 01 Live Wallpaper' แล้วลาก ${spec.title} มาวางได้เลย")
+                            .setPositiveButton("เข้าใจแล้ว", null)
+                            .show()
+                    }
+                }
+            })
+            dockCardsContainer.addView(card)
+        }
+    }
+
+    private fun openDockFavoriteAppsPicker() {
+        val apps = SmartDockStateManager.discoverLaunchableApps(this)
+        if (apps.isEmpty()) {
+            Toast.makeText(this, "ไม่พบรายชื่อแอปในเครื่อง", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val currentFavs = SmartDockStateManager.resolveFavoritePackages(this, 6).toMutableSet()
+        val labels = apps.map { entry: SmartDockStateManager.LaunchableAppEntry -> entry.label }.toTypedArray()
+        val checked = BooleanArray(apps.size) { idx: Int -> apps[idx].packageName in currentFavs }
+        AlertDialog.Builder(this)
+            .setTitle("เลือกแอปโปรดใน Smart Dock (สูงสุด 6 แอป)")
+            .setMultiChoiceItems(labels, checked) { _, which: Int, isChecked: Boolean ->
+                val pkg = apps[which].packageName
+                if (isChecked) {
+                    if (currentFavs.size >= 6) {
+                        Toast.makeText(this@MainActivity, "เลือกได้สูงสุด 6 แอป (กรุณาเอาแอปเก่าออกก่อน)", Toast.LENGTH_SHORT).show()
+                    } else {
+                        currentFavs.add(pkg)
+                    }
+                } else {
+                    currentFavs.remove(pkg)
+                }
+            }
+            .setNegativeButton("ยกเลิก", null)
+            .setPositiveButton("บันทึก & ซิงก์ Dock") { _, _ ->
+                WallpaperPrefs.setDockFavoriteApps(this@MainActivity, currentFavs.toList())
+                SmartDockStateManager.broadcastSync(this@MainActivity)
+                refreshWidgetsTabUi()
+                Toast.makeText(this@MainActivity, "อัปเดตแอปโปรดใน Smart Dock แล้ว", Toast.LENGTH_SHORT).show()
+            }
+            .show()
+    }
+
+    private fun refreshColorDriveAndThemes() {
+        if (!isUiInitialized || !::colorDriveRow.isInitialized || !::themeCatalogContainer.isInitialized) return
+        val activeDrive = WallpaperPrefs.getColorDriveMode(this)
+        colorDriveRow.removeAllViews()
+        val modes = listOf(
+            Triple(WallpaperPrefs.COLOR_DRIVE_BATTERY, "🔋 ตาม % แบต", true),
+            Triple(WallpaperPrefs.COLOR_DRIVE_THEME, "🎨 ตามสีธีม", true),
+            Triple(WallpaperPrefs.COLOR_DRIVE_WEATHER, "☁️ ตามอากาศ", true)
+        )
+        for ((key, label, enabled) in modes) {
+            val sel = key == activeDrive && enabled
+            colorDriveRow.addView(Button(this).apply {
+                text = label
+                isAllCaps = false
+                textSize = 10.5f
+                isEnabled = enabled
+                setTextColor(if (sel) 0xFF04101C.toInt() else if (enabled) 0xFFDCEFFF.toInt() else 0xFF6B8199.toInt())
+                background = makeGlassDrawable(
+                    if (sel) COLOR_CYBER else 0xFF102038.toInt(),
+                    if (sel) COLOR_CYBER else 0xFF23476F.toInt(),
+                    9
+                )
+                layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f).apply { marginEnd = dp(4) }
+                setPadding(dp(2), 0, dp(2), 0)
+                setOnClickListener {
+                    WallpaperPrefs.setColorDriveMode(this@MainActivity, key)
+                    previewStageRenderer?.requestPatchHotReload()
+                    notifyWallpaperLocalReload()
+                    refreshAllUi()
+                }
+            })
+        }
+
+        themeCatalogContainer.removeAllViews()
+        val activeThemeId = WallpaperPrefs.getActiveThemeId(this)
+        val themes = ThemeCatalog.listAllThemes(this)
+        for (item in themes) {
+            val selected = item.themeId.equals(activeThemeId, ignoreCase = true)
+            val badge = ThemeCatalog.tierDisplayBadge(item, currentEntitlements)
+            val unlocked = ThemeCatalog.isThemeUnlocked(item, currentEntitlements)
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = makeGlassDrawable(
+                    if (selected) 0xFF0E2942.toInt() else COLOR_CARD_BG,
+                    if (selected) item.accentArgb else COLOR_BORDER,
+                    10
+                )
+                setPadding(dp(10), dp(7), dp(10), dp(7))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(5) }
+                setOnClickListener {
+                    if (!unlocked) {
+                        Toast.makeText(this@MainActivity, "แพ็กเกจ ${item.displayName} พร้อมเปิดใช้งานผ่าน Play Billing ใน V3.4.0", Toast.LENGTH_SHORT).show()
+                        return@setOnClickListener
+                    }
+                    MediaCodecLeaseGuard.resetCircuitBreaker()
+                    previewVideoFallback = false
+                    WallpaperPrefs.setActiveThemeId(this@MainActivity, item.themeId)
+                    WallpaperPrefs.setActiveThemeMode(this@MainActivity, item.toThemeModePref())
+                    WallpaperPrefs.setColorDriveMode(this@MainActivity, item.colorDriveDefault)
+                    WallpaperPrefs.setSelectedCharacterId(this@MainActivity, item.characterId)
+                    activeCarouselIndex = themeModeToCarouselIndex(item.toThemeModePref())
+                    WallpaperPrefs.setShowCharacterEnabled(
+                        this@MainActivity,
+                        item.engineMode == ThemeBundleManifest.MODE_STAGE_25D || item.engineMode == ThemeBundleManifest.MODE_HYBRID_GL
+                    )
+                    if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, WallpaperPrefs.isShowCharacterEnabled(this@MainActivity))
+                    if (item.themeId == ThemeCatalog.THEME_ROYAL_GOLD_25D) {
+                        WallpaperPrefs.setLocalStylePreset(this@MainActivity, "royal_gold_25d")
+                    } else {
+                        WallpaperPrefs.setLocalStylePreset(this@MainActivity, "cyber_lab_25d")
+                    }
+                    armLkgTrialIfRiskyTransition("SelectThemeCatalog:${item.themeId}")
+                    reconcilePreviewEngine(forceRestart = false)
+                    notifyWallpaperLocalReload()
+                    refreshAllUi()
+                    Toast.makeText(this@MainActivity, "ใช้ธีม Schema V3: ${item.displayName}", Toast.LENGTH_SHORT).show()
+                }
+            }
+            row.addView(TextView(this).apply {
+                text = (if (selected) "● " else "○ ") + "${item.displayName} [$badge]"
+                setTextColor(if (selected) item.accentArgb else 0xFFEAF7FF.toInt())
+                textSize = 11.5f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            })
+            if (item.description.isNotEmpty()) {
+                row.addView(TextView(this).apply {
+                    text = item.description
+                    setTextColor(0xFF8AA8C6.toInt())
+                    textSize = 9.5f
+                })
+            }
+            themeCatalogContainer.addView(row)
+        }
+    }
+
+    private fun refreshThemeCarousel() {
+        if (!isUiInitialized || !::themeCarouselRow.isInitialized || !::btnUseThemeNow.isInitialized ||
+            !::themeVideoActionRow.isInitialized || !::localVideoStatusText.isInitialized
+        ) return
+        themeCarouselRow.removeAllViews()
+        val hasVideo = resolvePreviewVideoFile() != null
+        val isDirectPath = shouldPreviewUseDirectFastPath()
+        val cards = listOf(
+            Triple(0, "NIRA 2.5D", "Stage-Locked • 60 Ticks"),
+            Triple(1, "Live Shader", "Obsidian Recess • AO"),
+            Triple(2, "วิดีโอจากเครื่อง", if (hasVideo) (if (isDirectPath) "Direct Fast Path" else "Hybrid GL 3-Layer") else "นำเข้าฟรี .mp4/.webm")
+        )
+        val accent = activeAccentColor()
+        btnUseThemeNow.background = makeGlassDrawable(accent, accent, 14)
+
+        for ((idx, title, sub) in cards) {
+            val active = idx == activeCarouselIndex
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = makeGlassDrawable(
+                    if (active) 0xFF0E2942.toInt() else 0xAA0A1424.toInt(),
+                    if (active) accent else COLOR_BORDER,
+                    12
+                )
+                setPadding(dp(8), dp(7), dp(8), dp(7))
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (idx > 0) marginStart = dp(6)
+                }
+                setOnClickListener { selectStarterThemeCard(idx) }
+            }
+            card.addView(TextView(this).apply {
+                text = (if (active) "● " else "") + title
+                setTextColor(if (active) accent else 0xFFEAF7FF.toInt())
+                textSize = 11.5f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                isSingleLine = true
+            })
+            card.addView(TextView(this).apply {
+                text = sub
+                setTextColor(if (active) COLOR_EMERALD else 0xFF8AA8C6.toInt())
+                textSize = 9.5f
+                isSingleLine = true
+            })
+            themeCarouselRow.addView(card)
+        }
+
+        themeVideoActionRow.visibility = if (activeCarouselIndex == 2) View.VISIBLE else View.GONE
+        val videoRel = WallpaperPrefs.getLocalVideoPath(this)
+        localVideoStatusText.text = if (hasVideo) {
+            val modeTag = if (isDirectPath) "Direct Fast Path (0% OpenGL)" else "Hybrid GL 3-Layer (LKG Protected)"
+            "วิดีโอปัจจุบัน: $videoRel • โหมด: $modeTag"
+        } else {
+            "ยังไม่ได้นำเข้าวิดีโอส่วนตัว (นำเข้า .mp4 / .webm ฟรีสูงสุด 50 MB ผ่าน SAF)"
+        }
+    }
+
+    private fun refreshStylePresets() {
+        if (!isUiInitialized || !::stylePresetsContainer.isInitialized) return
+        stylePresetsContainer.removeAllViews()
+        val currentPreset = WallpaperPrefs.getLocalStylePreset(this)
+        val presets = listOf(
+            Triple("cyber_lab_25d", "Cyber Lab (2.5D)", "Cyan #00E5FF • Auto LTPO • Dim 0%"),
+            Triple("royal_gold_25d", "Royal Gold (2.5D)", "Royal #F5B82E • Dim 0%"),
+            Triple("amoled_eco", "AMOLED ประหยัดไฟ", "AMOLED Dim 88% • 30fps"),
+            Triple("calm_greeting", "Calm Greeting", "Unlock Greeting + Gyro 65%")
+        )
+        for (rowIdx in 0..1) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(6) }
+            }
+            for (colIdx in 0..1) {
+                val item = presets[rowIdx * 2 + colIdx]
+                val selected = item.first == currentPreset
+                val border = when {
+                    selected && item.first == "royal_gold_25d" -> COLOR_ROYAL
+                    selected && item.first == "amoled_eco" -> COLOR_EMERALD
+                    selected -> COLOR_CYBER
+                    else -> COLOR_BORDER
+                }
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    background = makeGlassDrawable(
+                        if (selected) 0xFF102840.toInt() else COLOR_CARD_BG,
+                        border,
+                        11
+                    )
+                    setPadding(dp(9), dp(7), dp(9), dp(7))
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        if (colIdx == 0) marginEnd = dp(6)
+                    }
+                    setOnClickListener { applyStylePreset(item.first, item.second) }
+                }
+                card.addView(TextView(this).apply {
+                    text = (if (selected) "● " else "") + item.second
+                    setTextColor(if (selected) border else 0xFFEAF7FF.toInt())
+                    textSize = 11.5f
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                })
+                card.addView(TextView(this).apply {
+                    text = item.third
+                    setTextColor(0xFF8AA8C6.toInt())
+                    textSize = 9.5f
+                })
+                row.addView(card)
+            }
+            stylePresetsContainer.addView(row)
+        }
+    }
+
+    private fun applyStylePreset(presetKey: String, label: String) {
+        WallpaperPrefs.setLocalStylePreset(this, presetKey)
+        WallpaperPrefs.setActiveThemeMode(this, WallpaperPrefs.THEME_25D_CYBERLAB)
+        activeCarouselIndex = 0
+        WallpaperPrefs.setShowCharacterEnabled(this, true)
+        if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, true)
+        when (presetKey) {
+            "cyber_lab_25d" -> {
+                WallpaperPrefs.setActiveThemeId(this, ThemeCatalog.THEME_CYBERLAB_25D)
+                WallpaperPrefs.setStageRingDim(this, 0.00f)
+                WallpaperPrefs.setAmoledDimEnabled(this, false)
+                WallpaperPrefs.setLocalFpsProfile(this, WallpaperPrefs.FPS_AUTO)
+            }
+            "royal_gold_25d" -> {
+                WallpaperPrefs.setActiveThemeId(this, ThemeCatalog.THEME_ROYAL_GOLD_25D)
+                WallpaperPrefs.setStageRingDim(this, 0.00f)
+                WallpaperPrefs.setAmoledDimEnabled(this, false)
+            }
+            "amoled_eco" -> {
+                WallpaperPrefs.setStageRingDim(this, 0.88f)
+                WallpaperPrefs.setAmoledDimEnabled(this, true)
+                WallpaperPrefs.setLocalFpsProfile(this, WallpaperPrefs.FPS_30)
+            }
+            "calm_greeting" -> {
+                WallpaperPrefs.setStageRingDim(this, 0.00f)
+                WallpaperPrefs.setAmoledDimEnabled(this, false)
+                WallpaperPrefs.setUnlockGreetingEnabled(this, true)
+                WallpaperPrefs.setGyroParallaxEnabled(this, true)
+                WallpaperPrefs.setGyroStrength(this, 0.65f)
+                previewStageRenderer?.triggerUnlockGreetingNow()
+            }
+        }
+        reconcilePreviewEngine(forceRestart = false)
+        notifyWallpaperLocalReload()
+        val sess = currentSession ?: firebaseAuthProvider.currentState()
+        if (sess.mode == AuthMode.ONLINE) CloudVaultRepository.pushCurrentSlotsIfSignedIn(this, sess)
+        refreshAllUi()
+        Toast.makeText(this, "ใช้ชุดแต่ง: $label", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun refreshLocalPerfControls() {
+        if (!isUiInitialized || !::gyroStrengthLabel.isInitialized || !::gyroStrengthSeekBar.isInitialized ||
+            !::dimmerLabelText.isInitialized || !::dimmerSeekBar.isInitialized ||
+            !::fpsHardwareNoteText.isInitialized || !::fpsButtonsRow.isInitialized
+        ) return
+        val activeFps = WallpaperPrefs.getLocalFpsProfile(this)
+        val activeQual = WallpaperPrefs.getDeviceGraphicsQuality(this)
+        val dimPct = (WallpaperPrefs.getStageRingDim(this) * 100f).roundToInt()
+        val gyroPct = (WallpaperPrefs.getGyroStrength(this) * 100f).roundToInt()
+
+        gyroStrengthLabel.text = "ความแรงมิติ Gyroscope: $gyroPct% (ตั้งต้น 75%)"
+        if (gyroStrengthSeekBar.progress != gyroPct) gyroStrengthSeekBar.progress = gyroPct
+
+        dimmerLabelText.text = "Gunmetal Stage Dimmer: $dimPct% (ตั้งต้น 0% • 2.5D)"
+        if (dimmerSeekBar.progress != dimPct) dimmerSeekBar.progress = dimPct
+
+        val maxHzInt = deviceMaxHz.roundToInt()
+        fpsHardwareNoteText.text = if (deviceSupports120Hz) {
+            "โหมดเฟรมเรต LTPO (จอบนเครื่องรองรับสูงสุด ${maxHzInt}Hz • คุมความร้อนอัตโนมัติ):"
+        } else {
+            "โหมดเฟรมเรต (จอบนเครื่องสูงสุด ${maxHzInt}Hz — ซ่อนตัวเลือก 120fps อัตโนมัติ):"
+        }
+
+        fpsButtonsRow.removeAllViews()
+        val fpsOptions = mutableListOf(
+            WallpaperPrefs.FPS_AUTO to "Auto LTPO",
+            WallpaperPrefs.FPS_30 to "30 fps",
+            WallpaperPrefs.FPS_60 to "60 fps"
+        )
+        if (deviceSupports120Hz) {
+            fpsOptions.add(WallpaperPrefs.FPS_120 to "120 fps")
+        }
+        for ((key, label) in fpsOptions) {
+            val selected = key == activeFps
+            fpsButtonsRow.addView(Button(this).apply {
+                text = label
+                isAllCaps = false
+                textSize = 10.5f
+                typeface = Typeface.create(Typeface.SANS_SERIF, if (selected) Typeface.BOLD else Typeface.NORMAL)
+                setTextColor(if (selected) 0xFF04101C.toInt() else 0xFFDCEFFF.toInt())
+                background = makeGlassDrawable(
+                    if (selected) COLOR_CYBER else 0xFF102038.toInt(),
+                    if (selected) 0xFF66F2FF.toInt() else 0xFF23476F.toInt(),
+                    10
+                )
+                layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f).apply { marginEnd = dp(4) }
+                setPadding(dp(2), 0, dp(2), 0)
+                setOnClickListener {
+                    WallpaperPrefs.setLocalFpsProfile(this@MainActivity, key)
+                    previewStageRenderer?.requestPatchHotReload()
+                    notifyWallpaperLocalReload()
+                    syncCrashlyticsNonPii()
+                    refreshLocalPerfControls()
+                    refreshDiagnostics()
+                }
+            })
+        }
+
+        if (FilamentCharacterRenderer.IS_AVAILABLE_IN_BUILD) {
+            exp3dScaleSection.visibility = if (WallpaperPrefs.is3dExperimentalEnabled(this)) View.VISIBLE else View.GONE
+            qualityButtonsRow.removeAllViews()
+            for ((key, label) in listOf(
+                WallpaperPrefs.QUALITY_LOW to "0.65x",
+                WallpaperPrefs.QUALITY_MEDIUM to "0.80x",
+                WallpaperPrefs.QUALITY_HIGH to "1.0x"
+            )) {
+                val selected = key == activeQual
+                qualityButtonsRow.addView(Button(this).apply {
+                    text = label
+                    isAllCaps = false
+                    textSize = 10.5f
+                    setTextColor(if (selected) 0xFF04101C.toInt() else 0xFFDCEFFF.toInt())
+                    background = makeGlassDrawable(
+                        if (selected) COLOR_EMERALD else 0xFF102038.toInt(),
+                        if (selected) 0xFF66FFD0.toInt() else 0xFF23476F.toInt(),
+                        10
+                    )
+                    layoutParams = LinearLayout.LayoutParams(0, dp(32), 1f).apply { marginEnd = dp(4) }
+                    setOnClickListener {
+                        WallpaperPrefs.setDeviceGraphicsQuality(this@MainActivity, key)
+                        previewStageRenderer?.requestPatchHotReload()
+                        notifyWallpaperLocalReload()
+                        refreshLocalPerfControls()
+                    }
+                })
+            }
+        }
+    }
+
+    private fun refreshAutoCleanControls() {
+        if (!isUiInitialized || !::autoCleanIntervalRow.isInitialized || !::vaultCapRow.isInitialized ||
+            !::autoCleanStatsText.isInitialized
+        ) return
+        val enabled = WallpaperPrefs.isAutoCleanEnabled(this)
+        val curInterval = WallpaperPrefs.getAutoCleanIntervalMinutes(this)
+        val curCapMb = WallpaperPrefs.getVaultCapMb(this)
+
+        autoCleanIntervalRow.removeAllViews()
+        for ((mins, label) in listOf(0 to "พักจอ", 10 to "10น.", 15 to "15น.", 20 to "20น.")) {
+            val sel = mins == curInterval
+            autoCleanIntervalRow.addView(Button(this).apply {
+                text = label
+                isAllCaps = false
+                textSize = 10.5f
+                isEnabled = enabled
+                setTextColor(if (sel) 0xFF04101C.toInt() else 0xFFDCEFFF.toInt())
+                background = makeGlassDrawable(
+                    if (sel) COLOR_CYBER else 0xFF102038.toInt(),
+                    if (sel) COLOR_CYBER else 0xFF23476F.toInt(),
+                    9
+                )
+                layoutParams = LinearLayout.LayoutParams(0, dp(32), 1f).apply { marginEnd = dp(4) }
+                setPadding(dp(2), 0, dp(2), 0)
+                setOnClickListener {
+                    WallpaperPrefs.setAutoCleanIntervalMinutes(this@MainActivity, mins)
+                    refreshAutoCleanControls()
+                    refreshDiagnostics()
+                }
+            })
+        }
+
+        vaultCapRow.removeAllViews()
+        for (cap in listOf(150, 300, 500)) {
+            val sel = cap == curCapMb
+            vaultCapRow.addView(Button(this).apply {
+                text = "$cap MB"
+                isAllCaps = false
+                textSize = 10.5f
+                setTextColor(if (sel) 0xFF04101C.toInt() else 0xFFDCEFFF.toInt())
+                background = makeGlassDrawable(
+                    if (sel) COLOR_EMERALD else 0xFF102038.toInt(),
+                    if (sel) COLOR_EMERALD else 0xFF23476F.toInt(),
+                    9
+                )
+                layoutParams = LinearLayout.LayoutParams(0, dp(32), 1f).apply { marginEnd = dp(4) }
+                setPadding(dp(2), 0, dp(2), 0)
+                setOnClickListener {
+                    WallpaperPrefs.setVaultCapMb(this@MainActivity, cap)
+                    refreshAutoCleanControls()
+                    refreshDiagnostics()
+                }
+            })
+        }
+
+        val cacheKb = SmartCacheCleaner.measureDirBytes(cacheDir) / 1024L
+        val vaultMb = PatchAssetResolver.getTotalVaultBytes(this) / (1024.0 * 1024.0)
+        val lastClean = formatSyncTime(WallpaperPrefs.getLastAutoCleanAtMs(this))
+        autoCleanStatsText.text = String.format(
+            Locale.US,
+            "Temp Cache: %d KB | nira_vault: %.2f / %d MB | ล่าสุด: %s",
+            cacheKb, vaultMb, curCapMb, lastClean
+        )
+    }
+
+    private fun refreshCharacterCards() {
+        if (!isUiInitialized || !::standardSkinsContainer.isInitialized || !::extraCharListContainer.isInitialized ||
+            !::engineBadgeText.isInitialized
+        ) return
+        standardSkinsContainer.removeAllViews()
+        extraCharListContainer.removeAllViews()
+
+        val selectedId = WallpaperPrefs.getSelectedCharacterId(this)
+        val selectedChar = CharacterRegistry.getCharacter(this, selectedId)
+        val isDirect = shouldPreviewUseDirectFastPath()
+        val isHybridVid = isHybrid3LayerActive()
+        val is3dActive = FilamentCharacterRenderer.IS_AVAILABLE_IN_BUILD &&
+            WallpaperPrefs.is3dExperimentalEnabled(this) &&
+            selectedChar.isFilament3D
+
+        when {
+            isDirect -> {
+                engineBadgeText.text = "VIDEO FAST"
+                engineBadgeText.background = makeGlassDrawable(COLOR_EMERALD, COLOR_EMERALD, 8)
+            }
+            isHybridVid -> {
+                engineBadgeText.text = "HYBRID GL"
+                engineBadgeText.background = makeGlassDrawable(COLOR_ROYAL, COLOR_ROYAL, 8)
+            }
+            is3dActive -> {
+                engineBadgeText.text = "3D LAB"
+                engineBadgeText.background = makeGlassDrawable(COLOR_ROYAL, COLOR_ROYAL, 8)
+            }
+            else -> {
+                engineBadgeText.text = "2.5D"
+                engineBadgeText.background = makeGlassDrawable(COLOR_CYBER, COLOR_CYBER, 8)
+            }
+        }
+
+        val skins = CharacterRegistry.listStandardSkins(this)
+        skins.forEachIndexed { idx: Int, skin: CharacterManifest ->
+            val isSelected = skin.id.equals(selectedId, ignoreCase = true)
+            val badge = CharacterRegistry.getSkinBadgeLabel(this, skin.id)
+            val inVault = PatchAssetResolver.hasSkinBodyInVault(this, skin.id)
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = makeGlassDrawable(
+                    if (isSelected) 0xFF0E2942.toInt() else COLOR_CARD_BG,
+                    if (isSelected) COLOR_CYBER else COLOR_BORDER,
+                    11
+                )
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (idx > 0) marginStart = dp(6)
+                }
+                setOnClickListener {
+                    WallpaperPrefs.setShowCharacterEnabled(this@MainActivity, true)
+                    if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, true)
+                    WallpaperPrefs.setSelectedCharacterId(this@MainActivity, skin.id)
+                    armLkgTrialIfRiskyTransition("SelectSkin:${skin.id}")
+                    reconcilePreviewEngine(forceRestart = false)
+                    previewStageRenderer?.requestCharacterReload(skin.id)
+                    notifyWallpaperLocalReload()
+                    val sess = currentSession ?: firebaseAuthProvider.currentState()
+                    if (sess.mode == AuthMode.ONLINE) CloudVaultRepository.pushCurrentSlotsIfSignedIn(this@MainActivity, sess)
+                    refreshAllUi()
+                    Toast.makeText(this@MainActivity, "เลือกสกิน: ${skin.displayName}", Toast.LENGTH_SHORT).show()
+                }
+            }
+            card.addView(TextView(this).apply {
+                text = (if (isSelected) "● " else "") + skin.displayName
+                setTextColor(if (isSelected) COLOR_CYBER else 0xFFEAF7FF.toInt())
+                textSize = 11f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            })
+            card.addView(TextView(this).apply {
+                text = badge
+                setTextColor(if (inVault) COLOR_EMERALD else 0xFF8AA8C6.toInt())
+                textSize = 9.5f
+            })
+            standardSkinsContainer.addView(card)
+        }
+
+        val extraChars = CharacterRegistry.listCharacters(this).filter { cm: CharacterManifest ->
+            cm.id !in CharacterRegistry.STANDARD_SKIN_IDS && cm.id != WallpaperPrefs.FALLBACK_CHARACTER_ID
+        }
+        for (item in extraChars) {
+            val isSelected = item.id.equals(selectedId, ignoreCase = true)
+            val is3D = item.isFilament3D
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = makeGlassDrawable(
+                    if (isSelected) 0xFF0E2942.toInt() else COLOR_CARD_BG,
+                    if (isSelected) COLOR_CYBER else COLOR_BORDER,
+                    10
+                )
+                setPadding(dp(10), dp(7), dp(10), dp(7))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(4) }
+                setOnClickListener {
+                    if (is3D && (!FilamentCharacterRenderer.IS_AVAILABLE_IN_BUILD || !WallpaperPrefs.is3dExperimentalEnabled(this@MainActivity))) {
+                        Toast.makeText(this@MainActivity, "โมเดล 3D .glb รองรับเฉพาะบิลด์ lab3d", Toast.LENGTH_SHORT).show()
+                        return@setOnClickListener
+                    }
+                    WallpaperPrefs.setSelectedCharacterId(this@MainActivity, item.id)
+                    previewStageRenderer?.requestCharacterReload(item.id)
+                    notifyWallpaperLocalReload()
+                    refreshAllUi()
+                }
+            }
+            row.addView(TextView(this).apply {
+                text = (if (isSelected) "● " else "○ ") + item.displayName + " (ID: ${item.id})"
+                setTextColor(0xFFE2F1FF.toInt())
+                textSize = 11.5f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            })
+            extraCharListContainer.addView(row)
+        }
+    }
+
+    private fun refreshLobbyStatus() {
+        if (!isUiInitialized || !::firebaseAuthProvider.isInitialized || !::vaultVersionBadgeText.isInitialized ||
+            !::accountPillBtn.isInitialized || !::accountStatusText.isInitialized || !::accountSubText.isInitialized ||
+            !::slotsSummaryText.isInitialized || !::btnGoogleSignIn.isInitialized || !::onlineActionsRow.isInitialized ||
+            !::btnDeleteAccount.isInitialized
+        ) return
+        val sess = firebaseAuthProvider.currentState()
+        currentSession = sess
+        val patchVer = WallpaperPrefs.getActivePatchVersion(this)
+        val buildTag = "${BuildConfig.ENGINE_FLAVOR}/${BuildConfig.BUILD_TYPE}".uppercase(Locale.US)
+        vaultVersionBadgeText.text = "$APP_VERSION_DISPLAY • $buildTag • SIG:$signingShaShort • $patchVer"
+        accountPillBtn.text = if (sess.mode == AuthMode.ONLINE) sess.displayName.take(12) else "Guest"
+
+        val idLabel = if (sess.mode == AuthMode.ONLINE) "UID:${sess.uidShort}" else sess.localGuestId
+        accountStatusText.text = "${sess.displayName} [$idLabel]"
+        accountSubText.text = "${sess.accountBadge} • ซิงก์ล่าสุด: ${formatSyncTime(sess.lastCloudSyncAtMs)}"
+
+        val slots = WallpaperPrefs.getModularSlots(this)
+        val entCount = currentEntitlements.ownedCharacters.size + currentEntitlements.ownedStages.size + currentEntitlements.ownedItems.size
+        slotsSummaryText.text = "10 Slots: char=${slots.character} | stage=${slots.stage} | ped=${slots.pedestal} | Ent=$entCount"
+
+        if (sess.mode == AuthMode.ONLINE) {
+            btnGoogleSignIn.visibility = View.GONE
+            onlineActionsRow.visibility = View.VISIBLE
+            btnDeleteAccount.visibility = View.VISIBLE
+            btnCloudSyncNow.isEnabled = !cloudBusy
+            btnGoogleSignOut.isEnabled = !cloudBusy
+            btnDeleteAccount.isEnabled = !cloudBusy
+        } else {
+            btnGoogleSignIn.visibility = View.VISIBLE
+            btnGoogleSignIn.isEnabled = !cloudBusy
+            onlineActionsRow.visibility = View.GONE
+            btnDeleteAccount.visibility = View.GONE
+        }
+    }
+
+    // =========================================================================
+    // GOOGLE PLAY 2-STEP IN-APP DELETE ACCOUNT FLOW (+ RecentLogin Re-Auth)
+    // =========================================================================
+    private fun showDeleteAccountStep1Dialog() {
+        val sess = currentSession ?: firebaseAuthProvider.currentState()
+        if (sess.mode != AuthMode.ONLINE || sess.uid.isNullOrBlank()) return
+        AlertDialog.Builder(this)
+            .setTitle("ลบบัญชีและข้อมูลคลาวด์ทั้งหมด?")
+            .setMessage("ขั้นตอนที่ 1/2: การดำเนินการนี้จะลบโปรไฟล์ผู้ใช้, ข้อมูล Cloud Firestore 10 Slots และ Loadouts ทั้งหมดของคุณอย่างถาวร (วอลเปเปอร์ออฟไลน์ในเครื่องยังคงใช้งานในโหมด Guest ได้)")
+            .setNegativeButton("ยกเลิก", null)
+            .setPositiveButton("ดำเนินการต่อ") { _, _ ->
+                showDeleteAccountStep2ConfirmDialog(sess)
+            }
+            .show()
+    }
+
+    private fun showDeleteAccountStep2ConfirmDialog(session: AuthSession) {
+        AlertDialog.Builder(this)
+            .setTitle("ยืนยันการลบบัญชีถาวร (ขั้นตอนที่ 2/2)")
+            .setMessage("ยืนยันลบบัญชี ${session.displayName} ออกจาก Firebase Authentication และ Cloud Firestore อย่างถาวรหรือไม่? ไม่สามารถกู้คืนได้")
+            .setNegativeButton("ยกเลิก", null)
+            .setPositiveButton("ยืนยันลบบัญชีถาวร") { _, _ ->
+                executeInAppAccountDeletion(session)
+            }
+            .show()
+    }
+
+    private fun executeInAppAccountDeletion(session: AuthSession) {
+        val uid = session.uid?.trim().orEmpty()
+        if (uid.isEmpty() || cloudBusy) return
+        cloudBusy = true
+        refreshLobbyStatus()
+
+        CloudVaultRepository.deleteAllUserCloudData(this, uid) { _: Boolean, _: String ->
+            firebaseAuthProvider.deleteCurrentAuthAccount { status: FirebaseAuthProvider.DeleteAuthStatus, msg: String ->
+                when (status) {
+                    FirebaseAuthProvider.DeleteAuthStatus.DELETED -> {
+                        cloudBusy = false
+                        currentSession = firebaseAuthProvider.signOut()
+                        updateMergedEntitlements(UserEntitlements.defaultFree())
+                        refreshAllUi()
+                        Toast.makeText(
+                            this@MainActivity,
+                            "ลบบัญชีและข้อมูลทั้งหมดเรียบร้อยแล้ว — สลับกลับสู่ Guest Mode",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                    FirebaseAuthProvider.DeleteAuthStatus.NEEDS_REAUTH -> {
+                        val reauthIntent = firebaseAuthProvider.getSignInIntent()
+                        if (reauthIntent != null) {
+                            Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
+                            try {
+                                @Suppress("DEPRECATION")
+                                startActivityForResult(reauthIntent, REQ_GOOGLE_REAUTH_DELETE)
+                            } catch (_: Exception) {
+                                cloudBusy = false
+                                refreshLobbyStatus()
+                            }
+                        } else {
+                            cloudBusy = false
+                            refreshLobbyStatus()
+                            Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                    FirebaseAuthProvider.DeleteAuthStatus.FAILED -> {
+                        cloudBusy = false
+                        refreshLobbyStatus()
+                        Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // OTA PATCH, SAF ZIP, SAF LOCAL VIDEO IMPORT & ROLLBACK
+    // =========================================================================
+    private fun setPatchButtonsEnabled(enabled: Boolean) {
+        if (!isUiInitialized || !::btnCloudPatch.isInitialized || !::btnImportZip.isInitialized ||
+            !::btnRollback.isInitialized || !::patchUrlInput.isInitialized || !::patchProgressBar.isInitialized
+        ) return
+        patchBusy = !enabled
+        btnCloudPatch.isEnabled = enabled
+        btnImportZip.isEnabled = enabled
+        btnRollback.isEnabled = enabled
+        patchUrlInput.isEnabled = enabled
+        patchProgressBar.visibility = if (enabled) View.GONE else View.VISIBLE
+    }
+
+    private fun startCloudPatchCheck() {
+        if (patchBusy) return
+        val url = patchUrlInput.text?.toString()?.trim().orEmpty()
+        if (!PatchSecurityValidator.isValidHttpsUrl(url)) {
+            patchStatusText.text = "กรุณากรอก HTTPS URL ที่ถูกต้อง (ขึ้นต้นด้วย https://)"
+            Toast.makeText(this, "ต้องเป็น HTTPS Manifest URL เท่านั้น", Toast.LENGTH_SHORT).show()
+            return
+        }
+        WallpaperPrefs.setPatchManifestUrl(this, url)
+        setPatchButtonsEnabled(false)
+        ioExecutor.execute {
+            val result = PatchManager.applyManifestFromHttps(this, url) { msg: String ->
+                runOnUiThread { if (isUiInitialized && !isFinishing && !isDestroyed && ::patchStatusText.isInitialized) patchStatusText.text = msg }
+            }
+            runOnUiThread {
+                if (!isUiInitialized || isFinishing || isDestroyed) return@runOnUiThread
+                setPatchButtonsEnabled(true)
+                patchStatusText.text = result.message
+                reconcilePreviewEngine(forceRestart = false)
+                refreshAllUi()
+                val sess = currentSession ?: firebaseAuthProvider.currentState()
+                if (result.success && sess.mode == AuthMode.ONLINE) CloudVaultRepository.pushCurrentSlotsIfSignedIn(this@MainActivity, sess)
+                Toast.makeText(this@MainActivity, result.message, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun openOfflineZipPicker() {
+        if (patchBusy) return
+        try {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/zip"
+                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip", "application/x-zip-compressed"))
+            }
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQ_IMPORT_PATCH_ZIP)
+        } catch (_: Exception) {
+            Toast.makeText(this, "ไม่พบตัวเลือกไฟล์ระบบบนอุปกรณ์นี้", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun openLocalVideoPickerSaf() {
+        if (patchBusy) return
+        try {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "video/*"
+                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("video/mp4", "video/webm"))
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQ_IMPORT_LOCAL_VIDEO)
+        } catch (_: Exception) {
+            Toast.makeText(this, "ไม่พบตัวเลือกวิดีโอบนอุปกรณ์นี้", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun runLocalZipImport(uri: Uri) {
+        if (patchBusy) return
+        setPatchButtonsEnabled(false)
+        ioExecutor.execute {
+            val result = PatchManager.applyLocalZipPatch(this, uri) { msg: String ->
+                runOnUiThread { if (isUiInitialized && !isFinishing && !isDestroyed && ::patchStatusText.isInitialized) patchStatusText.text = msg }
+            }
+            runOnUiThread {
+                if (!isUiInitialized || isFinishing || isDestroyed) return@runOnUiThread
+                setPatchButtonsEnabled(true)
+                patchStatusText.text = result.message
+                reconcilePreviewEngine(forceRestart = false)
+                refreshAllUi()
+                Toast.makeText(this@MainActivity, result.message, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun runLocalVideoImport(uri: Uri) {
+        if (patchBusy) return
+        patchBusy = true
+        Toast.makeText(this, "กำลังนำเข้าวิดีโอลง nira_vault...", Toast.LENGTH_SHORT).show()
+        ioExecutor.execute {
+            val result = PatchManager.importLocalVideoSaf(this, uri)
+            runOnUiThread {
+                if (!isUiInitialized || isFinishing || isDestroyed) return@runOnUiThread
+                patchBusy = false
+                if (result.success) {
+                    MediaCodecLeaseGuard.resetCircuitBreaker()
+                    MediaCodecLeaseGuard.tryRecoverMemoryPressureIfHealthy(applicationContext, forceNow = true)
+                    activeCarouselIndex = 2
+                    previewVideoFallback = false
+                    WallpaperPrefs.setActiveThemeId(this@MainActivity, ThemeCatalog.THEME_USER_LOCAL_VIDEO)
+                    if (!WallpaperPrefs.isVideoHudOverlayEnabled(this@MainActivity)) {
+                        WallpaperPrefs.setShowCharacterEnabled(this@MainActivity, false)
+                        if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, false)
+                    }
+                    armLkgTrialIfRiskyTransition("ImportLocalVideoSaf")
+                    reconcilePreviewEngine(forceRestart = true)
+                    notifyWallpaperLocalReload()
+                    refreshAllUi()
+                }
+                Toast.makeText(this@MainActivity, result.message, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun runRollbackBaseline() {
+        if (patchBusy) return
+        setPatchButtonsEnabled(false)
+        ioExecutor.execute {
+            val result = PatchManager.rollbackToBundledBaseline(this)
+            runOnUiThread {
+                if (!isUiInitialized || isFinishing || isDestroyed) return@runOnUiThread
+                setPatchButtonsEnabled(true)
+                patchStatusText.text = result.message
+                MediaCodecLeaseGuard.resetCircuitBreaker()
+                WallpaperPrefs.setLocalVideoPath(this@MainActivity, "", "")
+                WallpaperPrefs.setActiveThemeMode(this@MainActivity, WallpaperPrefs.THEME_25D_CYBERLAB)
+                WallpaperPrefs.setActiveThemeId(this@MainActivity, ThemeCatalog.THEME_CYBERLAB_25D)
+                activeCarouselIndex = 0
+                reconcilePreviewEngine(forceRestart = true)
+                refreshAllUi()
+                Toast.makeText(this@MainActivity, result.message, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun refreshVaultCacheList() {
+        if (!isUiInitialized || !::vaultCacheContainer.isInitialized || !::vaultCacheHeaderText.isInitialized) return
+        vaultCacheContainer.removeAllViews()
+        val modules = PatchAssetResolver.listVaultModules(this)
+        val totalKb = PatchAssetResolver.getTotalVaultBytes(this) / 1024L
+        vaultCacheHeaderText.text = "แคชโมดูลใน nira_vault (${modules.size} โมดูล | รวม ${totalKb} KB):"
+        if (modules.isEmpty()) {
+            vaultCacheContainer.addView(TextView(this).apply {
+                text = "• ยังไม่มีแคชโมดูลเสริม (กำลังใช้สินทรัพย์โรงงาน Bundled V3.5.0)"
+                setTextColor(0xFF728CA8.toInt())
+                textSize = 11f
+            })
+            return
+        }
+        val protectedSet = SmartCacheCleaner.getProtectedRelativeKeys(this)
+        for (mod in modules) {
+            val isLocked = mod.relativeKey in protectedSet
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = makeGlassDrawable(COLOR_CARD_BG, COLOR_BORDER, 10)
+                setPadding(dp(10), dp(6), dp(10), dp(6))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(4) }
+            }
+            val sizeLabel = if (mod.totalBytes >= 1024L * 1024L) {
+                String.format(Locale.US, "%.2f MB", mod.totalBytes / (1024.0 * 1024.0))
+            } else {
+                "${(mod.totalBytes / 1024L).coerceAtLeast(1L)} KB"
+            }
+            val lockTag = if (isLocked) " [ACTIVE LOCK]" else ""
+            row.addView(TextView(this).apply {
+                text = "${mod.relativeKey}$lockTag (${mod.fileCount} ไฟล์ • $sizeLabel)"
+                setTextColor(if (isLocked) COLOR_EMERALD else 0xFFD8EEFF.toInt())
+                textSize = 10.5f
+                typeface = Typeface.MONOSPACE
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = dp(8)
+                }
+            })
+            row.addView(Button(this).apply {
+                text = "ลบแคช"
+                isAllCaps = false
+                textSize = 10.5f
+                setTextColor(0xFFFFD8DC.toInt())
+                background = makeGlassDrawable(0xFF2B1219.toInt(), 0xFF703140.toInt(), 8)
+                layoutParams = LinearLayout.LayoutParams(dp(64), dp(28))
+                setPadding(dp(4), 0, dp(4), 0)
+                setOnClickListener {
+                    val res = PatchManager.deleteSingleVaultModule(this@MainActivity, mod.slotDir, mod.itemId)
+                    if (mod.relativeKey == "videos/user_local") {
+                        WallpaperPrefs.setLocalVideoPath(this@MainActivity, "", "")
+                    }
+                    reconcilePreviewEngine(forceRestart = true)
+                    refreshAllUi()
+                    Toast.makeText(this@MainActivity, res.message, Toast.LENGTH_SHORT).show()
+                }
+            })
+            vaultCacheContainer.addView(row)
+        }
+    }
+
+    private fun refreshDiagnostics() {
+        if (!isUiInitialized || !::diagnosticsText.isInitialized || !::firebaseAuthProvider.isInitialized) return
+        val stagePath = WallpaperPrefs.getSelectedStageAsset(this)
+        val stageOk = CharacterRegistry.hasAssetFile(this, stagePath)
+        val selected = CharacterRegistry.getCharacter(this, WallpaperPrefs.getSelectedCharacterId(this))
+        val showChar = WallpaperPrefs.isShowCharacterEnabled(this)
+        val patchSummary = PatchAssetResolver.getActivePatchSummary(this)
+        val vaultMods = PatchAssetResolver.listVaultModules(this).size
+        val patchKb = PatchAssetResolver.getTotalVaultBytes(this) / 1024L
+        val sess = currentSession ?: firebaseAuthProvider.currentState()
+
+        val fpsProfile = WallpaperPrefs.getLocalFpsProfile(this)
+        val fpsSummary = LtpoFrameRateController.formatModeSummary(fpsProfile, deviceMaxHz.roundToInt())
+        val gyroOn = WallpaperPrefs.isGyroParallaxEnabled(this)
+        val gyroPct = (WallpaperPrefs.getGyroStrength(this) * 100f).roundToInt()
+        val dimPct = (WallpaperPrefs.getStageRingDim(this) * 100f).roundToInt()
+        val thermalNow = queryThermalLabel()
+        val approachDiag = CharacterBitmapLoader.inspectApproachAAssetStatus(this, selected)
+        val stageMan = StageManifest.loadForStageAsset(this, stagePath)
+        val rxFmt = String.format(Locale.US, "%.3f", stageMan.radiusX)
+        val ryFmt = String.format(Locale.US, "%.4f", stageMan.radiusY)
+        val tiltFmt = String.format(Locale.US, "%.3f", stageMan.tilt)
+        val bevelFmt = String.format(Locale.US, "%.2f", stageMan.bevelShadowStrength)
+
+        val enginePathStr = when {
+            previewEnginePath == PreviewEnginePath.DIRECT_VIDEO -> "DirectFastPath (Media3 HW • 0% GL)"
+            isHybrid3LayerActive() -> "HybridGL+VideoOES (3-Layer • <=7 TexUnits)"
+            else -> "2.5D Everyday (GLES 2.0 • Flavor=${BuildConfig.ENGINE_FLAVOR})"
+        }
+
+        val dockSummary = SmartDockStateManager.getActiveWidgetCountsSummary(this)
+        val colorDrive = WallpaperPrefs.getColorDriveMode(this)
+        val activeTheme = ThemeCatalog.getActiveTheme(this)
+        val audioDiag = if (WallpaperPrefs.isAudioTriggerEnabled(this)) WallpaperPrefs.getLastAudioEvent(this) else "Off"
+        val playUpdDiag = WallpaperPrefs.getLastPlayUpdateStatus(this)
+        val bbStats = BlackboxRecorder.getStats(this)
+        val exitSummary = ExitForensicsCollector.formatCompactSummary(this)
+        val lkgBadge = SafeModeStateGuard.getStatusBadge(this)
+        val breakerBadge = MediaCodecLeaseGuard.getBreakerStatusLabel()
+        val weatherSnap = WeatherStateStore.getCachedSnapshot(this)
+        val weatherDiag = weatherSnap.shortDiagTag(WallpaperPrefs.isWeatherFxEnabled(this))
+        val nightDiag = NightModeScheduler.evaluateNightState(this).statusBadge
+        val qsTileDiag = WallpaperPrefs.getQuickTileMode(this)
+        val dualSceneDiag = DualSceneController.getDiagnosticsLabel(this)
+        val billingSnap = playBillingManager?.getCurrentSnapshot()
+        val billingDiag = billingSnap?.diagnosticsBadge() ?: "Init/Free"
+        val verifierDiag = PurchaseVerifierRegistry.getActiveVerifier().verifierTag
+        val weatherSrcDiag = WeatherStateStore.getWeatherSourceDiagLabel(this, weatherSnap)
+        val lastSyncAge = WeatherStateStore.formatLastSyncAgeLabel(this, weatherSnap)
+
+        val sb = StringBuilder()
+        val designDiag = NiraUiTokens.getDesignDiagTag(this)
+        val depthClkDiag = if (WallpaperPrefs.isDepthClockEnabled(this)) {
+            "ON(${WallpaperPrefs.getDepthClockStyle(this)}/${(WallpaperPrefs.getDepthClockScale(this) * 100f).roundToInt()}%)"
+        } else {
+            "OFF"
+        }
+        val motionDiag = previewStageRenderer?.getMotionBusDiagBadge() ?: "READY"
+        val dockGlassDiag = "${WallpaperPrefs.getWidgetGlassMode(this)}/${WallpaperPrefs.getWidgetAccentMode(this)}"
+        val iconPackDiag = "${WallpaperPrefs.getIconPackStyle(this)}/${WallpaperPrefs.getIconPackShape(this)}/${WallpaperPrefs.getIconPackAccentMode(this)}"
+        val pinSupportDiag = if (HomeShortcutPinHelper.isPinShortcutSupported(this)) "OK" else "Manual"
+        val activeSet = ThemeStoreCatalog.getActiveThemeSet(this)
+        val clockModeDiag = "${WallpaperPrefs.getLockClockMode(this)}(Y=${(WallpaperPrefs.getDepthClockYPct(this) * 100f).roundToInt()}%)"
+        val homeBlurDiag = if (WallpaperPrefs.isHomeBlurEnabled(this)) "ON(${activeSet.homeScreen.blurRadius}px/Dim=${(activeSet.homeScreen.dimOverlayAlpha * 100f).roundToInt()}%/${activeSet.homeScreen.transitionMs}ms)" else "OFF"
+        sb.appendLine("Version   : $APP_VERSION_DISPLAY | ${BuildConfig.ENGINE_FLAVOR.uppercase(Locale.US)}/${BuildConfig.BUILD_TYPE.uppercase(Locale.US)} | SIG:$signingShaShort")
+        sb.appendLine("V3.5.0    : ThemeSet=${activeSet.themeId} | ClockMode=$clockModeDiag | HomeBlur=$homeBlurDiag | Subj=${activeSet.homeScreen.subjectScale}x")
+        sb.appendLine("V3.4.5    : Adaptive=3Layer(Mono) | IconPack=$iconPackDiag | 20VecApps | Pin=$pinSupportDiag")
+        sb.appendLine("V3.4.4    : Design=$designDiag | DepthClock=$depthClkDiag | MotionBus=$motionDiag | DockGlass=$dockGlassDiag")
+        sb.appendLine("V3.4.1    : $APP_VERSION_DISPLAY | Billing=$billingDiag | Verifier=$verifierDiag | WeatherSrc=$weatherSrcDiag | LastSync=$lastSyncAge")
+        sb.appendLine("V3.4.0    : WeatherFx=$weatherDiag | NightAMOLED=$nightDiag | QSTile=$qsTileDiag | DualScene=$dualSceneDiag")
+        sb.appendLine("Watchdog  : LKG=$lkgBadge | Breaker=$breakerBadge | CodecLease=${MediaCodecLeaseGuard.getActiveOwner()}")
+        sb.appendLine("Blackbox  : ${bbStats.entryCount} entries (${bbStats.fileBytes} B/64KB) | LastExit=$exitSummary")
+        sb.appendLine("PlayReady : API 36 | 16KBPage=${!BuildConfig.HAS_FILAMENT_3D} | R8=Release | OptInReport=ZeroPII")
+        sb.appendLine("SmartDock : $dockSummary | Schema=V3 (${activeTheme.themeId}) | ColorDrive=$colorDrive")
+        sb.appendLine("SystemSync: MaterialYou=Active | AudioTrigger=$audioDiag | PlayUpdate=$playUpdDiag")
+        sb.appendLine("Engine    : $enginePathStr")
+        sb.appendLine("Pedestal  : StageLocked(${stageMan.coordinateSpace}) RX=$rxFmt/RY=$ryFmt T=$tiltFmt Tick=${stageMan.tickCount} Bevel=$bevelFmt")
+        sb.appendLine("LTPO FPS  : $fpsSummary | DispMax=${deviceMaxHz.roundToInt()}Hz | Thermal=$thermalNow")
+        sb.appendLine("AutoClean : On=${WallpaperPrefs.isAutoCleanEnabled(this)} (${WallpaperPrefs.getAutoCleanIntervalMinutes(this)}m Piggyback) | Cap=${WallpaperPrefs.getVaultCapMb(this)}MB")
+        sb.appendLine("Gyro      : On=$gyroOn (${gyroPct}%) | Sensor=${WallpaperPrefs.getLastGyroDiag(this)}")
+        sb.appendLine("Identity  : ${sess.mode.name} (${sess.uidShort}) | DeleteAccount=InApp2Step")
+        sb.appendLine("OTA Vault : $patchSummary | nira_vault=$vaultMods mod(s) (${patchKb} KB)")
+        sb.appendLine("Skin L3   : ${selected.id} | Alpha=${approachDiag.bodySourceLabel} | Show=$showChar")
+        sb.appendLine("Stage L1  : ${stageMan.stageId}(" + (if (stageOk) "OK" else "FALLBACK") + ") | Bounce=${stageMan.floorBounce} | Dim=${dimPct}%")
+        sb.append("Security  : Service Offline 100% • Tier-C AutoBackup Excluded • Zero-Bundled-MP4")
+        diagnosticsText.text = sb.toString()
+    }
+
+    private fun startGoogleSignInFlow() {
+        if (cloudBusy) return
+        val signInIntent = firebaseAuthProvider.getSignInIntent()
+        if (signInIntent == null) {
+            Toast.makeText(this, "ไม่พบค่า Firebase Web Client ID ในบิลด์นี้", Toast.LENGTH_LONG).show()
+            return
+        }
+        cloudBusy = true
+        refreshLobbyStatus()
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(signInIntent, REQ_GOOGLE_SIGN_IN)
+        } catch (_: Exception) {
+            cloudBusy = false
+            refreshLobbyStatus()
+        }
+    }
+
+    private fun performGoogleSignOut() {
+        if (cloudBusy) return
+        currentSession = firebaseAuthProvider.signOut()
+        updateMergedEntitlements(UserEntitlements.defaultFree())
+        refreshAllUi()
+        Toast.makeText(this, "ออกจากระบบแล้ว — กลับสู่โหมด Guest", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun runCloudVaultSync(session: AuthSession, silent: Boolean) {
+        if (cloudBusy) return
+        cloudBusy = true
+        refreshLobbyStatus()
+        CloudVaultRepository.syncFullVault(this, session) { summary: CloudVaultRepository.SyncSummary ->
+            cloudBusy = false
+            updateMergedEntitlements(summary.entitlements)
+            refreshAllUi()
+            if (!silent) Toast.makeText(this@MainActivity, summary.message, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun formatSyncTime(tsMs: Long): String {
+        if (tsMs <= 0L) return "ยังไม่เคยรัน"
+        return try {
+            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(tsMs))
+        } catch (_: Exception) {
+            "OK"
+        }
+    }
+
+    private fun applyPreviewBatteryState(broadcastToWallpaper: Boolean) {
+        val pct = if (isSimulatingBattery) simBatteryPct else realBatteryPct
+        val chg = if (isSimulatingBattery) simCharging else realCharging
+        previewStageRenderer?.updateBatteryState(pct, chg)
+        if (broadcastToWallpaper) {
+            sendBroadcast(Intent(WallpaperPrefs.ACTION_SIMULATE_BATTERY).apply {
+                setPackage(packageName)
+                putExtra("pct", pct)
+                putExtra("charging", chg)
+            })
+        }
+        updateSimulatorReadout()
+    }
+
+    private fun resetToRealDeviceBattery() {
+        isSimulatingBattery = false
+        readStickyBatteryOnce()
+        simBatteryPct = realBatteryPct
+        simCharging = realCharging
+        if (::simSeekBar.isInitialized) simSeekBar.progress = realBatteryPct
+        if (::simChargeSwitch.isInitialized) setSwitchCheckedSilently(simChargeSwitch, realCharging)
+        applyPreviewBatteryState(broadcastToWallpaper = false)
+        sendBroadcast(Intent(WallpaperPrefs.ACTION_SIMULATE_BATTERY).apply {
+            setPackage(packageName)
+            putExtra("pct", -1)
+        })
+        Toast.makeText(this, "ซิงก์กลับสู่แบตเตอรี่จริง ($realBatteryPct%)", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun updateRealBatteryUi() {
+        if (!isUiInitialized || isFinishing || isDestroyed || !::realDotView.isInitialized ||
+            !::realStatusText.isInitialized || !::realSubText.isInitialized ||
+            !::simSeekBar.isInitialized || !::simChargeSwitch.isInitialized
+        ) return
+        val color = BatteryAuraPalette.evaluateArgb(realBatteryPct)
+        val zone = BatteryAuraPalette.zoneLabel(realBatteryPct)
+        realDotView.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(color)
+        }
+        realStatusText.text = "$realBatteryPct% • $zone"
+        realStatusText.setTextColor(color)
+        realSubText.text = if (realCharging) "สถานะจริง: กำลังชาร์จ (5s Sync)" else "สถานะจริง: LTPO Adaptive (${deviceMaxHz.roundToInt()}Hz)"
+        if (!isSimulatingBattery) {
+            simBatteryPct = realBatteryPct
+            simCharging = realCharging
+            simSeekBar.progress = realBatteryPct
+            setSwitchCheckedSilently(simChargeSwitch, realCharging)
+            previewStageRenderer?.updateBatteryState(realBatteryPct, realCharging)
+            updateSimulatorReadout()
+        }
+    }
+
+    private fun updateSimulatorReadout() {
+        if (!isUiInitialized || !::simReadoutText.isInitialized) return
+        val pct = if (isSimulatingBattery) simBatteryPct else realBatteryPct
+        val chg = if (isSimulatingBattery) simCharging else realCharging
+        val color = BatteryAuraPalette.evaluateArgb(pct)
+        val zone = BatteryAuraPalette.zoneLabel(pct)
+        val srcTag = if (isSimulatingBattery) "พรีวิวจำลอง" else "ค่าแบตจริง"
+        simReadoutText.text = "$srcTag: $pct% • $zone [${if (chg) "CHARGING" else "IDLE"}]"
+        simReadoutText.setTextColor(color)
+    }
+
+    private fun openLiveWallpaperPicker() {
+        try {
+            val intent = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
+                putExtra(
+                    WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
+                    ComponentName(this@MainActivity, NiraWallpaperService::class.java)
+                )
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))
+            } catch (_: Exception) {
+                Toast.makeText(this, "ไม่พบหน้าเลือกวอลเปเปอร์บนอุปกรณ์นี้", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun openAppBatterySettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.fromParts("package", packageName, null)
+            })
+        } catch (_: Exception) {
+            Toast.makeText(this, "ไม่สามารถเปิดหน้าตั้งค่าแอปได้", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun openExternalHttpsUrl(url: String) {
+        if (!PatchSecurityValidator.isValidHttpsUrl(url)) return
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (_: Exception) {
+            Toast.makeText(this, "ไม่สามารถเปิดเบราว์เซอร์ได้", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun registerBatteryReceiverSafe() {
+        if (receiverRegistered) return
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_BATTERY_CHANGED)
+            addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_POWER_DISCONNECTED)
+        }
+        val sticky = ContextCompat.registerReceiver(this, batteryReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        receiverRegistered = true
+        if (sticky != null) parseRealBatteryIntent(sticky)
+    }
+
+    private fun unregisterBatteryReceiverSafe() {
+        if (!receiverRegistered) return
+        try { unregisterReceiver(batteryReceiver) } catch (_: Exception) { }
+        receiverRegistered = false
+    }
+
+    private fun readStickyBatteryOnce() {
+        val sticky = ContextCompat.registerReceiver(this, null, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
+        if (sticky != null) parseRealBatteryIntent(sticky)
+    }
+
+    private fun parseRealBatteryIntent(intent: Intent) {
+        if (intent.action == Intent.ACTION_POWER_CONNECTED || intent.action == Intent.ACTION_POWER_DISCONNECTED) {
+            readStickyBatteryOnce()
+            return
+        }
+        val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+        val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+        val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
+        if (level >= 0) realBatteryPct = ((level * 100f) / scale).toInt().coerceIn(0, 100)
+        try {
+            val bm = getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+            val bmCap = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
+            if (bmCap in 0..100) realBatteryPct = bmCap
+        } catch (_: Exception) {
+        }
+        realCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+            status == BatteryManager.BATTERY_STATUS_FULL ||
+            plugged != 0
+        // Update state variables first; only touch UI Views when Activity UI is fully initialized & alive!
+        if (isUiInitialized && !isFinishing && !isDestroyed) {
+            updateRealBatteryUi()
+        }
+    }
+
+    private class EyeIconButtonView(context: Context) : View(context) {
+        private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFEAF7FF.toInt()
+            style = Paint.Style.STROKE
+            strokeWidth = 3.5f
+        }
+        private val pupilPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = COLOR_CYBER
+            style = Paint.Style.FILL
+        }
+        private val eyePath = Path()
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat()
+            val h = height.toFloat()
+            if (w <= 0f || h <= 0f) return
+            val cx = w * 0.5f
+            val cy = h * 0.5f
+            val rx = w * 0.28f
+            val ry = h * 0.24f
+            eyePath.reset()
+            eyePath.moveTo(cx - rx, cy)
+            eyePath.quadTo(cx, cy - ry * 1.45f, cx + rx, cy)
+            eyePath.quadTo(cx, cy + ry * 1.45f, cx - rx, cy)
+            eyePath.close()
+            canvas.drawPath(eyePath, strokePaint)
+            canvas.drawCircle(cx, cy, ry * 0.52f, pupilPaint)
+        }
+    }
+}
+// EOF_VERIFIED: MainActivity.kt

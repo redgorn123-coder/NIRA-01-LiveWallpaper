@@ -1,0 +1,546 @@
+package com.nira.livewallpaper
+
+import android.animation.ValueAnimator
+import android.app.Activity
+import android.app.Dialog
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.Window
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.TextView
+import android.widget.Toast
+import kotlin.math.roundToInt
+
+/**
+ * Interactive 02 Theme Preview Screen (V3.5.0 / VC 22).
+ * - Floating `Lock | Home` switcher with smooth 350ms transition (Lock crisp 1.0x -> Home pre-blur 16px,
+ *   dimOverlayAlpha = 0, subjectScale = 0.92x + Frosted 4x2 Widget + White-Outline Squircle Icons).
+ * - Lock Screen Clock Mode selector: `SMART_FIT` (default — zero collision with system lock clock)
+ *   vs `DEPTH_CLOCK` (Layer 1.5 behind character) + height slider (`depth_clock_y_pct`).
+ * - Bottom 2-button bar: `Live Preview` and `ใช้ธีมนี้เลย` / `ปลดล็อก XX ฿`.
+ * - Strictly recycles every preview Bitmap on dialog dismiss (0 Memory Leak) & 0 K2 Paint shadowing.
+ */
+object ThemePreviewUiBinder {
+
+    fun showThemePreviewDialog(
+        activity: Activity,
+        themeSet: ThemeSetManifest,
+        entitlements: UserEntitlements,
+        onLivePreviewClick: (ThemeSetManifest) -> Unit,
+        onApplyThemeClick: (ThemeSetManifest) -> Unit,
+        onBuyThemeClick: (ThemeSetManifest) -> Unit
+    ) {
+        if (activity.isFinishing || activity.isDestroyed) return
+        val owned = ThemeStoreCatalog.isThemeSetOwned(themeSet, entitlements)
+        val previewBitmaps = ArrayList<Bitmap>(2)
+        var homeAnimator: ValueAnimator? = null
+
+        fun dp(v: Int): Int = NiraUiTokens.dp(activity, v)
+
+        fun recycleAll() {
+            homeAnimator?.cancel()
+            homeAnimator = null
+            for (bmp in previewBitmaps) {
+                try {
+                    if (!bmp.isRecycled) bmp.recycle()
+                } catch (_: Throwable) {
+                }
+            }
+            previewBitmaps.clear()
+        }
+
+        val dialog = Dialog(activity, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+
+        val root = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(0xFF040812.toInt())
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+        }
+
+        // Top Bar: Back + Theme Name + Badge
+        val topRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+        }
+        topRow.addView(Button(activity).apply {
+            text = "← กลับ"
+            isAllCaps = false
+            textSize = 11.5f
+            setTextColor(NiraUiTokens.COLOR_TEXT_TITLE)
+            background = NiraUiTokens.makePill(activity, 0xFF102038.toInt(), NiraUiTokens.COLOR_BORDER_SUBTLE, 12)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)).apply {
+                marginEnd = dp(10)
+            }
+            setPadding(dp(12), 0, dp(12), 0)
+            setOnClickListener { dialog.dismiss() }
+        })
+        val titleCol = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        titleCol.addView(TextView(activity).apply {
+            text = themeSet.name
+            NiraUiTokens.applyTitleStyle(this, sizeSp = 15.5f)
+        })
+        titleCol.addView(TextView(activity).apply {
+            text = "4-in-1 Cohesive Set • Blur ${themeSet.homeScreen.blurRadius}px • Dim ${(themeSet.homeScreen.dimOverlayAlpha * 100f).roundToInt()}% • ${themeSet.homeScreen.transitionMs}ms"
+            NiraUiTokens.applyCaptionStyle(this, sizeSp = 10f, color = themeSet.sharedTokens.primaryArgb)
+        })
+        topRow.addView(titleCol)
+        root.addView(topRow)
+
+        val scroll = ScrollView(activity).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+            isFillViewport = true
+        }
+        val body = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+
+        // Interactive Dual-Scene Preview Stage Frame (Lock vs Home 350ms Animation)
+        val lockBmp = renderPreviewSceneBitmap(themeSet, isHomeMode = false, widthPx = 420, heightPx = 680)
+        val homeBmp = renderPreviewSceneBitmap(themeSet, isHomeMode = true, widthPx = 420, heightPx = 680)
+        previewBitmaps.add(lockBmp)
+        previewBitmaps.add(homeBmp)
+
+        val stageFrame = FrameLayout(activity).apply {
+            background = NiraUiTokens.makeGlassCard(
+                activity,
+                bgColor = 0xFF060C18.toInt(),
+                borderColor = themeSet.sharedTokens.borderStrokeArgb,
+                radiusDp = 22
+            )
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(360)
+            ).apply { bottomMargin = dp(12) }
+            setPadding(dp(3), dp(3), dp(3), dp(3))
+        }
+
+        val lockImgView = ImageView(activity).apply {
+            setImageBitmap(lockBmp)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+        val homeImgView = ImageView(activity).apply {
+            setImageBitmap(homeBmp)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            alpha = 0f
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+        stageFrame.addView(lockImgView)
+        stageFrame.addView(homeImgView)
+
+        // Floating Lock | Home Pill Switcher at top-center of preview frame
+        val pillSwitcher = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            background = NiraUiTokens.makePill(activity, 0xCC060E1C.toInt(), themeSet.sharedTokens.borderStrokeArgb, 20)
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            ).apply { topMargin = dp(12) }
+        }
+        val btnLockMode = Button(activity).apply {
+            text = "Lock Screen"
+            isAllCaps = false
+            textSize = 11f
+            layoutParams = LinearLayout.LayoutParams(dp(106), dp(32)).apply { marginEnd = dp(4) }
+            setPadding(dp(6), 0, dp(6), 0)
+        }
+        val btnHomeMode = Button(activity).apply {
+            text = "Home Screen"
+            isAllCaps = false
+            textSize = 11f
+            layoutParams = LinearLayout.LayoutParams(dp(106), dp(32))
+            setPadding(dp(6), 0, dp(6), 0)
+        }
+        pillSwitcher.addView(btnLockMode)
+        pillSwitcher.addView(btnHomeMode)
+        stageFrame.addView(pillSwitcher)
+
+        val previewModeCaption = TextView(activity).apply {
+            text = "Lock Scene: คมชัด 100% • ตัวละคร 1.0x • Smart Fit Clock"
+            setTextColor(0xFFEAF7FF.toInt())
+            textSize = 10.5f
+            gravity = Gravity.CENTER
+            background = NiraUiTokens.makePill(activity, 0xBB060E1C.toInt(), NiraUiTokens.COLOR_BORDER_SUBTLE, 12)
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            ).apply { bottomMargin = dp(10) }
+        }
+        stageFrame.addView(previewModeCaption)
+        body.addView(stageFrame)
+
+        var showingHome = false
+        fun updateLockHomeChrome(targetHome: Boolean, animate: Boolean) {
+            showingHome = targetHome
+            btnLockMode.setTextColor(if (!targetHome) NiraUiTokens.COLOR_TEXT_ON_ACCENT else NiraUiTokens.COLOR_TEXT_LABEL)
+            btnLockMode.typeface = Typeface.create(Typeface.SANS_SERIF, if (!targetHome) Typeface.BOLD else Typeface.NORMAL)
+            btnLockMode.background = NiraUiTokens.makePill(
+                activity,
+                if (!targetHome) themeSet.sharedTokens.primaryArgb else Color.TRANSPARENT,
+                if (!targetHome) themeSet.sharedTokens.primaryArgb else Color.TRANSPARENT,
+                16
+            )
+            btnHomeMode.setTextColor(if (targetHome) NiraUiTokens.COLOR_TEXT_ON_ACCENT else NiraUiTokens.COLOR_TEXT_LABEL)
+            btnHomeMode.typeface = Typeface.create(Typeface.SANS_SERIF, if (targetHome) Typeface.BOLD else Typeface.NORMAL)
+            btnHomeMode.background = NiraUiTokens.makePill(
+                activity,
+                if (targetHome) themeSet.sharedTokens.primaryArgb else Color.TRANSPARENT,
+                if (targetHome) themeSet.sharedTokens.primaryArgb else Color.TRANSPARENT,
+                16
+            )
+            previewModeCaption.text = if (targetHome) {
+                "Home Scene: Pre-Blur ${themeSet.homeScreen.blurRadius}px (Dim 0%) • ตัวละคร ${themeSet.homeScreen.subjectScale}x • วิดเจ็ต & ไอคอน"
+            } else {
+                "Lock Scene: คมชัด 100% • ตัวละคร 1.0x • โหมดนาฬิกา ${WallpaperPrefs.getLockClockMode(activity)}"
+            }
+            homeAnimator?.cancel()
+            val targetAlpha = if (targetHome) 1.0f else 0.0f
+            if (!animate) {
+                homeImgView.alpha = targetAlpha
+            } else {
+                val anim = ValueAnimator.ofFloat(homeImgView.alpha, targetAlpha)
+                anim.duration = themeSet.homeScreen.transitionMs.toLong().coerceIn(150L, 600L)
+                anim.addUpdateListener { va: ValueAnimator ->
+                    val v = (va.animatedValue as? Float) ?: targetAlpha
+                    homeImgView.alpha = v
+                }
+                homeAnimator = anim
+                anim.start()
+            }
+        }
+        btnLockMode.setOnClickListener { updateLockHomeChrome(targetHome = false, animate = true) }
+        btnHomeMode.setOnClickListener { updateLockHomeChrome(targetHome = true, animate = true) }
+        updateLockHomeChrome(targetHome = false, animate = false)
+
+        // Lock Screen Clock Mode Card (SMART_FIT vs DEPTH_CLOCK + Height Slider)
+        val clockCard = NiraUiTokens.makeFrostCardContainer(
+            context = activity,
+            glyph = NiraGlyphView.GlyphType.WEATHER_CLOCK,
+            title = "โหมดนาฬิกาหน้าจอล็อก (Smart Fit vs Depth Clock)",
+            accentArgb = themeSet.sharedTokens.primaryArgb
+        )
+        val clockBtnRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        val btnSmartFit = Button(activity).apply {
+            text = "Smart Fit (แนะนำ)"
+            isAllCaps = false
+            textSize = 11f
+            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(6) }
+        }
+        val btnDepthClock = Button(activity).apply {
+            text = "Depth Clock (หลังตัวละคร)"
+            isAllCaps = false
+            textSize = 11f
+            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f)
+        }
+        clockBtnRow.addView(btnSmartFit)
+        clockBtnRow.addView(btnDepthClock)
+        clockCard.addView(clockBtnRow)
+
+        val clockSliderBox = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        val yPctLabel = TextView(activity).apply {
+            NiraUiTokens.applyCaptionStyle(this, sizeSp = 10.5f, color = 0xFFB9E5FF.toInt())
+            typeface = Typeface.MONOSPACE
+        }
+        val yPctSeek = SeekBar(activity).apply {
+            max = 18 // 10..28 -> 0.10f..0.28f
+            progress = ((WallpaperPrefs.getDepthClockYPct(activity) * 100f).roundToInt() - 10).coerceIn(0, 18)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    val pct = 10 + progress
+                    yPctLabel.text = "ตำแหน่งความสูง Depth Clock: $pct% จากขอบบน"
+                    if (fromUser) {
+                        WallpaperPrefs.setDepthClockYPct(activity, (pct / 100f).coerceIn(0.10f, 0.28f))
+                    }
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
+        }
+        val depthClockTip = TextView(activity).apply {
+            text = "วิธีใช้ Depth Clock บน vivo ไม่ให้ซ้อนนาฬิกาเครื่อง (2 ขั้นตอน):\n1) แตะค้างที่หน้าจอล็อก -> เลือกปรับแต่งนาฬิกาเป็นขนาดเล็กสุดหรือซ่อน\n2) เลื่อนแถบความสูงด้านบนให้ตัวเลขอยู่หลังศีรษะ NIRA พอดี (หน้าโฮมซ่อนอัตโนมัติ)"
+            NiraUiTokens.applyCaptionStyle(this, sizeSp = 10f, color = 0xFFF5D487.toInt())
+            setPadding(0, dp(4), 0, 0)
+        }
+        clockSliderBox.addView(yPctLabel)
+        clockSliderBox.addView(yPctSeek)
+        clockSliderBox.addView(depthClockTip)
+        clockCard.addView(clockSliderBox)
+        body.addView(clockCard)
+
+        fun refreshClockModeUi() {
+            val curMode = WallpaperPrefs.getLockClockMode(activity)
+            val isSmart = curMode == ThemeSetManifest.CLOCK_MODE_SMART_FIT
+            btnSmartFit.setTextColor(if (isSmart) NiraUiTokens.COLOR_TEXT_ON_ACCENT else NiraUiTokens.COLOR_TEXT_LABEL)
+            btnSmartFit.typeface = Typeface.create(Typeface.SANS_SERIF, if (isSmart) Typeface.BOLD else Typeface.NORMAL)
+            btnSmartFit.background = NiraUiTokens.makePill(
+                activity,
+                if (isSmart) NiraUiTokens.COLOR_ACCENT_EMERALD else 0xFF102038.toInt(),
+                if (isSmart) NiraUiTokens.COLOR_ACCENT_EMERALD else NiraUiTokens.COLOR_BORDER_SUBTLE,
+                10
+            )
+            btnDepthClock.setTextColor(if (!isSmart) NiraUiTokens.COLOR_TEXT_ON_ACCENT else NiraUiTokens.COLOR_TEXT_LABEL)
+            btnDepthClock.typeface = Typeface.create(Typeface.SANS_SERIF, if (!isSmart) Typeface.BOLD else Typeface.NORMAL)
+            btnDepthClock.background = NiraUiTokens.makePill(
+                activity,
+                if (!isSmart) NiraUiTokens.COLOR_ACCENT_CYAN else 0xFF102038.toInt(),
+                if (!isSmart) NiraUiTokens.COLOR_ACCENT_CYAN else NiraUiTokens.COLOR_BORDER_SUBTLE,
+                10
+            )
+            clockSliderBox.visibility = if (isSmart) View.GONE else View.VISIBLE
+            val pct = (WallpaperPrefs.getDepthClockYPct(activity) * 100f).roundToInt()
+            yPctLabel.text = "ตำแหน่งความสูง Depth Clock: $pct% จากขอบบน"
+            if (!showingHome) {
+                previewModeCaption.text = "Lock Scene: คมชัด 100% • ตัวละคร 1.0x • โหมดนาฬิกา $curMode"
+            }
+        }
+        btnSmartFit.setOnClickListener {
+            WallpaperPrefs.setLockClockMode(activity, ThemeSetManifest.CLOCK_MODE_SMART_FIT)
+            refreshClockModeUi()
+        }
+        btnDepthClock.setOnClickListener {
+            WallpaperPrefs.setLockClockMode(activity, ThemeSetManifest.CLOCK_MODE_DEPTH_CLOCK)
+            WallpaperPrefs.setDepthClockEnabled(activity, true)
+            refreshClockModeUi()
+        }
+        refreshClockModeUi()
+
+        scroll.addView(body)
+        root.addView(scroll)
+
+        // Bottom 2-Button Action Bar: Live Preview + Apply / Buy
+        val bottomBar = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(10) }
+        }
+        bottomBar.addView(Button(activity).apply {
+            text = "Live Preview"
+            isAllCaps = false
+            textSize = 12.5f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setTextColor(NiraUiTokens.COLOR_TEXT_TITLE)
+            background = NiraUiTokens.makePill(activity, 0xFF10243E.toInt(), themeSet.sharedTokens.primaryArgb, 14)
+            layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(8) }
+            setOnClickListener {
+                dialog.dismiss()
+                onLivePreviewClick(themeSet)
+            }
+        })
+        bottomBar.addView(Button(activity).apply {
+            text = if (owned) "⚡ ใช้ธีมนี้เลย" else "🔓 ปลดล็อก ${themeSet.pricing.priceThb} ฿"
+            isAllCaps = false
+            textSize = 13f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setTextColor(NiraUiTokens.COLOR_TEXT_ON_ACCENT)
+            background = NiraUiTokens.makePill(
+                activity,
+                if (owned) themeSet.sharedTokens.primaryArgb else themeSet.sharedTokens.accentArgb,
+                if (owned) themeSet.sharedTokens.primaryArgb else themeSet.sharedTokens.accentArgb,
+                14
+            )
+            layoutParams = LinearLayout.LayoutParams(0, dp(46), 1.35f)
+            setOnClickListener {
+                dialog.dismiss()
+                if (owned) {
+                    Toast.makeText(
+                        activity,
+                        "แนะนำ: เลือก 'หน้าจอหลักและหน้าจอล็อก' เพื่อใช้งาน Dual-Scene Lock -> Home 350ms",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    onApplyThemeClick(themeSet)
+                } else {
+                    onBuyThemeClick(themeSet)
+                }
+            }
+        })
+        root.addView(bottomBar)
+
+        dialog.setContentView(root)
+        dialog.setOnDismissListener { recycleAll() }
+        dialog.show()
+    }
+
+    /**
+     * Renders a crisp procedural preview Bitmap for Lock Scene or Home Scene (0 MB Heavy PNG Bloat).
+     * Strictly uses `this.style = Paint.Style.*` (0 K2 shadowing).
+     */
+    fun renderPreviewSceneBitmap(
+        themeSet: ThemeSetManifest,
+        isHomeMode: Boolean,
+        widthPx: Int,
+        heightPx: Int
+    ): Bitmap {
+        val w = widthPx.coerceIn(180, 540)
+        val h = heightPx.coerceIn(240, 820)
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val primary = themeSet.sharedTokens.primaryArgb
+        val accent = themeSet.sharedTokens.accentArgb
+        val glassSurface = themeSet.sharedTokens.surfaceGlassArgb
+        val borderStroke = themeSet.sharedTokens.borderStrokeArgb
+
+        // 1. Stage Gradient Backdrop (Home Mode preserves full brightness: dimOverlayAlpha = 0!)
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                0f, 0f, 0f, h.toFloat(),
+                themeSet.proceduralBgTopArgb, themeSet.proceduralBgBottomArgb, Shader.TileMode.CLAMP
+            )
+            this.style = Paint.Style.FILL
+        }
+        canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), bgPaint)
+
+        // Subtle atmospheric halo (softened in Home pre-blur mode)
+        val haloAlpha = if (isHomeMode) 56 else 92
+        val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(haloAlpha, Color.red(primary), Color.green(primary), Color.blue(primary))
+            this.style = Paint.Style.FILL
+        }
+        canvas.drawCircle(w * 0.5f, h * 0.52f, w * (if (isHomeMode) 0.48f else 0.38f), glowPaint)
+
+        // 2. Pedestal Ring + Character Silhouette (1.0x on Lock, subjectScale = 0.92x on Home)
+        val subjScale = if (isHomeMode) themeSet.homeScreen.subjectScale else 1.0f
+        val pedY = h * 0.80f
+        val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = primary
+            this.style = Paint.Style.STROKE
+            strokeWidth = if (isHomeMode) 3.0f else 4.2f
+        }
+        val rx = w * 0.30f * subjScale
+        val ry = w * 0.075f * subjScale
+        canvas.drawOval(RectF(w * 0.5f - rx, pedY - ry, w * 0.5f + rx, pedY + ry), ringPaint)
+
+        if (themeSet.showCharacterOnStage) {
+            val charPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = if (isHomeMode) 0xCC162B46.toInt() else 0xEE183354.toInt()
+                this.style = Paint.Style.FILL
+            }
+            val charRim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = primary
+                this.style = Paint.Style.STROKE
+                strokeWidth = 2.4f
+            }
+            val headR = w * 0.088f * subjScale
+            val headCy = h * 0.42f + (if (isHomeMode) h * 0.03f else 0f)
+            canvas.drawCircle(w * 0.5f, headCy, headR, charPaint)
+            canvas.drawCircle(w * 0.5f, headCy, headR, charRim)
+            val bodyRect = RectF(
+                w * 0.5f - w * 0.14f * subjScale,
+                headCy + headR * 1.05f,
+                w * 0.5f + w * 0.14f * subjScale,
+                pedY
+            )
+            canvas.drawRoundRect(bodyRect, 24f, 24f, charPaint)
+            canvas.drawRoundRect(bodyRect, 24f, 24f, charRim)
+        }
+
+        if (!isHomeMode) {
+            // 3A. Lock Screen: Smart Fit Clock Safe Zone Preview
+            val clkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = themeSet.sharedTokens.textPrimaryArgb
+                textSize = w * 0.19f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = accent
+                textSize = w * 0.042f
+                typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            canvas.drawText("TUE, 22 DEC", w * 0.5f, h * 0.17f, datePaint)
+            canvas.drawText("11:30", w * 0.5f, h * 0.27f, clkPaint)
+        } else {
+            // 3B. Home Screen: Frosted 4x2 Widget + White-Outline Squircle Icon Row
+            val widgetRect = RectF(w * 0.08f, h * 0.14f, w * 0.92f, h * 0.34f)
+            val wFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = glassSurface
+                this.style = Paint.Style.FILL
+            }
+            val wBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = borderStroke
+                this.style = Paint.Style.STROKE
+                strokeWidth = 2.0f
+            }
+            canvas.drawRoundRect(widgetRect, 24f, 24f, wFill)
+            canvas.drawRoundRect(widgetRect, 24f, 24f, wBorder)
+
+            val wClock = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFFFFFFF.toInt()
+                textSize = w * 0.085f
+                typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            }
+            val wSub = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = primary
+                textSize = w * 0.036f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            }
+            canvas.drawText("11:30", widgetRect.left + 20f, widgetRect.top + widgetRect.height() * 0.48f, wClock)
+            canvas.drawText("30C • PM18 • NIRA", widgetRect.left + 20f, widgetRect.top + widgetRect.height() * 0.78f, wSub)
+
+            // 4 White-Outline Squircle Icons along lower dock
+            val iconSize = w * 0.14f
+            val gap = (w * 0.84f - iconSize * 4f) / 3f
+            val rowTop = h * 0.82f
+            for (i in 0 until 4) {
+                val ix = w * 0.08f + i * (iconSize + gap)
+                val ir = RectF(ix, rowTop, ix + iconSize, rowTop + iconSize)
+                canvas.drawRoundRect(ir, iconSize * 0.28f, iconSize * 0.28f, wFill)
+                canvas.drawRoundRect(ir, iconSize * 0.28f, iconSize * 0.28f, wBorder)
+                val dotP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = if (i == 3) accent else 0xFFFFFFFF.toInt()
+                    this.style = Paint.Style.STROKE
+                    strokeWidth = 2.4f
+                }
+                canvas.drawCircle(ir.centerX(), ir.centerY(), iconSize * 0.20f, dotP)
+            }
+        }
+        return bmp
+    }
+}
+// EOF_VERIFIED: ThemePreviewUiBinder.kt

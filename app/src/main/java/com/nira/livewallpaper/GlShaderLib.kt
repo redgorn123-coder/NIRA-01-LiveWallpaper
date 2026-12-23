@@ -1,0 +1,854 @@
+package com.nira.livewallpaper
+
+/**
+ * 8-Shader OpenGL ES 2.0 Shader Library for NIRA 01 Modular Stage Engine (V3.1.2 / VC 12 — Stage-Locked Pedestal Edition).
+ * Surgical Upgrade on V3.1.1 Master Baseline (Unified stage_uv across Layers 1, 2, 3.5 | <= 7 Texture Units):
+ * 1. QUAD_VERT            : Shared full-screen / rect vertex shader (uRect, aPosition, aTexCoord)
+ * 2. STAGE_FRAG           : Layer 1 — Unified stage_uv Cover + Gyro/Home Shift + Stage-Locked Obsidian Recess
+ *                           (recess.enabled, inner=0.88, outer=1.07, darkness=0.92, desat=0.0) + Inner Bevel AO Shadow
+ *                           (bevelShadowStrength=0.68, bevelShadowWidth=0.16) + Contact Shadow + Floor Bounce (0.26)
+ * 3. PEDESTAL_FRAG        : Layer 2 — Unified stage_uv Back-Half Full-Rim 4-Layer Detail Ring (anchor=0.499,0.795,
+ *                           RX=0.256, RY=0.0439, ringOuterScale=0.97, 60 Radial Ticks, ringGain=2.4, floorGlowCap=0.33)
+ *                           + Vertical Pillar (0.10) + 18 Back Sparks + Tap/Greeting Ripple
+ * 4. CHARACTER_FRAG       : Layer 3A — V3.1.1 Locked True Alpha 2.5D Everyday (<= 7 Texture Units 0..6) + Bottom-Center
+ *                           Foot-Pivot 1.07x + foot-locked depth taper pinning shoes to Stage-UV pedestal center
+ * 5. OES_CHAR_FRAG        : Layer 3B — Dormant Experimental 3D Filament Transparent OES Compositor (LOCKED)
+ * 6. PEDESTAL_FRONT_FRAG  : Layer 3.5 — Unified stage_uv Split-Depth Front Arc using 100% identical Full-Rim 60-Tick
+ *                           formula as PEDESTAL_FRAG + 14 Front Micro-Sparks (Face & Upper-Torso Clear Mask 100%)
+ * 7. HOLO_HUD_FRAG        : Layer 4A — Frameless Digital Hologram HUD + Upper Unlock Greeting Strip Fade (LOCKED)
+ * 8. ENERGY_BAR_FRAG      : Layer 4B — Raised Bottom Energy Bar (bottom_raised @ 2.2%, H=0.004) (LOCKED)
+ */
+object GlShaderLib {
+
+    const val QUAD_VERT = """
+attribute vec2 aPosition;
+attribute vec2 aTexCoord;
+uniform vec4 uRect;
+varying vec2 vTexCoord;
+void main() {
+    vec2 pos = vec2(
+        mix(uRect.x, uRect.z, aPosition.x),
+        mix(uRect.y, uRect.w, aPosition.y)
+    );
+    vTexCoord = aTexCoord;
+    gl_Position = vec4(pos, 0.0, 1.0);
+}
+"""
+
+    // V3.2.0 Hybrid OpenGL Path Layer 1: External OES Video Stage + Stage-Locked Recess, Bevel AO & Floor Bounce (1 Sampler <= 8)
+    const val STAGE_VIDEO_OES_FRAG = """#extension GL_OES_EGL_image_external : require
+precision mediump float;
+varying vec2 vTexCoord;
+uniform samplerExternalOES uVideoTex;
+uniform mat4 uVideoTexMatrix;
+uniform vec2 uStageUvScale;
+uniform vec2 uStageShift;
+uniform vec2 uPedestalCenter;
+uniform float uPedestalRadiusX;
+uniform float uPedestalRadiusY;
+uniform float uRecessEnabled;
+uniform float uRecessInner;
+uniform float uRecessOuter;
+uniform float uRecessDarkness;
+uniform float uRecessDesat;
+uniform float uBevelShadowStrength;
+uniform float uBevelShadowWidth;
+uniform vec3 uAuraColor;
+uniform float uChargeBlend;
+uniform float uFloorBounce;
+uniform float uContactShadowAlpha;
+uniform float uShowCharacter;
+uniform float uStageRingDim;
+uniform float uAmoledDim;
+uniform float uNightDim;
+
+void main() {
+    vec2 stageUv = (vTexCoord - 0.5) * uStageUvScale + 0.5 + uStageShift;
+    vec2 clampedUv = clamp(stageUv, 0.0, 1.0);
+    vec2 vidUv = (uVideoTexMatrix * vec4(clampedUv.x, 1.0 - clampedUv.y, 0.0, 1.0)).xy;
+    vec3 col = texture2D(uVideoTex, clamp(vidUv, 0.0, 1.0)).rgb;
+
+    vec2 p = vec2(
+        (stageUv.x - uPedestalCenter.x) / max(uPedestalRadiusX, 0.05),
+        (stageUv.y - uPedestalCenter.y) / max(uPedestalRadiusY, 0.005)
+    );
+    float d = length(p);
+    float luma = dot(col, vec3(0.299, 0.587, 0.114));
+
+    // Gentle pedestal grounding when overlaying character/pedestal on Hybrid Video
+    float recessMask = 0.0;
+    if (uRecessEnabled > 0.5 && uShowCharacter > 0.5) {
+        recessMask = 1.0 - smoothstep(uRecessInner, uRecessOuter, d);
+        vec3 recessBase = mix(col, vec3(luma), clamp(uRecessDesat, 0.0, 1.0));
+        vec3 darkPad = recessBase * (1.0 - clamp(uRecessDarkness * 0.45, 0.0, 1.0));
+        col = mix(col, darkPad, recessMask * 0.65);
+    }
+    if (uBevelShadowStrength > 0.005 && uShowCharacter > 0.5) {
+        float bw = max(uBevelShadowWidth, 0.02);
+        float rimBand = exp(-pow((d - 0.98) / bw, 2.0));
+        col *= (1.0 - clamp(rimBand * uBevelShadowStrength * 0.42, 0.0, 0.60));
+    }
+
+    float outerDim = clamp(uStageRingDim, 0.0, 1.0);
+    if (outerDim > 0.005) {
+        col *= (1.0 - outerDim * 0.45);
+    }
+
+    vec2 footL = vec2((p.x + 0.16) / 0.24, (p.y + 0.04) / 0.20);
+    vec2 footR = vec2((p.x - 0.16) / 0.24, (p.y + 0.04) / 0.20);
+    float shadowL = exp(-dot(footL, footL) * 2.2);
+    float shadowR = exp(-dot(footR, footR) * 2.2);
+    float shadowCore = exp(-d * d * 5.2) * 0.62;
+    float contactShadow = clamp(max(max(shadowL, shadowR), shadowCore), 0.0, 1.0) * uContactShadowAlpha * uShowCharacter;
+    col *= (1.0 - contactShadow);
+
+    float outerRimBounce = smoothstep(0.84, 1.08, d) * smoothstep(1.88, 1.04, d);
+    float bounceBoost = 1.0 + 0.45 * uChargeBlend;
+    col += uAuraColor * outerRimBounce * uFloorBounce * 0.65 * bounceBoost * uShowCharacter;
+
+    col *= mix(1.0, 0.68, uAmoledDim);
+    col = mix(col, vec3(0.0), clamp(uNightDim, 0.0, 0.85));
+    gl_FragColor = vec4(col, 1.0);
+}
+"""
+
+    const val STAGE_FRAG = """
+precision highp float;
+varying vec2 vTexCoord;
+uniform sampler2D uStageTex;
+uniform sampler2D uStageBlurTex;
+uniform float uHomeBlurProgress;
+uniform float uHomeDimAlpha;
+uniform vec2 uStageUvScale;
+uniform vec2 uStageShift;
+uniform vec2 uPedestalCenter;
+uniform float uPedestalRadiusX;
+uniform float uPedestalRadiusY;
+uniform float uRecessEnabled;
+uniform float uRecessInner;
+uniform float uRecessOuter;
+uniform float uRecessDarkness;
+uniform float uRecessDesat;
+uniform float uBevelShadowStrength;
+uniform float uBevelShadowWidth;
+uniform vec3 uAuraColor;
+uniform float uChargeBlend;
+uniform float uFloorBounce;
+uniform float uContactShadowAlpha;
+uniform float uShowCharacter;
+uniform float uStageRingDim;
+uniform float uAmoledDim;
+uniform float uNightDim;
+uniform vec3 uAmbientTint;
+uniform float uAmbientStrength;
+
+void main() {
+    // V3.1.2 Unified Stage-Texture UV Transform + V3.5.0 Pre-Blurred Home Crossfade (0% Real-Time Blur Cost)
+    vec2 stageUv = (vTexCoord - 0.5) * uStageUvScale + 0.5 + uStageShift;
+    vec2 clampedStageUv = clamp(stageUv, 0.0, 1.0);
+    vec3 crispCol = texture2D(uStageTex, clampedStageUv).rgb;
+    float blurMix = clamp(uHomeBlurProgress, 0.0, 1.0);
+    vec3 col = crispCol;
+    if (blurMix > 0.005) {
+        vec3 blurCol = texture2D(uStageBlurTex, clampedStageUv).rgb;
+        col = mix(crispCol, blurCol, blurMix);
+        if (uHomeDimAlpha > 0.005) {
+            col *= (1.0 - clamp(uHomeDimAlpha, 0.0, 0.85) * blurMix);
+        }
+    }
+
+    vec2 p = vec2(
+        (stageUv.x - uPedestalCenter.x) / max(uPedestalRadiusX, 0.05),
+        (stageUv.y - uPedestalCenter.y) / max(uPedestalRadiusY, 0.005)
+    );
+    float d = length(p);
+    float luma = dot(col, vec3(0.299, 0.587, 0.114));
+
+    // Stage-Locked Obsidian Recess Mask driven by stage.json (recess.enabled, inner=0.88, outer=1.07, darkness=0.92, desat=0.0)
+    float recessMask = 0.0;
+    if (uRecessEnabled > 0.5) {
+        recessMask = 1.0 - smoothstep(uRecessInner, uRecessOuter, d);
+        vec3 recessBase = mix(col, vec3(luma), clamp(uRecessDesat, 0.0, 1.0));
+        vec3 darkPad = recessBase * (1.0 - clamp(uRecessDarkness, 0.0, 1.0));
+        vec3 obsidianPad = mix(darkPad, vec3(0.032, 0.036, 0.044), 0.25);
+        col = mix(col, obsidianPad, recessMask);
+    }
+
+    // Inner Bevel AO Shadow (bevelShadowStrength=0.68, bevelShadowWidth=0.16) grounding pedestal pit into metal floor
+    if (uBevelShadowStrength > 0.005) {
+        float bw = max(uBevelShadowWidth, 0.02);
+        float rimBand = exp(-pow((d - 0.98) / bw, 2.0));
+        float innerLip = smoothstep(1.06, 0.88, d) * smoothstep(0.56, 0.98, d);
+        float topBias = 0.72 + 0.28 * clamp(-p.y / max(d, 0.001), -0.4, 1.0);
+        float bevelAo = clamp(max(rimBand * 0.88, innerLip * 0.95) * topBias * uBevelShadowStrength, 0.0, 0.92);
+        col *= (1.0 - bevelAo);
+    }
+
+    // Optional Outer Gunmetal Stage Dimmer (Default 0% in 2.5D Everyday; 88% in AMOLED; 70% in 3D Lab)
+    float outerMask = 1.0 - recessMask;
+    float outerDim = clamp(uStageRingDim, 0.0, 1.0);
+    if (outerDim > 0.005) {
+        vec3 gunmetalOuter = vec3(0.036, 0.046, 0.064) * (0.45 + 0.55 * luma);
+        vec3 desatOuter = mix(vec3(luma * 0.34), gunmetalOuter, 0.65);
+        col = mix(col, desatOuter, outerDim * outerMask * 0.82);
+    }
+
+    // Dual-Foot Grounding Contact Shadow locked directly to pedestal center in stage_uv (contactShadowAlpha = 0.52)
+    vec2 footL = vec2((p.x + 0.16) / 0.24, (p.y + 0.04) / 0.20);
+    vec2 footR = vec2((p.x - 0.16) / 0.24, (p.y + 0.04) / 0.20);
+    float shadowL = exp(-dot(footL, footL) * 2.2);
+    float shadowR = exp(-dot(footR, footR) * 2.2);
+    float shadowCore = exp(-d * d * 5.2) * 0.62;
+    float contactShadow = clamp(max(max(shadowL, shadowR), shadowCore), 0.0, 1.0) * uContactShadowAlpha * uShowCharacter;
+    col *= (1.0 - contactShadow);
+
+    // Localized Pedestal Floor Bounce reflecting live battery color onto outer walkway rim (floorBounce = 0.26)
+    float outerRimBounce = smoothstep(0.84, 1.08, d) * smoothstep(1.88, 1.04, d);
+    float padInnerBounce = exp(-d * d * 2.1) * 0.42;
+    float bounceBoost = 1.0 + 0.45 * uChargeBlend;
+    col += uAuraColor * (outerRimBounce * 0.92 + padInnerBounce) * uFloorBounce * bounceBoost;
+
+    // V3.4.4 Soft 4-Time-of-Day Ambient Tint strictly on Layer 1 Stage (never tints character face!)
+    float ambMask = smoothstep(1.00, 0.05, vTexCoord.y) * clamp(uAmbientStrength, 0.0, 0.35);
+    col = mix(col, col * (0.78 + 0.44 * uAmbientTint) + uAmbientTint * 0.06, ambMask);
+
+    // Optional AMOLED power-save & Auto Night True-Black #000000 dimming
+    col *= mix(1.0, 0.68, uAmoledDim);
+    col = mix(col, vec3(0.0), clamp(uNightDim, 0.0, 0.85));
+    gl_FragColor = vec4(col, 1.0);
+}
+"""
+
+    const val PEDESTAL_FRAG = """
+precision highp float;
+varying vec2 vTexCoord;
+uniform float uTime;
+uniform float uPhase;
+uniform float uAspect;
+uniform vec2 uStageUvScale;
+uniform vec2 uStageShift;
+uniform vec2 uPedestalCenter;
+uniform float uPedestalRadiusX;
+uniform float uPedestalRadiusY;
+uniform float uRingOuterScale;
+uniform float uTickCount;
+uniform vec3 uAuraColor;
+uniform float uChargeBlend;
+uniform float uLowBatPulse;
+uniform float uFloorGlowCap;
+uniform float uRingGain;
+uniform float uPillarStrength;
+uniform float uSparkSize;
+uniform float uSparkIntensity;
+uniform float uTapAge;
+
+float hash11(float p) {
+    return fract(sin(p * 127.1 + 311.7) * 43758.5453123);
+}
+
+void main() {
+    // V3.1.2 Unified Stage-Texture UV Transform (100% pixel-locked to STAGE_FRAG & PEDESTAL_FRONT_FRAG)
+    vec2 stageUv = (vTexCoord - 0.5) * uStageUvScale + 0.5 + uStageShift;
+    vec2 p = vec2(
+        (stageUv.x - uPedestalCenter.x) / max(uPedestalRadiusX, 0.05),
+        (stageUv.y - uPedestalCenter.y) / max(uPedestalRadiusY, 0.005)
+    );
+    float rRaw = length(p);
+    float r = rRaw / max(uRingOuterScale, 0.50);
+    float angle = atan(p.y, p.x);
+
+    // Split-Depth Back Half Weighting (complements PEDESTAL_FRONT_FRAG seamlessly)
+    float backMask = smoothstep(0.14, -0.04, p.y);
+    float pulse = 0.92 + 0.08 * sin(uPhase * 1.15) - 0.14 * uLowBatPulse * (0.5 + 0.5 * sin(uTime * 5.2));
+    float chargeMult = 1.0 + 0.40 * uChargeBlend;
+
+    // V3.1.2 Full-Rim 4-Layer Procedural Detail Ring (ringOuterScale=0.97, tickCount=60, ringGain=2.4)
+    // Layer A (r ~ 0.90-0.98): Outer Mechanical Bezel + 6/8 Counter-Rotating Segmented Arcs
+    float outerBezel = exp(-pow((r - 0.968) / 0.017, 2.0));
+    float seg6Mask = smoothstep(0.24, 0.40, sin(angle * 6.0 - uPhase * 0.45));
+    float segOuterArc = exp(-pow((r - 0.928) / 0.018, 2.0)) * seg6Mask;
+    float seg8Mask = smoothstep(0.42, 0.58, cos(angle * 8.0 + uPhase * 0.62));
+    float segAccentArc = exp(-pow((r - 0.892) / 0.014, 2.0)) * seg8Mask;
+
+    // Layer B (r ~ 0.66-0.84): Radial Tick-Mark Energy Scale (60 Crisp Ticks driven by uTickCount)
+    float normAngle = fract((angle + 3.14159265) / 6.2831853);
+    float tickPhase = fract(normAngle * max(uTickCount, 12.0));
+    float tickLine = smoothstep(0.18, 0.32, tickPhase) * smoothstep(0.82, 0.68, tickPhase);
+    float majorTick = smoothstep(0.84, 0.96, cos(normAngle * 6.2831853 * 12.0));
+    float tickInnerR = mix(0.695, 0.660, majorTick);
+    float tickOuterR = mix(0.822, 0.848, majorTick);
+    float tickRadial = smoothstep(tickInnerR - 0.012, tickInnerR + 0.012, r) * smoothstep(tickOuterR + 0.012, tickOuterR - 0.012, r);
+    float tickSweep = 0.80 + 0.20 * sin(angle * 2.0 - uPhase * 1.35) + 0.28 * uChargeBlend;
+    float tickEnergy = tickLine * tickRadial * (0.72 + 0.38 * majorTick) * tickSweep;
+
+    // Layer C (r ~ 0.30-0.56): Dual Inner Core Rings
+    float innerOuterRing = exp(-pow((r - 0.545) / 0.019, 2.0)) * (0.84 + 0.16 * sin(angle * 4.0 + uPhase * 0.95));
+    float innerCoreRing  = exp(-pow((r - 0.340) / 0.017, 2.0)) * (0.82 + 0.18 * cos(angle * 6.0 - uPhase * 1.25));
+
+    float ringDetail = outerBezel * 0.92 + segOuterArc * 0.86 + segAccentArc * 0.62 + tickEnergy * 0.88 + innerOuterRing * 0.70 + innerCoreRing * 0.56;
+    float ringEnergy = ringDetail * uRingGain * 0.44 * backMask * pulse * chargeMult;
+
+    // Controlled Floor Glow (strictly capped by floorGlowCap = 0.33 so shoes stay sharp)
+    float floorGlow = min(uFloorGlowCap, exp(-rRaw * rRaw * 2.15) * uFloorGlowCap * (0.78 + 0.25 * uChargeBlend));
+
+    // Screen-space anchor derived directly from Stage-UV transform for vertical pillar & rising sparks
+    vec2 pedScreenCenter = (uPedestalCenter - 0.5 - uStageShift) / max(uStageUvScale, vec2(0.05)) + 0.5;
+    float screenRadiusX = uPedestalRadiusX / max(uStageUvScale.x, 0.05);
+    vec2 dpScreen = vTexCoord - pedScreenCenter;
+
+    // Subtle Vertical Aura Pillar behind Character (PILLAR_STRENGTH = 0.10)
+    float xCol = abs(dpScreen.x) / max(screenRadiusX * 0.74, 0.05);
+    float yAbove = smoothstep(0.03, -0.44, dpScreen.y) * smoothstep(0.06, 0.34, vTexCoord.y);
+    float pillar = exp(-xCol * xCol * 1.90) * yAbove * uPillarStrength * (0.80 + 0.40 * uChargeBlend);
+
+    // 18 Crisp Back Micro-Sparks (combined with 14 Front Sparks in Layer 3.5 = 32 Total)
+    float sparks = 0.0;
+    for (int i = 0; i < 18; i++) {
+        float fi = float(i) + 1.0;
+        float h1 = hash11(fi * 3.17);
+        float h2 = hash11(fi * 7.53);
+        float h3 = hash11(fi * 11.29);
+        float spd = (0.11 + h1 * 0.15) * (1.0 + 0.75 * uChargeBlend);
+        float life = fract(uTime * spd + h2);
+        float sx = pedScreenCenter.x + (h3 - 0.5) * (screenRadiusX * 1.62) + sin(uTime * 1.65 + fi) * 0.011;
+        float sy = pedScreenCenter.y - life * 0.52;
+        vec2 sd = vec2((vTexCoord.x - sx) * uAspect, vTexCoord.y - sy);
+        float sz = (0.0023 + 0.0022 * uSparkSize) * (0.68 + 0.50 * (1.0 - life));
+        float dotSp = exp(-dot(sd, sd) / max(sz * sz, 0.000001));
+        sparks += dotSp * sin(life * 3.14159) * uSparkIntensity;
+    }
+
+    // Pedestal Tap / Unlock Greeting Concentric Ripple locked to Stage-UV ellipse
+    float tapRipple = 0.0;
+    if (uTapAge < 1.0) {
+        float waveR = 0.14 + uTapAge * 1.45;
+        float env = (1.0 - uTapAge) * (1.0 - uTapAge);
+        tapRipple = exp(-pow((rRaw - waveR) / 0.075, 2.0)) * env * 1.05;
+    }
+
+    vec3 ringCoreTint = mix(uAuraColor, vec3(1.0), 0.18 * clamp(outerBezel + tickEnergy * 0.5, 0.0, 1.0));
+    vec3 rgb = ringCoreTint * ringEnergy + uAuraColor * (floorGlow + pillar + sparks * 0.90 + tapRipple);
+    float alpha = clamp(ringEnergy * 0.88 + floorGlow * 0.85 + pillar * 0.85 + sparks * 0.78 + tapRipple * 0.85, 0.0, 0.96);
+    if (alpha < 0.003) discard;
+    gl_FragColor = vec4(rgb, alpha);
+}
+"""
+
+    // V3.1.1 -> V3.1.2 2.5D CHARACTER_FRAG — Strictly 7 Texture Units (Units 0..6 <= GL_MAX_TEXTURE_IMAGE_UNITS >= 8)
+    // True Alpha, Rim, Specular, LED, Smile, Blink, Tap, Scan 100% LOCKED from V3.1.1; adds foot-locked depth taper!
+    const val CHARACTER_FRAG = """
+precision highp float;
+varying vec2 vTexCoord;
+uniform sampler2D uCharTex;       // Unit 0: Body RGBA
+uniform sampler2D uBlinkTex;      // Unit 1: Optional Blink RGBA
+uniform sampler2D uSwayMaskTex;   // Unit 2: Optional Sway Mask RGB
+uniform sampler2D uDepthTex;      // Unit 3: Optional depth.png OR maps_packed.png (R=depth, G=emissive, B=sway)
+uniform sampler2D uNormalTex;     // Unit 4: Optional normal.png
+uniform sampler2D uEmissiveTex;   // Unit 5: Optional emissive.png
+uniform sampler2D uSmileTex;      // Unit 6: Optional smile.png
+uniform vec3 uAuraColor;
+uniform vec2 uTexelSize;
+uniform float uTime;
+uniform float uBreathPhase;
+uniform float uBreathAmp;
+uniform float uFootAnchorY;
+uniform float uOuterRimOnly;
+uniform float uRimStrength;
+uniform float uRimWidthPx;
+uniform float uHairSwayAmp;
+uniform float uClothSwayAmp;
+uniform float uChargeBlend;
+uniform float uChargeGlowBoost;
+uniform float uBlinkWeight;
+uniform float uHasBlinkTex;
+uniform float uHasSwayMask;
+uniform float uHasDepthMap;
+uniform float uHasPackedMaps;
+uniform float uHasNormalMap;
+uniform float uHasEmissiveMap;
+uniform float uHasSmileTex;
+uniform vec2 uGyro;
+uniform float uDepthStrength;
+uniform float uSpecularStrength;
+uniform float uLedSyncStrength;
+uniform float uGreetBlend;
+uniform vec2 uSpringOffset;
+uniform vec2 uTapPos;
+uniform float uTapAge;
+uniform float uChargeScanDir;
+uniform float uChargeScanProgress;
+uniform float uNightDim;
+uniform float uSilhouetteFactor;
+
+float proceduralDepth(vec2 uv) {
+    float cx = abs(uv.x - 0.5);
+    float faceDome = exp(-dot(vec2((uv.x - 0.5) * 3.8, (uv.y - 0.19) * 4.5), vec2((uv.x - 0.5) * 3.8, (uv.y - 0.19) * 4.5))) * 0.92;
+    float chestDome = exp(-dot(vec2((uv.x - 0.5) * 2.8, (uv.y - 0.40) * 3.2), vec2((uv.x - 0.5) * 2.8, (uv.y - 0.40) * 3.2))) * 0.78;
+    float legDepth = smoothstep(0.45, 0.78, uv.y) * smoothstep(0.32, 0.08, cx) * 0.65;
+    float baseBody = smoothstep(0.46, 0.12, cx) * 0.42;
+    return clamp(max(max(faceDome, chestDome), max(legDepth, baseBody)) + 0.12, 0.08, 1.0);
+}
+
+void main() {
+    // Bottom-Center Foot-Pivot 3.5% Overscan Compensation (paired with 1.07x quad expansion in renderer):
+    // Keeps shoes pinned precisely to Stage-UV pedestal center while giving 3.5% side margin for hair sway/tilt.
+    vec2 footPivot = vec2(0.5, uFootAnchorY);
+    vec2 uv = (vTexCoord - footPivot) * 1.07 + footPivot;
+
+    // Foot-anchored Breathing + 2.5D Spring-Damped Head/Body Tap & Greeting Nod
+    float aboveFeet = clamp((uFootAnchorY - uv.y) / max(uFootAnchorY, 0.1), 0.0, 1.0);
+    float breathLift = sin(uBreathPhase) * uBreathAmp * aboveFeet;
+    vec2 animUv = vec2(
+        uv.x - uSpringOffset.x * aboveFeet * 0.42,
+        uv.y + breathLift + uSpringOffset.y * aboveFeet * 0.32
+    );
+
+    // 2-Step 2.5D Depth-Map Parallax Mapping (tapered cleanly to 0 at soles so shoes stay nailed to pedestal!)
+    float depthFootLock = smoothstep(0.0, 0.12, aboveFeet);
+    float effDepthStrength = uDepthStrength * depthFootLock;
+    float d1 = proceduralDepth(animUv);
+    if (uHasDepthMap > 0.5) {
+        d1 = texture2D(uDepthTex, clamp(animUv, 0.0, 1.0)).r;
+    }
+    vec2 pUv1 = animUv - uGyro * effDepthStrength * (d1 - 0.45);
+    float d2 = proceduralDepth(clamp(pUv1, 0.0, 1.0));
+    if (uHasDepthMap > 0.5) {
+        d2 = texture2D(uDepthTex, clamp(pUv1, 0.0, 1.0)).r;
+    }
+    vec2 pUv = animUv - uGyro * effDepthStrength * (((d1 + d2) * 0.5) - 0.45);
+
+    // Hair & Cloth Sway (sway_mask.png OR packed B channel OR UV Zone Gradient Auto-Fallback)
+    vec2 cUv = clamp(pUv, 0.0, 1.0);
+    float hairMask = smoothstep(0.54, 0.13, cUv.y) * smoothstep(0.07, 0.34, abs(cUv.x - 0.5));
+    float clothMask = smoothstep(0.28, 0.72, cUv.y) * smoothstep(0.95, 0.64, cUv.y);
+    if (uHasSwayMask > 0.5) {
+        vec3 sm = texture2D(uSwayMaskTex, cUv).rgb;
+        hairMask = sm.r;
+        clothMask = sm.g;
+    } else if (uHasPackedMaps > 0.5) {
+        float sb = texture2D(uDepthTex, cUv).b;
+        hairMask = sb * smoothstep(0.60, 0.15, cUv.y);
+        clothMask = sb * smoothstep(0.35, 0.75, cUv.y);
+    }
+    float wind = 1.0 + 0.35 * uChargeBlend;
+    float swayPhase = uTime * (1.85 * wind);
+    pUv.x += sin(swayPhase + cUv.y * 6.5) * uHairSwayAmp * hairMask * wind;
+    pUv.x += cos(swayPhase * 0.85 + cUv.y * 5.0) * uClothSwayAmp * clothMask * wind;
+
+    // Cleanly discard pixels in the 3.5% overscan buffer outside [0..1] (prevents edge smearing)
+    if (pUv.x <= 0.001 || pUv.x >= 0.999 || pUv.y <= 0.001 || pUv.y >= 0.999) discard;
+
+    vec4 base = texture2D(uCharTex, pUv);
+
+    // Unlock Greeting Smile Crossfade (when smile.png exists)
+    if (uHasSmileTex > 0.5 && uGreetBlend > 0.01) {
+        vec4 smTex = texture2D(uSmileTex, pUv);
+        base = mix(base, smTex, uGreetBlend * step(0.05, smTex.a));
+    }
+    // Natural Smooth Crossfade Blink
+    if (uHasBlinkTex > 0.5 && uBlinkWeight > 0.01) {
+        vec4 blTex = texture2D(uBlinkTex, pUv);
+        base = mix(base, blTex, uBlinkWeight * step(0.05, blTex.a));
+    }
+    if (base.a < 0.02) discard;
+
+    // Tightened Outer Silhouette Rim Light (outerRimOnly = true prevents cyan bleed into dark suit interior/BFS cutouts)
+    vec2 stepUv = uTexelSize * uRimWidthPx;
+    float aL = texture2D(uCharTex, clamp(pUv - vec2(stepUv.x, 0.0), 0.0, 1.0)).a;
+    float aR = texture2D(uCharTex, clamp(pUv + vec2(stepUv.x, 0.0), 0.0, 1.0)).a;
+    float aU = texture2D(uCharTex, clamp(pUv - vec2(0.0, stepUv.y), 0.0, 1.0)).a;
+    float aD = texture2D(uCharTex, clamp(pUv + vec2(0.0, stepUv.y), 0.0, 1.0)).a;
+    float minN = min(min(aL, aR), min(aU, aD));
+    float strictOuter = smoothstep(0.55, 0.94, base.a) * smoothstep(0.32, 0.02, minN);
+    float rimMask = mix(clamp(1.0 - minN, 0.0, 1.0), strictOuter, uOuterRimOnly);
+
+    vec3 col = base.rgb;
+
+    // Normal Specular Sheen (normal.png OR screen-space luminance gradient fallback)
+    vec3 surfN;
+    if (uHasNormalMap > 0.5) {
+        surfN = normalize(texture2D(uNormalTex, pUv).rgb * 2.0 - 1.0);
+    } else {
+        vec3 lumW = vec3(0.299, 0.587, 0.114);
+        float lL = dot(texture2D(uCharTex, clamp(pUv - vec2(stepUv.x * 1.4, 0.0), 0.0, 1.0)).rgb, lumW);
+        float lR = dot(texture2D(uCharTex, clamp(pUv + vec2(stepUv.x * 1.4, 0.0), 0.0, 1.0)).rgb, lumW);
+        float lU = dot(texture2D(uCharTex, clamp(pUv - vec2(0.0, stepUv.y * 1.4), 0.0, 1.0)).rgb, lumW);
+        float lD = dot(texture2D(uCharTex, clamp(pUv + vec2(0.0, stepUv.y * 1.4), 0.0, 1.0)).rgb, lumW);
+        surfN = normalize(vec3((lL - lR) * 2.6 + (pUv.x - 0.5) * 1.8, (lD - lU) * 2.6, 1.0));
+    }
+    vec3 lightDir = normalize(vec3(-0.32 + uGyro.x * 0.95, 0.48 - uGyro.y * 0.72, 0.80));
+    vec3 halfVec = normalize(lightDir + vec3(0.0, 0.0, 1.0));
+    float spec = pow(max(dot(surfN, halfVec), 0.0), 22.0) * uSpecularStrength;
+    float specMask = 0.25 + 0.75 * smoothstep(0.08, 0.65, dot(base.rgb, vec3(0.299, 0.587, 0.114)));
+    col += mix(vec3(0.92, 0.97, 1.0), uAuraColor, 0.35) * spec * specMask * 0.52;
+
+    // Battery LED Sync (emissive.png OR packed G channel OR Cyan-Hue Auto-Mask Fallback)
+    float ledMask = 0.0;
+    if (uHasEmissiveMap > 0.5) {
+        ledMask = texture2D(uEmissiveTex, pUv).r;
+    } else if (uHasPackedMaps > 0.5) {
+        ledMask = texture2D(uDepthTex, pUv).g;
+    } else {
+        float cyanHit = step(0.55, base.b) * step(0.35, base.g) * step(base.r * 1.35, base.b);
+        ledMask = cyanHit * clamp((base.b - base.r) * 1.8, 0.0, 1.0);
+    }
+    float ledPulse = 0.84 + 0.16 * sin(uTime * (2.0 + 3.0 * uChargeBlend)) + uGreetBlend * 0.36;
+    float ledBlend = clamp(ledMask * uLedSyncStrength, 0.0, 1.0);
+    col = mix(col, uAuraColor * (1.12 + 0.32 * uChargeBlend) * ledPulse, ledBlend * 0.88);
+    col += uAuraColor * ledMask * uLedSyncStrength * 0.24 * ledPulse;
+
+    // Subtle Warm Face Glow Fallback when smile.png is not loaded during Unlock Greeting
+    if (uHasSmileTex < 0.5 && uGreetBlend > 0.01) {
+        vec2 fd = vec2((pUv.x - 0.5) * 4.6, (pUv.y - 0.20) * 5.2);
+        float faceWarm = exp(-dot(fd, fd) * 2.2) * uGreetBlend;
+        col += vec3(1.0, 0.88, 0.72) * faceWarm * 0.16;
+    }
+
+    // Outer Silhouette Rim Light + Pedestal Up-Lit Bounce
+    float upBounce = smoothstep(0.45, 0.96, pUv.y) * (0.28 + uChargeBlend * uChargeGlowBoost);
+    col += uAuraColor * rimMask * (uRimStrength + uChargeBlend * uChargeGlowBoost + uGreetBlend * 0.26);
+    col += uAuraColor * upBounce * 0.24;
+
+    // Edge-Triggered Charge-In Energy Scan Up / Unplug Drain Down
+    if (uChargeScanProgress >= 0.0 && abs(uChargeScanDir) > 0.1) {
+        float yFromFeet = clamp(1.0 - pUv.y, 0.0, 1.0);
+        float bandDist = abs(yFromFeet - uChargeScanProgress);
+        float scanBand = exp(-bandDist * bandDist * 95.0);
+        float dirDiff = (uChargeScanDir > 0.0) ? (uChargeScanProgress - yFromFeet) : (yFromFeet - uChargeScanProgress);
+        float trail = step(0.0, dirDiff) * smoothstep(0.18, 0.0, dirDiff);
+        col += uAuraColor * (scanBand * 0.95 + trail * 0.28);
+    }
+
+    // Interactive Tap Cyber Pulse Ripple
+    if (uTapAge < 1.0) {
+        vec2 td = pUv - uTapPos;
+        float dist = length(td);
+        float waveR = 0.02 + uTapAge * 0.48;
+        float pulse = exp(-pow((dist - waveR) / 0.032, 2.0)) * (1.0 - uTapAge);
+        col += uAuraColor * pulse * 0.85;
+    }
+
+    // V3.4.0 Night AMOLED contrast balance & Dual-Scene Minimal Silhouette mode
+    col *= (1.0 - clamp(uNightDim, 0.0, 0.85) * 0.28);
+    if (uSilhouetteFactor > 0.01) {
+        vec3 silCol = vec3(0.02, 0.03, 0.05) + uAuraColor * (rimMask * 0.72 + 0.10);
+        col = mix(col, silCol, clamp(uSilhouetteFactor, 0.0, 1.0));
+    }
+
+    gl_FragColor = vec4(col, base.a);
+}
+"""
+
+    const val OES_CHAR_FRAG = """#extension GL_OES_EGL_image_external : require
+precision mediump float;
+varying vec2 vTexCoord;
+uniform samplerExternalOES uOesTex;
+uniform mat4 uTexMatrix;
+uniform vec3 uAuraColor;
+uniform vec2 uTapPos;
+uniform float uTapAge;
+uniform float uChargeScanDir;
+uniform float uChargeScanProgress;
+
+void main() {
+    vec2 uv = (uTexMatrix * vec4(vTexCoord.x, 1.0 - vTexCoord.y, 0.0, 1.0)).xy;
+    vec4 c = texture2D(uOesTex, uv);
+    if (c.a < 0.008) discard;
+
+    vec3 vfx = vec3(0.0);
+    if (uChargeScanProgress >= 0.0 && abs(uChargeScanDir) > 0.1) {
+        float yFromFeet = clamp((0.82 - vTexCoord.y) / 0.68, 0.0, 1.0);
+        float bandDist = abs(yFromFeet - uChargeScanProgress);
+        float scanLine = exp(-bandDist * bandDist * 115.0);
+        float dirDiff = (uChargeScanDir > 0.0) ? (uChargeScanProgress - yFromFeet) : (yFromFeet - uChargeScanProgress);
+        float trail = step(0.0, dirDiff) * exp(-dirDiff * 7.5) * 0.35;
+        vfx += uAuraColor * (scanLine * 0.92 + trail);
+    }
+
+    if (uTapAge < 1.0) {
+        vec2 td = vTexCoord - uTapPos;
+        float dist = length(td);
+        float waveR = 0.025 + uTapAge * 0.44;
+        float ring = exp(-pow((dist - waveR) / 0.028, 2.0));
+        float fade = (1.0 - uTapAge) * (1.0 - uTapAge);
+        vfx += uAuraColor * ring * fade * 0.90;
+    }
+
+    gl_FragColor = vec4(c.rgb + vfx * c.a, c.a);
+}
+"""
+
+    const val PEDESTAL_FRONT_FRAG = """
+precision highp float;
+varying vec2 vTexCoord;
+uniform float uTime;
+uniform float uPhase;
+uniform float uAspect;
+uniform vec2 uStageUvScale;
+uniform vec2 uStageShift;
+uniform vec2 uPedestalCenter;
+uniform float uPedestalRadiusX;
+uniform float uPedestalRadiusY;
+uniform float uRingOuterScale;
+uniform float uTickCount;
+uniform vec3 uAuraColor;
+uniform float uChargeBlend;
+uniform float uLowBatPulse;
+uniform float uRingGain;
+uniform float uSparkSize;
+uniform float uSparkIntensity;
+uniform vec2 uTapPos;
+uniform float uTapAge;
+uniform float uShowCharacter;
+
+float hashFront(float p) {
+    return fract(sin(p * 173.3 + 419.1) * 43758.5453123);
+}
+
+void main() {
+    // V3.1.2 Unified Stage-Texture UV Transform (100% identical to STAGE_FRAG & PEDESTAL_FRAG)
+    vec2 stageUv = (vTexCoord - 0.5) * uStageUvScale + 0.5 + uStageShift;
+    vec2 p = vec2(
+        (stageUv.x - uPedestalCenter.x) / max(uPedestalRadiusX, 0.05),
+        (stageUv.y - uPedestalCenter.y) / max(uPedestalRadiusY, 0.005)
+    );
+    float r = length(p) / max(uRingOuterScale, 0.50);
+    float angle = atan(p.y, p.x);
+
+    // Strict Front Arc (p.y >= 0 wrapping cleanly across ankles & shoes)
+    float frontMask = smoothstep(-0.04, 0.14, p.y);
+    float pulse = 0.92 + 0.08 * sin(uPhase * 1.15) - 0.14 * uLowBatPulse * (0.5 + 0.5 * sin(uTime * 5.2));
+    float chargeMult = 1.0 + 0.40 * uChargeBlend;
+
+    // 100% Identical Full-Rim 4-Layer + 60-Tick Formula as PEDESTAL_FRAG (Seamless Split-Depth)
+    float outerBezel = exp(-pow((r - 0.968) / 0.017, 2.0));
+    float seg6Mask = smoothstep(0.24, 0.40, sin(angle * 6.0 - uPhase * 0.45));
+    float segOuterArc = exp(-pow((r - 0.928) / 0.018, 2.0)) * seg6Mask;
+    float seg8Mask = smoothstep(0.42, 0.58, cos(angle * 8.0 + uPhase * 0.62));
+    float segAccentArc = exp(-pow((r - 0.892) / 0.014, 2.0)) * seg8Mask;
+
+    float normAngle = fract((angle + 3.14159265) / 6.2831853);
+    float tickPhase = fract(normAngle * max(uTickCount, 12.0));
+    float tickLine = smoothstep(0.18, 0.32, tickPhase) * smoothstep(0.82, 0.68, tickPhase);
+    float majorTick = smoothstep(0.84, 0.96, cos(normAngle * 6.2831853 * 12.0));
+    float tickInnerR = mix(0.695, 0.660, majorTick);
+    float tickOuterR = mix(0.822, 0.848, majorTick);
+    float tickRadial = smoothstep(tickInnerR - 0.012, tickInnerR + 0.012, r) * smoothstep(tickOuterR + 0.012, tickOuterR - 0.012, r);
+    float tickSweep = 0.80 + 0.20 * sin(angle * 2.0 - uPhase * 1.35) + 0.28 * uChargeBlend;
+    float tickEnergy = tickLine * tickRadial * (0.72 + 0.38 * majorTick) * tickSweep;
+
+    float innerOuterRing = exp(-pow((r - 0.545) / 0.019, 2.0)) * (0.84 + 0.16 * sin(angle * 4.0 + uPhase * 0.95));
+    float innerCoreRing  = exp(-pow((r - 0.340) / 0.017, 2.0)) * (0.82 + 0.18 * cos(angle * 6.0 - uPhase * 1.25));
+
+    float ringDetail = outerBezel * 0.92 + segOuterArc * 0.86 + segAccentArc * 0.62 + tickEnergy * 0.88 + innerOuterRing * 0.70 + innerCoreRing * 0.56;
+    float frontRings = ringDetail * uRingGain * 0.44 * frontMask * pulse * chargeMult;
+
+    // 14 Crisp Front Micro-Sparks anchored to Stage-UV pedestal center (100% Face & Upper-Torso Clear Mask)
+    vec2 pedScreenCenter = (uPedestalCenter - 0.5 - uStageShift) / max(uStageUvScale, vec2(0.05)) + 0.5;
+    float screenRadiusX = uPedestalRadiusX / max(uStageUvScale.x, 0.05);
+    float faceClearX = smoothstep(0.11, 0.22, abs(vTexCoord.x - pedScreenCenter.x));
+    float faceClearY = smoothstep(0.50, 0.62, vTexCoord.y);
+    float upperSafeMask = mix(1.0, clamp(max(faceClearX, faceClearY), 0.0, 1.0), uShowCharacter);
+
+    float frontSparks = 0.0;
+    for (int i = 0; i < 14; i++) {
+        float fi = float(i) + 21.0;
+        float h1 = hashFront(fi * 4.13);
+        float h2 = hashFront(fi * 8.71);
+        float h3 = hashFront(fi * 13.37);
+        float spd = (0.14 + h1 * 0.17) * (1.0 + 0.85 * uChargeBlend);
+        float life = fract(uTime * spd + h2);
+        float sx = pedScreenCenter.x + (h3 - 0.5) * (screenRadiusX * 1.66) + sin(uTime * 2.1 + fi) * 0.013;
+        float sy = (pedScreenCenter.y + 0.022) - life * 0.44;
+        vec2 sd = vec2((vTexCoord.x - sx) * uAspect, vTexCoord.y - sy);
+        float sz = (0.0021 + 0.0020 * uSparkSize) * (0.70 + 0.45 * (1.0 - life));
+        float sp = exp(-dot(sd, sd) / max(sz * sz, 0.000001));
+        frontSparks += sp * sin(life * 3.14159) * uSparkIntensity * upperSafeMask;
+    }
+
+    float tapGlow = 0.0;
+    if (uTapAge < 1.0) {
+        vec2 td = vec2((vTexCoord.x - uTapPos.x) * uAspect, vTexCoord.y - uTapPos.y);
+        float d = length(td);
+        float waveR = 0.02 + uTapAge * 0.36;
+        float env = (1.0 - uTapAge) * (1.0 - uTapAge);
+        tapGlow = exp(-pow((d - waveR) / 0.024, 2.0)) * env * 0.68;
+    }
+
+    vec3 ringCoreTint = mix(uAuraColor, vec3(1.0), 0.18 * clamp(outerBezel + tickEnergy * 0.5, 0.0, 1.0));
+    vec3 rgb = ringCoreTint * frontRings + uAuraColor * (frontSparks * 0.95 + tapGlow);
+    float alpha = clamp(frontRings * 0.88 + frontSparks * 0.85 + tapGlow * 0.72, 0.0, 0.94);
+    if (alpha < 0.003) discard;
+    gl_FragColor = vec4(rgb, alpha);
+}
+"""
+
+    const val HOLO_HUD_FRAG = """
+precision highp float;
+varying vec2 vTexCoord;
+uniform sampler2D uHudTex;
+uniform vec3 uAuraColor;
+uniform float uTime;
+uniform float uChargeBlend;
+uniform float uHoloOpacity;
+uniform float uHoloScanline;
+uniform float uHoloGlow;
+uniform float uHoloFlicker;
+uniform float uHoloShadowBackdrop;
+uniform float uLowBatPulse;
+uniform float uGreetAlpha;
+uniform float uNightDim;
+
+void main() {
+    float mask = texture2D(uHudTex, vTexCoord).a;
+    // Upper Unlock Greeting strip (vTexCoord.y < 0.24) fades cleanly via uGreetAlpha (Zero-GC)
+    float greetStrip = step(vTexCoord.y, 0.24);
+    float effectiveMask = mask * mix(1.0, uGreetAlpha, greetStrip);
+
+    float scan = 1.0 - uHoloScanline * 0.34 * (0.5 + 0.5 * sin(vTexCoord.y * 128.0 + uTime * 4.5));
+    float flicker = 1.0 - uHoloFlicker * 0.10 * (0.5 + 0.5 * sin(uTime * 19.0) * sin(uTime * 7.3));
+    float lowPulse = 1.0 - 0.16 * uLowBatPulse * (0.5 + 0.5 * sin(uTime * 6.0));
+
+    vec2 centered = (vTexCoord - vec2(0.5, 0.60)) * vec2(2.0, 2.3);
+    float backdrop = exp(-dot(centered, centered) * 2.6) * uHoloShadowBackdrop;
+
+    vec3 hudRgb = mix(uAuraColor, vec3(1.0), 0.40) * (1.0 + uHoloGlow * 0.48 + 0.15 * uChargeBlend) * scan * flicker * lowPulse;
+    float textAlpha = effectiveMask * uHoloOpacity * flicker;
+    vec3 outRgb = mix(vec3(0.0), hudRgb, clamp(textAlpha / max(textAlpha + backdrop, 0.001), 0.0, 1.0));
+    outRgb *= (1.0 - clamp(uNightDim, 0.0, 0.85) * 0.30);
+    float outAlpha = clamp(max(backdrop, textAlpha), 0.0, 0.95);
+    if (outAlpha < 0.003) discard;
+    gl_FragColor = vec4(outRgb, outAlpha);
+}
+"""
+
+    const val ENERGY_BAR_FRAG = """
+precision highp float;
+varying vec2 vTexCoord;
+uniform vec3 uAuraColor;
+uniform float uBatteryFill;
+uniform float uChargeBlend;
+uniform float uTime;
+
+void main() {
+    float filled = step(vTexCoord.x, clamp(uBatteryFill, 0.02, 1.0));
+    float sweep = 0.86 + 0.14 * sin(vTexCoord.x * 16.0 - uTime * (2.6 + 4.8 * uChargeBlend));
+    float edgeSoft = smoothstep(0.0, 0.18, vTexCoord.y) * smoothstep(1.0, 0.82, vTexCoord.y);
+    vec3 bgCol = vec3(0.06, 0.12, 0.20);
+    vec3 fgCol = uAuraColor * (1.15 + 0.35 * uChargeBlend) * sweep;
+    vec3 col = mix(bgCol, fgCol, filled);
+    float alpha = mix(0.28, 0.94, filled) * edgeSoft;
+    if (alpha < 0.003) discard;
+    gl_FragColor = vec4(col, alpha);
+}
+"""
+
+    // V3.4.0 10th Shader: Procedural GLSL Rain / Storm / Sun / PM2.5 Overlay (0 Texture Samplers <= 7 Global Max)
+    const val WEATHER_FX_FRAG = """precision mediump float;
+varying vec2 vTexCoord;
+uniform float uTime;
+uniform vec2 uResolution;
+uniform float uWeatherType;
+uniform float uWeatherIntensity;
+uniform float uPm25Normalized;
+uniform float uStormFlash;
+uniform float uNightDim;
+uniform vec2 uParallaxOffset;
+
+float hash21(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+float rainLayer(vec2 uv, float cols, float speed, float slant, float streakWidth) {
+    vec2 st = uv;
+    st.x += st.y * slant;
+    float colId = floor(st.x * cols);
+    float colX = fract(st.x * cols) - 0.5;
+    float h = hash21(vec2(colId, cols));
+    float yScroll = fract(st.y * 2.4 - uTime * speed * (0.75 + 0.50 * h) + h * 17.3);
+    float dropHead = smoothstep(0.0, 0.09, yScroll) * smoothstep(0.55, 0.06, yScroll);
+    float lineCore = exp(-pow(colX / max(streakWidth, 0.02), 2.0));
+    float activeCol = step(0.32, hash21(vec2(colId, floor(uTime * 0.35 + h * 10.0))));
+    return dropHead * lineCore * activeCol;
+}
+
+void main() {
+    float intensity = clamp(uWeatherIntensity, 0.0, 1.0);
+    if (uWeatherType < 0.5 || intensity < 0.01) discard;
+
+    float aspect = uResolution.x / max(uResolution.y, 1.0);
+    vec2 uv = vTexCoord;
+    vec2 pUv = uv + uParallaxOffset * 0.025;
+    float nightAttn = 1.0 - clamp(uNightDim, 0.0, 0.85) * 0.35;
+
+    vec3 fxCol = vec3(0.0);
+    float fxAlpha = 0.0;
+
+    if (uWeatherType < 1.5) {
+        // Type 1: Sun / Clear — Warm upper-right volumetric sunbeams + gentle bokeh sparkles (face-clear)
+        vec2 sunOrigin = vec2(0.86, 0.06) + uParallaxOffset * 0.03;
+        vec2 dv = vec2((uv.x - sunOrigin.x) * aspect, uv.y - sunOrigin.y);
+        float dist = length(dv);
+        float ang = atan(dv.y, dv.x);
+        float rays = 0.5 + 0.5 * sin(ang * 14.0 + uTime * 0.45) * cos(ang * 7.0 - uTime * 0.25);
+        float beam = exp(-dist * 1.85) * (0.45 + 0.55 * rays);
+
+        // Keep center-upper face zone clear of glare
+        vec2 faceDist = vec2((uv.x - 0.50) * aspect, (uv.y - 0.36) * 1.15);
+        float faceClear = smoothstep(0.11, 0.30, length(faceDist));
+
+        float bokeh = 0.0;
+        for (int i = 0; i < 8; i++) {
+            float fi = float(i) + 1.0;
+            float hx = hash21(vec2(fi, 3.7));
+            float hy = hash21(vec2(fi, 9.1));
+            vec2 bp = vec2(fract(hx + sin(uTime * 0.18 + fi) * 0.04), fract(hy - uTime * (0.025 + 0.015 * hx)));
+            vec2 bd = vec2((uv.x - bp.x) * aspect, uv.y - bp.y);
+            float bRad = 0.014 + 0.012 * hash21(vec2(fi, 5.2));
+            bokeh += smoothstep(bRad, bRad * 0.25, length(bd)) * (0.45 + 0.55 * sin(uTime * 1.4 + fi * 2.1));
+        }
+
+        vec3 warmSun = vec3(1.00, 0.84, 0.52);
+        vec3 bokehCol = vec3(1.00, 0.93, 0.72);
+        fxCol = warmSun * beam * 0.38 * faceClear + bokehCol * bokeh * 0.22 * faceClear;
+        fxAlpha = clamp((beam * 0.34 + bokeh * 0.20) * faceClear * intensity * nightAttn, 0.0, 0.48);
+    } else if (uWeatherType < 3.5) {
+        // Type 2: Rain / Type 3: Storm — 2-depth diagonal streaks + optional soft top-edge storm flash
+        float isStorm = step(2.5, uWeatherType);
+        float fgRain = rainLayer(pUv, 34.0, mix(1.35, 1.85, isStorm), mix(0.16, 0.24, isStorm), 0.075);
+        float bgRain = rainLayer(pUv * vec2(1.0, 1.15) + vec2(0.37, 0.11), 62.0, mix(0.85, 1.20, isStorm), mix(0.13, 0.20, isStorm), 0.055);
+
+        vec3 rainTint = mix(vec3(0.68, 0.90, 1.00), vec3(0.76, 0.88, 1.00), isStorm);
+        float rainEnergy = fgRain * 0.68 + bgRain * 0.36;
+
+        // Soft upper-edge storm flash (strictly gated by uStormFlash uniform from stormFlashEnabled)
+        float topMask = smoothstep(0.52, 0.0, uv.y);
+        float flashEnergy = isStorm * clamp(uStormFlash, 0.0, 1.0) * topMask * 0.42;
+
+        fxCol = rainTint * rainEnergy + vec3(0.84, 0.93, 1.00) * flashEnergy;
+        fxAlpha = clamp((rainEnergy * 0.58 + flashEnergy * 0.72) * intensity * nightAttn, 0.0, 0.65);
+    } else {
+        // Type 4: Haze / PM2.5 — Soft layered atmospheric fog (amber 37.6-75 -> orange-red >75 ug/m3)
+        float pm = clamp(uPm25Normalized, 0.0, 1.0);
+        float wave1 = 0.5 + 0.5 * sin(pUv.x * 5.2 + uTime * 0.32 + sin(pUv.y * 4.0));
+        float wave2 = 0.5 + 0.5 * cos(pUv.x * 8.4 - uTime * 0.22 + pUv.y * 6.5);
+        float fogNoise = wave1 * 0.60 + wave2 * 0.40;
+        float lowerMidBand = smoothstep(0.05, 0.55, uv.y) * smoothstep(1.02, 0.78, uv.y);
+        float dustLayer = lowerMidBand * (0.48 + 0.52 * fogNoise);
+
+        vec3 amberCol = vec3(0.95, 0.72, 0.34);
+        vec3 alertOrangeRed = vec3(0.96, 0.38, 0.22);
+        vec3 hazeCol = mix(amberCol, alertOrangeRed, smoothstep(0.25, 0.65, pm));
+
+        fxCol = hazeCol * dustLayer * (0.42 + 0.32 * pm);
+        fxAlpha = clamp(dustLayer * (0.28 + 0.24 * pm) * intensity * nightAttn, 0.0, 0.52);
+    }
+
+    if (fxAlpha < 0.004) discard;
+    gl_FragColor = vec4(fxCol, fxAlpha);
+}
+"""
+}
+// EOF_VERIFIED: GlShaderLib.kt

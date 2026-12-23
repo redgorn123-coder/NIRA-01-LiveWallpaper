@@ -1,0 +1,188 @@
+# ============================================================================
+# NIRA 01 Live Wallpaper — V3.5.0 (VC 22) R8 / ProGuard Production Rules
+# ============================================================================
+-keepattributes SourceFile,LineNumberTable,Signature,InnerClasses,EnclosingMethod,*Annotation*
+
+# Core Android Entry Points, Application, Wallpaper Engine & Smart Dock AppWidget Providers
+-keep class com.nira.livewallpaper.NiraApplication { *; }
+-keep class com.nira.livewallpaper.NiraWallpaperService { *; }
+-keep class com.nira.livewallpaper.NiraWallpaperService$* { *; }
+-keep class com.nira.livewallpaper.MainActivity { *; }
+-keep class com.nira.livewallpaper.MainActivity$* { *; }
+-keep class com.nira.livewallpaper.HaloCapsuleDockProvider { *; }
+-keep class com.nira.livewallpaper.OrbitRingPodProvider { *; }
+-keep class com.nira.livewallpaper.CyberCommandDeckProvider { *; }
+-keep class com.nira.livewallpaper.SmartDockActionReceiver { *; }
+-keep class com.nira.livewallpaper.SmartDockBitmapRenderer { *; }
+-keep class com.nira.livewallpaper.SmartDockStateManager { *; }
+-keep class com.nira.livewallpaper.SmartDockStateManager$* { *; }
+-keep class com.nira.livewallpaper.AudioDeviceTrigger { *; }
+-keep class com.nira.livewallpaper.PlayUpdateCoordinator { *; }
+-keep class com.nira.livewallpaper.PlayUpdateCoordinator$* { *; }
+-keep class com.nira.livewallpaper.I3DCharacterEngine { *; }
+-keep class com.nira.livewallpaper.FilamentCharacterRenderer { *; }
+-keep class com.nira.livewallpaper.DirectVideoWallpaperRenderer { *; }
+-keep class com.nira.livewallpaper.SmartCacheCleaner { *; }
+-keep class com.nira.livewallpaper.LtpoFrameRateController { *; }
+-keep class com.nira.livewallpaper.CrashTelemetry { *; }
+
+# V3.3.1-V3.3.3 LKG Safe-Mode, Device Containment, Blackbox Forensics & Opt-In Issue Reporter
+-keep class com.nira.livewallpaper.SafeModeStateGuard { *; }
+-keep class com.nira.livewallpaper.SafeModeStateGuard$* { *; }
+-keep class com.nira.livewallpaper.AtomicConfigStore { *; }
+-keep class com.nira.livewallpaper.AtomicConfigStore$* { *; }
+-keep class com.nira.livewallpaper.MediaCodecLeaseGuard { *; }
+-keep class com.nira.livewallpaper.MediaCodecLeaseGuard$* { *; }
+-keep class com.nira.livewallpaper.BlackboxRecorder { *; }
+-keep class com.nira.livewallpaper.BlackboxRecorder$* { *; }
+-keep class com.nira.livewallpaper.ExitForensicsCollector { *; }
+-keep class com.nira.livewallpaper.ExitForensicsCollector$* { *; }
+-keep class com.nira.livewallpaper.ManualIssueReporter { *; }
+-keep class com.nira.livewallpaper.ManualIssueReporter$* { *; }
+-keep class com.nira.livewallpaper.UserReportedIssueException { *; }
+
+# V3.4.0 Weather Reactive Core, Auto Day/Night AMOLED, Quick Settings Tile & Lock/Home Dual-Scene
+-keep class com.nira.livewallpaper.NiraQuickTileService { *; }
+-keep class com.nira.livewallpaper.WeatherCondition { *; }
+-keep class com.nira.livewallpaper.WeatherSourceMode { *; }
+-keep class com.nira.livewallpaper.WeatherFxIntensity { *; }
+-keep class com.nira.livewallpaper.ProvinceLocation { *; }
+-keep class com.nira.livewallpaper.WeatherSnapshot { *; }
+-keep class com.nira.livewallpaper.WeatherSnapshot$* { *; }
+-keep class com.nira.livewallpaper.ThailandProvinceDirectory { *; }
+-keep class com.nira.livewallpaper.WeatherDataSource { *; }
+-keep class com.nira.livewallpaper.SimulatedWeatherDataSource { *; }
+-keep class com.nira.livewallpaper.OfflineCacheWeatherDataSource { *; }
+-keep class com.nira.livewallpaper.WeatherDataSourceRegistry { *; }
+-keep class com.nira.livewallpaper.WeatherStateStore { *; }
+-keep class com.nira.livewallpaper.NightModeScheduler { *; }
+-keep class com.nira.livewallpaper.NightModeScheduler$* { *; }
+-keep class com.nira.livewallpaper.LockScenePreset { *; }
+-keep class com.nira.livewallpaper.DualSceneController { *; }
+-keep class com.nira.livewallpaper.DualSceneController$* { *; }
+-keep class com.nira.livewallpaper.WeatherFxUiBinder { *; }
+-keep class com.nira.livewallpaper.WeatherFxUiBinder$* { *; }
+
+# V3.4.1 Google Play Billing 8.3.0+ (Option A) & Zero-GPS Live Weather WorkManager
+-keep class com.nira.livewallpaper.BillingSkuItem { *; }
+-keep class com.nira.livewallpaper.BillingCatalog { *; }
+-keep class com.nira.livewallpaper.PurchaseVerificationResult { *; }
+-keep class com.nira.livewallpaper.PurchaseVerifier { *; }
+-keep class com.nira.livewallpaper.BillingEntitlementStore { *; }
+-keep class com.nira.livewallpaper.ClientAcknowledgePurchaseVerifier { *; }
+-keep class com.nira.livewallpaper.RemoteServerPurchaseVerifierStub { *; }
+-keep class com.nira.livewallpaper.PurchaseVerifierRegistry { *; }
+-keep class com.nira.livewallpaper.PlayBillingManager { *; }
+-keep class com.nira.livewallpaper.PlayBillingManager$* { *; }
+-keep class com.nira.livewallpaper.BillingStoreUiBinder { *; }
+-keep class com.nira.livewallpaper.BillingStoreUiBinder$* { *; }
+-keep class com.nira.livewallpaper.WeatherEndpointConfig { *; }
+-keep class com.nira.livewallpaper.WeatherEndpointConfig$* { *; }
+-keep class com.nira.livewallpaper.LiveWeatherDataSource { *; }
+-keep class com.nira.livewallpaper.LiveWeatherDataSource$* { *; }
+-keep class com.nira.livewallpaper.WeatherSyncWorker { *; }
+-keep class com.nira.livewallpaper.WeatherSyncScheduler { *; }
+
+# V3.4.4 Cyber Glass Frost Design System, ActivityMotionBus, Depth Clock & Upgraded Smart Dock UI
+-keep class com.nira.livewallpaper.NiraUiTokens { *; }
+-keep class com.nira.livewallpaper.NiraGlyphView { *; }
+-keep class com.nira.livewallpaper.NiraGlyphView$* { *; }
+-keep class com.nira.livewallpaper.DayTimePhase { *; }
+-keep class com.nira.livewallpaper.ActivityMotionState { *; }
+-keep class com.nira.livewallpaper.ActivityMotionBus { *; }
+-keep class com.nira.livewallpaper.DepthClockRenderer { *; }
+-keep class com.nira.livewallpaper.WidgetConfigUiBinder { *; }
+-keep class com.nira.livewallpaper.WidgetConfigUiBinder$* { *; }
+-keep class com.nira.livewallpaper.CustomizeSheetUiBinder { *; }
+-keep class com.nira.livewallpaper.CustomizeSheetUiBinder$* { *; }
+
+# V3.4.5-V3.4.6 Adaptive App Icon, Vector Home Icon Engine & 1-Tap Shortcut Pinning
+-keep class com.nira.livewallpaper.VectorGlyphType { *; }
+-keep class com.nira.livewallpaper.IconLaunchMode { *; }
+-keep class com.nira.livewallpaper.CuratedVectorAppItem { *; }
+-keep class com.nira.livewallpaper.IconPackRegistry { *; }
+-keep class com.nira.livewallpaper.IconPackVectorRenderer { *; }
+-keep class com.nira.livewallpaper.IconPackVectorRenderer$* { *; }
+-keep class com.nira.livewallpaper.HomeShortcutPinHelper { *; }
+-keep class com.nira.livewallpaper.HomeShortcutPinHelper$* { *; }
+-keep class com.nira.livewallpaper.IconPackUiBinder { *; }
+-keep class com.nira.livewallpaper.IconPackUiBinder$* { *; }
+
+# V3.5.0 4-in-1 Cohesive Theme Store, SharedTokens & Dual-Scene Pre-Blur Home Engine
+-keep class com.nira.livewallpaper.ThemeSharedTokens { *; }
+-keep class com.nira.livewallpaper.ThemePricingSpec { *; }
+-keep class com.nira.livewallpaper.ThemeLockScreenSpec { *; }
+-keep class com.nira.livewallpaper.ThemeHomeScreenSpec { *; }
+-keep class com.nira.livewallpaper.ThemeWidgetSetSpec { *; }
+-keep class com.nira.livewallpaper.ThemeIconSetSpec { *; }
+-keep class com.nira.livewallpaper.ThemeSetManifest { *; }
+-keep class com.nira.livewallpaper.ThemeSetManifest$* { *; }
+-keep class com.nira.livewallpaper.ThemeStoreCatalog { *; }
+-keep class com.nira.livewallpaper.ThemeStoreUiBinder { *; }
+-keep class com.nira.livewallpaper.ThemeStoreUiBinder$* { *; }
+-keep class com.nira.livewallpaper.ThemePreviewUiBinder { *; }
+-keep class com.nira.livewallpaper.ThemePreviewUiBinder$* { *; }
+
+# Keep all JSON / Firestore / Theme Bundle V3 / Stage / Character / Patch Manifest Data Models
+-keep class com.nira.livewallpaper.ThemeBundleManifest { *; }
+-keep class com.nira.livewallpaper.ThemeBundleManifest$* { *; }
+-keep class com.nira.livewallpaper.ThemeCatalog { *; }
+-keep class com.nira.livewallpaper.StageManifest { *; }
+-keep class com.nira.livewallpaper.StageManifest$* { *; }
+-keep class com.nira.livewallpaper.CharacterManifest { *; }
+-keep class com.nira.livewallpaper.CharacterAnchors { *; }
+-keep class com.nira.livewallpaper.PatchManifest { *; }
+-keep class com.nira.livewallpaper.PatchAssetEntry { *; }
+-keep class com.nira.livewallpaper.CompatibilityTag { *; }
+-keep class com.nira.livewallpaper.StageTuningConfig { *; }
+-keep class com.nira.livewallpaper.AccessoryManifest { *; }
+-keep class com.nira.livewallpaper.Modular10SlotsConfig { *; }
+-keep class com.nira.livewallpaper.LoadoutPreset { *; }
+-keep class com.nira.livewallpaper.UserEntitlements { *; }
+-keep class com.nira.livewallpaper.PurchaseRecord { *; }
+-keep class com.nira.livewallpaper.CatalogItem { *; }
+-keep class com.nira.livewallpaper.AuthSession { *; }
+-keep class com.nira.livewallpaper.AuthMode { *; }
+
+# Google Play In-App Updates Core & Google Play Billing Library 8.3.0+
+-keep class com.google.android.play.core.** { *; }
+-dontwarn com.google.android.play.core.**
+-keep class com.android.billingclient.** { *; }
+-dontwarn com.android.billingclient.**
+
+# AndroidX WorkManager (Periodic Zero-GPS WeatherSyncWorker)
+-keep class androidx.work.** { *; }
+-dontwarn androidx.work.**
+
+# Firebase Auth, Cloud Firestore, Crashlytics & Play Services Auth
+-keep class com.google.firebase.** { *; }
+-keep class com.google.android.gms.auth.** { *; }
+-keep class com.google.android.gms.common.** { *; }
+-dontwarn com.google.firebase.**
+-dontwarn com.google.android.gms.**
+
+# Media3 ExoPlayer Core (Direct Fast Path & Hybrid GL SurfaceTexture OES)
+-keep class androidx.media3.exoplayer.** { *; }
+-keep class androidx.media3.common.** { *; }
+-keep class androidx.media3.datasource.** { *; }
+-keep class androidx.media3.extractor.** { *; }
+-keep class androidx.media3.decoder.** { *; }
+-dontwarn androidx.media3.**
+
+# Filament 3D PBR Engine (lab3d flavor only; dontwarn ensures 0 warnings on everyday25d flavor)
+-keep class com.google.android.filament.** { *; }
+-dontwarn com.google.android.filament.**
+
+# OpenGL ES, SurfaceTexture OES, Surface, Sensor & Audio Callbacks
+-keep class android.graphics.SurfaceTexture$OnFrameAvailableListener { *; }
+-keepclassmembers class * implements android.graphics.SurfaceTexture$OnFrameAvailableListener {
+    public void onFrameAvailable(android.graphics.SurfaceTexture);
+}
+-keepclassmembers class * implements android.view.SurfaceHolder$Callback {
+    public void surface*(***);
+}
+-keepclassmembers class * implements android.hardware.SensorEventListener {
+    public void onSensorChanged(android.hardware.SensorEvent);
+    public void onAccuracyChanged(android.hardware.Sensor, int);
+}
+# EOF_VERIFIED: app/proguard-rules.pro

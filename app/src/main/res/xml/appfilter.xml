@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- NIRA 01 Live Wallpaper Standard Icon Pack AppFilter (Nova / Lawnchair / Smart Launcher) -->
+    <iconback img1="ic_launcher_background" />
+    <scale factor="0.86" />
+    <item component="ComponentInfo{com.nira.livewallpaper/com.nira.livewallpaper.MainActivity}" drawable="ic_launcher_foreground" />
+    <item component="ComponentInfo{com.google.android.dialer/com.google.android.dialer.extensions.GoogleDialtactsActivity}" drawable="ic_launcher_foreground" />
+    <item component="ComponentInfo{com.google.android.apps.messaging/com.google.android.apps.messaging.ui.ConversationListActivity}" drawable="ic_launcher_foreground" />
+    <item component="ComponentInfo{com.android.chrome/com.google.android.apps.chrome.Main}" drawable="ic_launcher_foreground" />
+    <item component="ComponentInfo{com.google.android.youtube/com.google.android.youtube.app.honeycomb.Shell$HomeActivity}" drawable="ic_launcher_foreground" />
+    <item component="ComponentInfo{jp.naver.line.android/jp.naver.line.android.activity.SplashActivity}" drawable="ic_launcher_foreground" />
+    <item component="ComponentInfo{com.android.settings/com.android.settings.Settings}" drawable="ic_launcher_foreground" />
+    <item component="ComponentInfo{com.google.android.deskclock/com.android.deskclock.DeskClock}" drawable="ic_launcher_foreground" />
+    <item component="ComponentInfo{com.google.android.calendar/com.android.calendar.AllInOneActivity}" drawable="ic_launcher_foreground" />
+    <item component="ComponentInfo{com.google.android.calculator/com.android.calculator2.Calculator}" drawable="ic_launcher_foreground" />
+    <item component="ComponentInfo{com.google.android.apps.maps/com.google.android.maps.MapsActivity}" drawable="ic_launcher_foreground" />
+    <item component="ComponentInfo{com.google.android.gm/com.google.android.gm.ConversationListActivityGmail}" drawable="ic_launcher_foreground" />
+    <item component="ComponentInfo{com.google.android.contacts/com.android.contacts.activities.PeopleActivity}" drawable="ic_launcher_foreground" />
+    <item component="ComponentInfo{com.android.vending/com.android.vending.AssetBrowserActivity}" drawable="ic_launcher_foreground" />
+</resources>
+<!-- EOF_VERIFIED: appfilter.xml -->

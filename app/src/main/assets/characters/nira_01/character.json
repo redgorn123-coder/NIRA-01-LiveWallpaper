@@ -1,0 +1,59 @@
+{
+  "id": "nira_01",
+  "displayName": "NIRA 01 • Cyber Core (2.5D)",
+  "version": "3.5.0",
+  "versionCode": 22,
+  "directive": "NIRA-SPEC-2026-LW-V350-THEME-STORE-DUALSCENE-01",
+  "engineType": "25d_parallax",
+  "animationType": "25d_parallax",
+  "footAnchorY": 0.94,
+  "pedestalAnchorY": 0.794,
+  "scale": 0.68,
+  "assets": {
+    "bodyImage": "body.png",
+    "blinkImage": "blink.png",
+    "smileImage": "smile.png",
+    "depthMap": "depth.png",
+    "normalMap": "normal.png",
+    "emissiveMap": "emissive.png",
+    "packedMaps": "maps_packed.png",
+    "swayMask": null,
+    "modelGlb": null
+  },
+  "bodyImage": "body.png",
+  "blinkImage": "blink.png",
+  "swayMask": null,
+  "compatibility": {
+    "engineType": "25d_parallax",
+    "rigStandard": "humanoid_v1",
+    "supportedRigs": [
+      "humanoid_v1",
+      "25d_rig_9part"
+    ],
+    "anchorVersion": "v1"
+  },
+  "approachA": {
+    "trueAlpha": true,
+    "outerRimOnly": true,
+    "rimStrength": 0.42,
+    "rimWidthPx": 2.2,
+    "breathingAmp": 0.006,
+    "breathingSpeed": 1.45,
+    "hairSwayAmp": 0.0075,
+    "clothSwayAmp": 0.0045,
+    "blinkIntervalMin": 2.8,
+    "blinkIntervalMax": 5.5,
+    "doubleBlinkChance": 0.15,
+    "chargeGlowBoost": 0.38,
+    "contactShadowAlpha": 0.52,
+    "depthStrength": 0.022,
+    "specularStrength": 0.48,
+    "ledSyncStrength": 0.85
+  },
+  "anchors": {
+    "headY": 0.18,
+    "backY": 0.42,
+    "floatPetX": 0.78,
+    "floatPetY": 0.34
+  }
+}

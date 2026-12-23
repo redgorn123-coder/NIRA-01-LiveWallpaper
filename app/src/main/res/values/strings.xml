@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NIRA 01 Live Wallpaper</string>
+    <string name="wallpaper_label">NIRA 01 — Modular Platform (V3.5.0)</string>
+    <string name="wallpaper_description">NIRA 01 • V3.5.0 (VC 22): 4-in-1 Theme Store, Dual-Scene Pre-Blur Home (16px/350ms), Smart Fit Clock &amp; Vector Icons</string>
+    <string name="qs_tile_label">NIRA 01</string>
+    <string name="widget_halo_capsule_label">NIRA Halo Capsule (4x1)</string>
+    <string name="widget_orbit_ring_label">NIRA Orbit Ring (2x2)</string>
+    <string name="widget_cyber_deck_label">NIRA Cyber Command Deck (4x2)</string>
+</resources>
+<!-- EOF_VERIFIED: strings.xml -->

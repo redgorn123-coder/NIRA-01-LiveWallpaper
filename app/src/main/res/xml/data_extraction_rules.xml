@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <!-- V3.3.1 Anti-Poison Auto-Backup Exclusion: strictly exclude Tier C volatile render state, crash counters & local blackbox -->
+    <cloud-backup>
+        <exclude domain="sharedpref" path="nira_tier_c_render_state.xml" />
+        <exclude domain="file" path="nira_blackbox.jsonl" />
+        <exclude domain="file" path="nira_config_store" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="nira_tier_c_render_state.xml" />
+        <exclude domain="file" path="nira_blackbox.jsonl" />
+        <exclude domain="file" path="nira_config_store" />
+    </device-transfer>
+</data-extraction-rules>
+<!-- EOF_VERIFIED: data_extraction_rules.xml -->
