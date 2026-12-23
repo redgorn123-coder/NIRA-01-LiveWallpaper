@@ -272,6 +272,7 @@ class NiraWallpaperService : WallpaperService() {
             super.onVisibilityChanged(visible)
             engineVisible = visible
             if (visible) {
+                UiBreadcrumbTracker.record(UiBreadcrumbTracker.UiAction.ENGINE_VISIBLE)
                 val maxHz = LtpoFrameRateController.detectMaxSupportedRefreshRateHz(applicationContext)
                 stageRenderer?.setDisplayMaxRefreshRate(maxHz)
                 val lockedNow = DualSceneController.isDeviceLockedNow(applicationContext)
@@ -294,9 +295,11 @@ class NiraWallpaperService : WallpaperService() {
                 stageRenderer?.reacquireHybridVideoIfNeeded()
             } else {
                 // Strict Zero-CPU / Zero-FPS / Zero-Sensor / Zero-AudioCallback cutoff on screen off + Piggyback Auto-Clean!
+                UiBreadcrumbTracker.record(UiBreadcrumbTracker.UiAction.ENGINE_HIDDEN)
                 audioDeviceTrigger?.stop()
                 gyroController?.stop()
                 stageRenderer?.setVisible(false)
+                stageRenderer?.flushFrameHistogramNow()
                 // Picker preview immediately yields its MediaCodec lease on hide so Home resumes seamlessly!
                 if (isPreview) {
                     stageRenderer?.releaseHybridVideoForPause()
@@ -441,6 +444,7 @@ class NiraWallpaperService : WallpaperService() {
 
             if (activePath == ActiveEnginePath.GL_STAGE_OR_HYBRID) {
                 gyroController?.stop()
+                stageRenderer?.flushFrameHistogramNow()
                 stageRenderer?.stop()
             }
             activePath = ActiveEnginePath.NONE
@@ -465,6 +469,7 @@ class NiraWallpaperService : WallpaperService() {
                 val listener = PowerManager.OnThermalStatusChangedListener { status: Int ->
                     val severe = status >= PowerManager.THERMAL_STATUS_SEVERE
                     MediaCodecLeaseGuard.setThermalSevereDowngrade(applicationContext, severe)
+                    EmergencyMedicV2.applyThermalEphemeralMitigation(applicationContext, status)
                     if (severe) {
                         stageRenderer?.downgradeHybridToSafeStageNow("ThermalSevere")
                     }

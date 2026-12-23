@@ -47,6 +47,8 @@ object ProcessBootRescueGate {
         }
 
         val appCtx = context.applicationContext
+        UiBreadcrumbTracker.loadPriorSessionIfNeeded(appCtx)
+        BlackboxV2Store.collectExitForensicsV2(appCtx, recordToLane = true)
         val preMode = WallpaperPrefs.getActiveThemeMode(appCtx)
         val preChar = WallpaperPrefs.isShowCharacterEnabled(appCtx)
         val preHud = WallpaperPrefs.isVideoHudOverlayEnabled(appCtx)

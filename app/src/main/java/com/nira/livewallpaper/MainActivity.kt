@@ -69,7 +69,7 @@ import kotlin.math.roundToInt
 class MainActivity : Activity(), SurfaceHolder.Callback {
 
     companion object {
-        private const val APP_VERSION_DISPLAY = "V3.5.4 (VC 25)"
+        private const val APP_VERSION_DISPLAY = "V3.5.5 (VC 26)"
         private const val REQ_IMPORT_PATCH_ZIP = 2101
         private const val REQ_IMPORT_LOCAL_VIDEO = 2102
         private const val REQ_GOOGLE_SIGN_IN = 2301
@@ -281,6 +281,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WallpaperPrefs.migrateV311DefaultsIfNeeded(applicationContext)
 
+        UiBreadcrumbTracker.loadPriorSessionIfNeeded(applicationContext)
+        UiBreadcrumbTracker.record(UiBreadcrumbTracker.UiAction.APP_LAUNCH)
+
         // V3.5.3 Process-Scoped Cold-Boot Rescue Gate (runs BEFORE inflating preview SurfaceView!)
         val rescue = ProcessBootRescueGate.evaluateColdBootOnly(applicationContext, "MainActivity")
         if (rescue.rescued) {
@@ -405,8 +408,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         mainUiHandler.removeCallbacks(debouncedWallpaperReloadRunnable)
         // Release Preview MediaCodec lease IMMEDIATELY in onPause() before Home Screen Wallpaper becomes visible!
         setPreviewRenderRunning(false)
+        previewStageRenderer?.flushFrameHistogramNow()
         previewStageRenderer?.releaseHybridVideoForPause()
         MediaCodecLeaseGuard.releasePreviewLeases("MAIN_ACTIVITY_PAUSE")
+        UiBreadcrumbTracker.flush(applicationContext, force = false)
         if (pendingWallpaperSyncOnPause) {
             pendingWallpaperSyncOnPause = false
             PatchManager.broadcastPatchUpdated(this, WallpaperPrefs.getActivePatchVersion(this))
@@ -1079,12 +1084,23 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             }
             setPadding(dp(8), 0, dp(8), 0)
             setOnClickListener {
-                ManualIssueReporter.showOptInReportDialog(
+                BlackboxV2UiBinder.showV2DiagnosticsDialog(
                     activity = this@MainActivity,
-                    defaultCategoryKey = "hybrid_gl_3layer",
+                    defaultCategoryKey = "auto_rescue",
                     enginePath = resolveCurrentEnginePathKey(),
                     fpsMode = WallpaperPrefs.getLocalFpsProfile(this@MainActivity),
-                    dispMaxHz = deviceMaxHz.roundToInt()
+                    dispMaxHz = deviceMaxHz.roundToInt(),
+                    onTierCResetDone = {
+                        draftThemeMode = WallpaperPrefs.THEME_25D_CYBERLAB
+                        draftThemeId = ThemeCatalog.THEME_CYBERLAB_25D
+                        draftShowChar = true
+                        draftVideoHud = false
+                        hasUnappliedThemeDraft = false
+                        activeCarouselIndex = themeModeToCarouselIndex(draftThemeMode)
+                        pushDraftToPreviewRenderer()
+                        notifyWallpaperLocalReload(immediate = true)
+                        refreshAllUi()
+                    }
                 )
             }
         })
@@ -1096,7 +1112,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             layoutParams = LinearLayout.LayoutParams(dp(28), dp(30))
             setPadding(0, 0, 0, 0)
             setOnClickListener {
-                SafeModeStateGuard.dismissSafeModeBanner(this@MainActivity)
+                EmergencyMedicV2.dismissPostRescueBanner(this@MainActivity)
                 refreshSafeModeBanner()
                 applySafeInsetsToAllViews()
             }
@@ -1108,11 +1124,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
 
     private fun refreshSafeModeBanner() {
         if (!isUiInitialized || !::safeModeBannerRow.isInitialized || !::safeModeBannerText.isInitialized) return
-        val show = SafeModeStateGuard.isSafeModeRecovered(this)
+        val show = EmergencyMedicV2.shouldShowPostRescueBanner(this)
+        val wasVisible = safeModeBannerRow.visibility == View.VISIBLE
         safeModeBannerRow.visibility = if (show) View.VISIBLE else View.GONE
         if (show) {
-            val reason = SafeModeStateGuard.getSafeModeReason(this).take(48)
-            safeModeBannerText.text = "🛡️ กู้คืน Safe-Mode สำเร็จ (บัญชี/คลังอยู่ครบ) • $reason"
+            if (!wasVisible) {
+                EmergencyMedicV2.markPostRescueBannerShown()
+            }
+            val reason = EmergencyMedicV2.getPostRescueBannerReason(this).take(48)
+            safeModeBannerText.text = "🛡️ Emergency Medic กู้คืนสำเร็จ (บัญชี/คลังอยู่ครบ) • $reason"
         }
     }
 
@@ -1777,12 +1797,23 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 dp(40)
             ).apply { bottomMargin = dp(8) }
             setOnClickListener {
-                ManualIssueReporter.showOptInReportDialog(
+                BlackboxV2UiBinder.showV2DiagnosticsDialog(
                     activity = this@MainActivity,
-                    defaultCategoryKey = "crash_black_screen",
+                    defaultCategoryKey = "auto_rescue",
                     enginePath = resolveCurrentEnginePathKey(),
                     fpsMode = WallpaperPrefs.getLocalFpsProfile(this@MainActivity),
-                    dispMaxHz = deviceMaxHz.roundToInt()
+                    dispMaxHz = deviceMaxHz.roundToInt(),
+                    onTierCResetDone = {
+                        draftThemeMode = WallpaperPrefs.THEME_25D_CYBERLAB
+                        draftThemeId = ThemeCatalog.THEME_CYBERLAB_25D
+                        draftShowChar = true
+                        draftVideoHud = false
+                        hasUnappliedThemeDraft = false
+                        activeCarouselIndex = themeModeToCarouselIndex(draftThemeMode)
+                        pushDraftToPreviewRenderer()
+                        notifyWallpaperLocalReload(immediate = true)
+                        refreshAllUi()
+                    }
                 )
             }
         })
@@ -2436,6 +2467,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private fun selectStarterThemeCard(index: Int) {
         activeCarouselIndex = index.coerceIn(0, 2)
         val mode = carouselIndexToThemeMode(activeCarouselIndex)
+        UiBreadcrumbTracker.record(
+            when (mode) {
+                WallpaperPrefs.THEME_LIVE_SHADER -> UiBreadcrumbTracker.UiAction.MODE_SHADER
+                WallpaperPrefs.THEME_USER_VIDEO -> UiBreadcrumbTracker.UiAction.MODE_VIDEO
+                else -> UiBreadcrumbTracker.UiAction.MODE_25D
+            }
+        )
         MediaCodecLeaseGuard.resetCircuitBreaker()
         MediaCodecLeaseGuard.tryRecoverMemoryPressureIfHealthy(applicationContext, forceNow = true)
         previewVideoFallback = false
@@ -2464,9 +2502,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         draftThemeMode = mode
         if (mode == WallpaperPrefs.THEME_USER_VIDEO && resolvePreviewVideoFile() == null) {
             Toast.makeText(this, "กรุณาเลือกไฟล์วิดีโอจากเครื่อง (.mp4/.webm) ก่อนใช้งานโหมดวิดีโอ", Toast.LENGTH_SHORT).show()
+            UiBreadcrumbTracker.record(UiBreadcrumbTracker.UiAction.PICK_VIDEO)
             openLocalVideoPickerSaf()
             return
         }
+        UiBreadcrumbTracker.record(UiBreadcrumbTracker.UiAction.LAUNCH_PICKER)
         // Commit draft state to live WallpaperPrefs strictly upon explicit Apply!
         WallpaperPrefs.setActiveThemeMode(this, mode)
         WallpaperPrefs.setActiveThemeId(this, draftThemeId)
@@ -2503,6 +2543,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     }
 
     private fun openCustomizeSheet() {
+        UiBreadcrumbTracker.record(UiBreadcrumbTracker.UiAction.OPEN_CUSTOMIZE)
         customizeSheetOpen = true
         customizeSheetExpanded = false
         updateCustomizeSheetHeight()
@@ -3631,6 +3672,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val audioDiag = if (WallpaperPrefs.isAudioTriggerEnabled(this)) WallpaperPrefs.getLastAudioEvent(this) else "Off"
         val playUpdDiag = WallpaperPrefs.getLastPlayUpdateStatus(this)
         val bbStats = BlackboxRecorder.getStats(this)
+        val bbV2Stats = BlackboxV2Store.getStats(this)
+        val exitV2Summary = BlackboxV2Store.getLastExitForensicsV2(this).formatCompact()
+        val ramShedDiag = EmergencyMedicV2.getActiveEphemeralSummary()
         val exitSummary = ExitForensicsCollector.formatCompactSummary(this)
         val lkgBadge = SafeModeStateGuard.getStatusBadge(this)
         val breakerBadge = MediaCodecLeaseGuard.getBreakerStatusLabel()
@@ -3660,6 +3704,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val clockModeDiag = "${WallpaperPrefs.getLockClockMode(this)}(Y=${(WallpaperPrefs.getDepthClockYPct(this) * 100f).roundToInt()}%)"
         val homeBlurDiag = if (WallpaperPrefs.isHomeBlurEnabled(this)) "ON(${activeSet.homeScreen.blurRadius}px/Dim=${(activeSet.homeScreen.dimOverlayAlpha * 100f).roundToInt()}%/${activeSet.homeScreen.transitionMs}ms)" else "OFF"
         sb.appendLine("Version   : $APP_VERSION_DISPLAY | ${BuildConfig.ENGINE_FLAVOR.uppercase(Locale.US)}/${BuildConfig.BUILD_TYPE.uppercase(Locale.US)} | SIG:$signingShaShort")
+        sb.appendLine("V3.5.5    : BBv2=${bbV2Stats.infoLines}i/${bbV2Stats.incidentLines}inc (${bbV2Stats.totalBytes}B/64KB) | sid=${BlackboxV2Store.processSessionId} | RamShed=$ramShedDiag")
+        sb.appendLine("ExitV2    : $exitV2Summary | FramePcg=${BlackboxV2Store.getLastFrameHistogramSummary()}")
         sb.appendLine("V3.5.0    : ThemeSet=${activeSet.themeId} | ClockMode=$clockModeDiag | HomeBlur=$homeBlurDiag | Subj=${activeSet.homeScreen.subjectScale}x")
         sb.appendLine("V3.4.5    : Adaptive=3Layer(Mono) | IconPack=$iconPackDiag | 20VecApps | Pin=$pinSupportDiag")
         sb.appendLine("V3.4.4    : Design=$designDiag | DepthClock=$depthClkDiag | MotionBus=$motionDiag | DockGlass=$dockGlassDiag")

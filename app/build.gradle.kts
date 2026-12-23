@@ -26,8 +26,8 @@ android {
         applicationId = "com.nira.livewallpaper"
         minSdk = 26
         targetSdk = 36
-        versionCode = 25
-        versionName = "3.5.4"
+        versionCode = 26
+        versionName = "3.5.5"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
@@ -142,5 +142,9 @@ dependencies {
     "lab3dImplementation"("com.google.android.filament:filament-android:$filamentVersion")
     "lab3dImplementation"("com.google.android.filament:gltfio-android:$filamentVersion")
     "lab3dImplementation"("com.google.android.filament:filament-utils-android:$filamentVersion")
+
+    // Pure-JVM Unit Tests for Dual-Blackbox V2 PoC Gates (test classpath only: 0 APK bytes, 0 .so)
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }
 // EOF_VERIFIED: app/build.gradle.kts

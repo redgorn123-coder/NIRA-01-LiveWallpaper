@@ -143,6 +143,16 @@
 -keep class com.nira.livewallpaper.VideoViewportTransform { *; }
 -keep class com.nira.livewallpaper.VideoViewportTransform$* { *; }
 
+# V3.5.5 (VC 26) Dual-Blackbox V2 (Flight Recorder & Emergency Medic) R8-Safe JSON & Enum Rules
+-keep class com.nira.livewallpaper.BlackboxV2Store { *; }
+-keep class com.nira.livewallpaper.BlackboxV2Store$* { *; }
+-keep class com.nira.livewallpaper.UiBreadcrumbTracker { *; }
+-keep class com.nira.livewallpaper.UiBreadcrumbTracker$* { *; }
+-keep class com.nira.livewallpaper.EmergencyMedicV2 { *; }
+-keep class com.nira.livewallpaper.EmergencyMedicV2$* { *; }
+-keep class com.nira.livewallpaper.BlackboxV2UiBinder { *; }
+-keep class com.nira.livewallpaper.BlackboxV2UiBinder$* { *; }
+
 # Keep all JSON / Firestore / Theme Bundle V3 / Stage / Character / Patch Manifest Data Models
 -keep class com.nira.livewallpaper.ThemeBundleManifest { *; }
 -keep class com.nira.livewallpaper.ThemeBundleManifest$* { *; }

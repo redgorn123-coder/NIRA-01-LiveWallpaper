@@ -91,6 +91,11 @@ object BlackboxRecorder {
         val safeFps = sanitizeZeroPii(fpsMode).take(24)
         val safeThermal = sanitizeZeroPii(thermal).take(24)
 
+        try {
+            BlackboxV2Store.ingestLegacyEvent(appCtx, safeTag, safeEvent, safePath, safeFps, safeThermal, lkgRollback, errClass, sanitizedMsg, topFrame)
+        } catch (_: Throwable) {
+        }
+
         ioExecutor.execute {
             appendRecordInternal(
                 appCtx = appCtx,
