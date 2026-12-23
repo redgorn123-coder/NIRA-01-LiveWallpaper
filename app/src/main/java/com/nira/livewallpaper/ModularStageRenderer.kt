@@ -336,7 +336,47 @@ class ModularStageRenderer(
             position(0)
         }
 
+    // V3.5.5 Dual-Blackbox V2 Zero-GC Frame Pacing Histogram (0 allocs, 0 disk I/O in GL render loop)
+    private val frameHistogram = BlackboxV2Store.FramePacingHistogram()
+
+    fun flushFrameHistogramNow() {
+        val h = glHandler
+        if (h != null) {
+            h.post {
+                val summary = frameHistogram.consumeSummaryAndReset(hybridOwnerTag)
+                if (summary != null) {
+                    BlackboxV2Store.recordFrameHistogram(context, summary)
+                }
+            }
+        } else {
+            val summary = frameHistogram.consumeSummaryAndReset(hybridOwnerTag)
+            if (summary != null) {
+                BlackboxV2Store.recordFrameHistogram(context, summary)
+            }
+        }
+    }
+
     private fun handleRenderFrameThrowable(t: Throwable) {
+        val eglErrHex = "0x" + Integer.toHexString(EGL14.eglGetError())
+        val glErrHex = "0x" + Integer.toHexString(GLES20.glGetError())
+        val fp = EmergencyMedicV2.classifyIncident(
+            failStage = EmergencyMedicV2.FailStage.RENDER_FRAME,
+            throwable = t,
+            eglErrHex = eglErrHex,
+            glErrHex = glErrHex
+        )
+        EmergencyMedicV2.handleIncident(
+            context = context,
+            code = fp,
+            failStage = EmergencyMedicV2.FailStage.RENDER_FRAME,
+            fromMode = localThemeMode,
+            toMode = localThemeMode,
+            eglErr = eglErrHex,
+            glErr = glErrHex,
+            activeSamplers = if (useHybridVideoOes) 8 else 7,
+            battPct = targetBatteryPercent,
+            exceptionClass = t.javaClass.simpleName
+        )
         BlackboxRecorder.recordEvent(
             context = context,
             tag = "ModularStageRenderer",
@@ -486,6 +526,18 @@ class ModularStageRenderer(
                     }
                 } else {
                     val eglErrHex = Integer.toHexString(EGL14.eglGetError())
+                    EmergencyMedicV2.handleIncident(
+                        context = context,
+                        code = EmergencyMedicV2.IncidentCode.EGL_02,
+                        failStage = EmergencyMedicV2.FailStage.EGL_INIT,
+                        fromMode = localThemeMode,
+                        toMode = localThemeMode,
+                        eglErr = "0x$eglErrHex",
+                        glErr = "0x0",
+                        activeSamplers = 0,
+                        battPct = targetBatteryPercent,
+                        exceptionClass = "EglInitFailed"
+                    )
                     BlackboxRecorder.recordEvent(
                         context = context,
                         tag = "ModularStageRenderer",
@@ -496,6 +548,19 @@ class ModularStageRenderer(
                     MediaCodecLeaseGuard.recordEngineFailure(context, hybridOwnerTag, "EGL_INIT_FAILED:0x$eglErrHex")
                 }
             } catch (t: Throwable) {
+                val fp = EmergencyMedicV2.classifyIncident(EmergencyMedicV2.FailStage.EGL_INIT, throwable = t)
+                EmergencyMedicV2.handleIncident(
+                    context = context,
+                    code = fp,
+                    failStage = EmergencyMedicV2.FailStage.EGL_INIT,
+                    fromMode = localThemeMode,
+                    toMode = localThemeMode,
+                    eglErr = "0x" + Integer.toHexString(EGL14.eglGetError()),
+                    glErr = "0x0",
+                    activeSamplers = 0,
+                    battPct = targetBatteryPercent,
+                    exceptionClass = t.javaClass.simpleName
+                )
                 BlackboxRecorder.recordEvent(context, "ModularStageRenderer", "START_GL_ERR", enginePath = hybridOwnerTag, throwable = t)
                 MediaCodecLeaseGuard.recordEngineFailure(context, hybridOwnerTag, "StartGL:${t.javaClass.simpleName}")
             }
@@ -539,6 +604,7 @@ class ModularStageRenderer(
             glHandler?.removeCallbacks(hybridWakeRenderRunnable)
             if (visible && isInitialized) {
                 lastFrameMs = SystemClock.uptimeMillis()
+                frameHistogram.resetTimestampAnchor()
                 triggerActiveBurstInternal()
                 val prevQuality = localGfxQuality
                 val prev3dExp = localEnable3dExperimental
@@ -560,6 +626,10 @@ class ModularStageRenderer(
                 syncRenderLoopForVisibilityOnGlThread()
             } else {
                 setHybridVideoPlaybackActive(false)
+                val summary = frameHistogram.consumeSummaryAndReset(hybridOwnerTag)
+                if (summary != null) {
+                    BlackboxV2Store.recordFrameHistogram(context, summary)
+                }
             }
         }
     }
@@ -845,6 +915,10 @@ class ModularStageRenderer(
             val latch = CountDownLatch(1)
             handler.post {
                 handler.removeCallbacksAndMessages(null)
+                val histSummary = frameHistogram.consumeSummaryAndReset(hybridOwnerTag)
+                if (histSummary != null) {
+                    BlackboxV2Store.recordFrameHistogram(context, histSummary)
+                }
                 isInitialized = false
                 releaseGlAndEgl(skipMainPlayerRelease = true)
                 latch.countDown()
@@ -1021,10 +1095,15 @@ class ModularStageRenderer(
             thermalThrottled = thermalThrottled,
             lowBatteryUnplugged = lowBatUnplugged
         )
-        return if (activeNightState.isNightActive) {
+        val cappedByNight = if (activeNightState.isNightActive) {
             resolved.coerceAtMost(NightModeScheduler.NIGHT_MAX_FPS_CAP)
         } else {
             resolved
+        }
+        return if (EmergencyMedicV2.isLayerShed(EmergencyMedicV2.SHED_CAP_FPS_30)) {
+            cappedByNight.coerceAtMost(30)
+        } else {
+            cappedByNight
         }
     }
 
@@ -1044,6 +1123,7 @@ class ModularStageRenderer(
                 thermalThrottled = status >= PowerManager.THERMAL_STATUS_MODERATE
                 val isSevere = status >= PowerManager.THERMAL_STATUS_SEVERE
                 MediaCodecLeaseGuard.setThermalSevereDowngrade(context, isSevere)
+                EmergencyMedicV2.applyThermalEphemeralMitigation(context, status)
                 if (isSevere && useHybridVideoOes) {
                     releaseHybridVideoResources(skipMainPlayerRelease = false)
                     filamentStatusTag = "ThermalDowngrade(Poster/Stage)"
@@ -1285,13 +1365,24 @@ class ModularStageRenderer(
             activeVideoRel = videoRel
             val videoFile = if (videoRel.isNotEmpty()) PatchAssetResolver.resolveLocalFile(context, videoRel) else null
             MediaCodecLeaseGuard.tryRecoverMemoryPressureIfHealthy(context, forceNow = false)
-            val blockedByGuard = MediaCodecLeaseGuard.shouldBlockHybridGl()
+            val preFlight = EmergencyMedicV2.evaluatePreFlight(
+                context = context,
+                desiredMode = localThemeMode,
+                desiredOwner = hybridOwnerTag,
+                videoRelPath = videoRel
+            )
+            val blockedByGuard = MediaCodecLeaseGuard.shouldBlockHybridGl() ||
+                EmergencyMedicV2.isLayerShed(EmergencyMedicV2.SHED_VIDEO_OES) ||
+                preFlight.verdict == EmergencyMedicV2.PreFlightVerdict.FALLBACK_SAFE_STAGE ||
+                (preFlight.verdict == EmergencyMedicV2.PreFlightVerdict.DOWNSCALE_EPHEMERAL &&
+                    (preFlight.recommendedShedMask and EmergencyMedicV2.SHED_VIDEO_OES) != 0)
             if (!forcePosterOrShaderFallback && !blockedByGuard && videoFile != null && progStageVideoOes != 0) {
                 initHybridVideoPlayer(Uri.fromFile(videoFile), videoFile)
             } else if (videoFile != null && (forcePosterOrShaderFallback || progStageVideoOes == 0 || blockedByGuard)) {
                 hybridBypassedToFallback = true
                 val why = when {
                     progStageVideoOes == 0 -> "OES_SHADER_UNAVAILABLE"
+                    preFlight.verdict != EmergencyMedicV2.PreFlightVerdict.PROCEED -> preFlight.reasonCode
                     blockedByGuard -> MediaCodecLeaseGuard.getBreakerStatusLabel()
                     else -> "FORCED_FALLBACK"
                 }
@@ -1497,6 +1588,23 @@ class ModularStageRenderer(
                             hybridVideoFirstFrameReady.set(false)
                             filamentStatusTag = "PosterFallback($codeName)"
                             releaseHybridVideoPlayerOnlyOnMain()
+                            EmergencyMedicV2.handleIncident(
+                                context = context,
+                                code = EmergencyMedicV2.IncidentCode.CODEC_01,
+                                failStage = EmergencyMedicV2.FailStage.VIDEO_DECODE,
+                                fromMode = localThemeMode,
+                                toMode = localThemeMode,
+                                eglErr = "0x3000",
+                                glErr = "0x0",
+                                activeSamplers = 8,
+                                battPct = targetBatteryPercent,
+                                exceptionClass = codeName,
+                                onSoftHandoffRebind = {
+                                    if (!isPreviewMode && isVisible && isInitialized) {
+                                        reacquireHybridVideoIfNeeded()
+                                    }
+                                }
+                            )
                             glHandler?.post {
                                 if (isVisible && isInitialized) {
                                     renderFrame()
@@ -1877,13 +1985,14 @@ class ModularStageRenderer(
             performPatchHotReloadOnGlThread()
         }
 
-        // If memory/thermal containment guard tripped while running video, downgrade cleanly right away
-        if (useHybridVideoOes && MediaCodecLeaseGuard.shouldBlockHybridGl()) {
+        // If memory/thermal containment guard or ephemeral RAM shed tripped while running video, downgrade cleanly right away
+        if (useHybridVideoOes && (MediaCodecLeaseGuard.shouldBlockHybridGl() || EmergencyMedicV2.isLayerShed(EmergencyMedicV2.SHED_VIDEO_OES))) {
             releaseHybridVideoResources(skipMainPlayerRelease = false)
             filamentStatusTag = "Contained(${MediaCodecLeaseGuard.getBreakerStatusLabel()})"
         }
 
         val nowMs = SystemClock.uptimeMillis()
+        frameHistogram.recordFrameTimestampMs(nowMs)
         lastRenderUptimeMs = nowMs
         val nowNanos = System.nanoTime()
         val dt = ((nowMs - lastFrameMs).coerceIn(1L, 100L)) / 1000f
@@ -2109,15 +2218,18 @@ class ModularStageRenderer(
         if (fxSpec.pedestalFxEnabled) {
             drawLayer2PedestalBack(aspect, lowBatPulse, cfg, stage)
         }
+        val shedMaskNow = EmergencyMedicV2.getActiveEphemeralShedMask()
         // V3.5.0 Smart Fit Clock Gate
         val allowDepthClockNow = (localLockClockMode == ThemeSetManifest.CLOCK_MODE_DEPTH_CLOCK) &&
             (keyguardLockedLive || isPreviewMode) &&
-            homeBlurProgress < 0.35f
+            homeBlurProgress < 0.35f &&
+            (shedMaskNow and EmergencyMedicV2.SHED_DEPTH_CLOCK) == 0
         if (fxSpec.hudAndBarEnabled && localDepthClockEnabled && allowDepthClockNow && !activeDualScene.isLockScreenActive) {
             drawLayer15DepthClock(aspect, motionState)
         }
-        // Layer 3 Character
-        if (fxSpec.characterVisible) {
+        // Layer 3 Character (ephemeral RAM shedding preserves theme/colors/clock when BMP/RAM pressured)
+        val drawCharNow = fxSpec.characterVisible && (shedMaskNow and EmergencyMedicV2.SHED_CHAR_25D) == 0
+        if (drawCharNow) {
             if (useFilament3D) {
                 drawLayer3Filament3D(nowNanos, dt)
             } else {
@@ -2126,10 +2238,12 @@ class ModularStageRenderer(
         }
         // Layer 3.5 Aura Pedestal Front: bound to active character or calibrated stage ONLY
         if (fxSpec.pedestalFxEnabled) {
-            drawLayer35PedestalFront(aspect, lowBatPulse, cfg, stage, fxSpec.characterVisible)
+            drawLayer35PedestalFront(aspect, lowBatPulse, cfg, stage, drawCharNow)
         }
         // V3.4.0 Layer 3.5 Weather FX Overlay: above character/pedestal, strictly BELOW HUD & Energy Bar!
-        drawLayer35WeatherFx()
+        if ((shedMaskNow and EmergencyMedicV2.SHED_WEATHER_FX) == 0) {
+            drawLayer35WeatherFx()
+        }
         // Layer 4 HUD & Energy Bar: independent toggle on THEME_USER_VIDEO!
         if (fxSpec.hudAndBarEnabled) {
             drawLayer4HudAndBar(aspect, lowBatPulse, cfg)

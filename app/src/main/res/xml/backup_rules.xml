@@ -4,5 +4,6 @@
     <exclude domain="sharedpref" path="nira_tier_c_render_state.xml" />
     <exclude domain="file" path="nira_blackbox.jsonl" />
     <exclude domain="file" path="nira_config_store" />
+    <exclude domain="file" path="nira_blackbox_v2" />
 </full-backup-content>
 <!-- EOF_VERIFIED: backup_rules.xml -->
