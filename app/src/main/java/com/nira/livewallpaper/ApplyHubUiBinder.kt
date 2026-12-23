@@ -444,6 +444,9 @@ object ApplyHubUiBinder {
         // Bind Step 1 / Step 2 / Step 3 Actions
         btnStep1.setOnClickListener {
             themeSet.applySharedTokensToLocalPrefs(activity)
+            if (themeSet.linkedEngineMode != WallpaperPrefs.THEME_USER_VIDEO) {
+                WallpaperPrefs.setVideoHudOverlayEnabled(activity, false)
+            }
             WallpaperPrefs.setDualSceneEnabled(activity, true)
             WallpaperPrefs.setHomeBlurEnabled(activity, themeSet.homeScreen.blurRadius > 0)
             persistProgress(stepsMask or STEP_BIT_WALLPAPER)

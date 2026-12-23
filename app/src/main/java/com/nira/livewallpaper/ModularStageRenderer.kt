@@ -406,7 +406,15 @@ class ModularStageRenderer(
                         handler.post(renderRunnable)
                     }
                 } else {
-                    MediaCodecLeaseGuard.recordEngineFailure(context, hybridOwnerTag, "EGL_INIT_FAILED")
+                    val eglErrHex = Integer.toHexString(EGL14.eglGetError())
+                    BlackboxRecorder.recordEvent(
+                        context = context,
+                        tag = "ModularStageRenderer",
+                        event = "EGL_INIT_FAILED",
+                        enginePath = hybridOwnerTag,
+                        detail = "eglErr=0x$eglErrHex"
+                    )
+                    MediaCodecLeaseGuard.recordEngineFailure(context, hybridOwnerTag, "EGL_INIT_FAILED:0x$eglErrHex")
                 }
             } catch (t: Throwable) {
                 BlackboxRecorder.recordEvent(context, "ModularStageRenderer", "START_GL_ERR", enginePath = hybridOwnerTag, throwable = t)
@@ -1186,6 +1194,14 @@ class ModularStageRenderer(
                             .build()
                     }
                     if (player == null || hybridSessionCounter.get() != sessionToken || !surf.isValid) {
+                        val abortDetail = "playerNull=${player == null} staleSession=${hybridSessionCounter.get() != sessionToken} surfValid=${surf.isValid} lease=${MediaCodecLeaseGuard.getActiveOwner()}"
+                        BlackboxRecorder.recordEvent(
+                            context = context,
+                            tag = "HybridGL",
+                            event = "HYBRID_LEASE_ABORT",
+                            enginePath = hybridOwnerTag,
+                            detail = abortDetail
+                        )
                         MediaCodecLeaseGuard.releasePlayer(hybridOwnerTag, "STALE_SESSION_ABORT")
                         useHybridVideoOes = false
                         hybridBypassedToFallback = true
