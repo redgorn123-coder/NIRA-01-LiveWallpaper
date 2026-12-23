@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <version>1</version>
+    <category title="NIRA 01 Cyber Glass Frost Core" />
+    <item drawable="ic_launcher_foreground" />
+    <item drawable="ic_launcher_background" />
+    <item drawable="ic_launcher_monochrome" />
+    <item drawable="ic_nira_qs_tile" />
+</resources>
+<!-- EOF_VERIFIED: drawable.xml -->

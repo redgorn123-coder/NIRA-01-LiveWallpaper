@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+
+    <uses-feature
+        android:name="android.software.live_wallpaper"
+        android:required="true" />
+    <uses-feature
+        android:glEsVersion="0x00020000"
+        android:required="true" />
+
+    <!-- Least-Privilege Package Visibility for Smart Dock & 20 Vector Shortcuts (Zero QUERY_ALL_PACKAGES) -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.DIAL" />
+        </intent>
+        <intent>
+            <action android:name="android.media.action.STILL_IMAGE_CAMERA" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SHOW_ALARMS" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.GET_CONTENT" />
+            <data android:mimeType="*/*" />
+        </intent>
+        <package android:name="com.android.chrome" />
+        <package android:name="com.google.android.youtube" />
+        <package android:name="jp.naver.line.android" />
+        <package android:name="com.google.android.apps.maps" />
+        <package android:name="com.google.android.gm" />
+        <package android:name="com.google.android.deskclock" />
+        <package android:name="com.android.BBKClock" />
+        <package android:name="com.google.android.apps.nbu.files" />
+        <package android:name="com.android.filemanager" />
+        <package android:name="com.google.android.documentsui" />
+        <package android:name="com.android.documentsui" />
+        <package android:name="com.google.android.keep" />
+        <package android:name="com.vivo.notes" />
+        <package android:name="com.android.vending" />
+    </queries>
+
+    <application
+        android:name=".NiraApplication"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.NiraLiveWallpaper"
+        android:usesCleartextTraffic="false">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Standard Icon Pack Discovery for Alternative Launchers (Nova / Lawnchair / Smart Launcher) -->
+            <intent-filter>
+                <action android:name="org.adw.launcher.THEMES" />
+                <action android:name="com.novalauncher.THEME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".NiraWallpaperService"
+            android:exported="true"
+            android:label="@string/wallpaper_label"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/nira_wallpaper" />
+        </service>
+
+        <!-- V3.4.0 Android Quick Settings Tile (Night AMOLED / Loadout Cycle / Eco 20fps) -->
+        <service
+            android:name=".NiraQuickTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_nira_qs_tile"
+            android:label="@string/qs_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Smart Dock Form 1: Halo Capsule Dock (4x1) -->
+        <receiver
+            android:name=".HaloCapsuleDockProvider"
+            android:exported="true"
+            android:label="@string/widget_halo_capsule_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_halo_capsule_info" />
+        </receiver>
+
+        <!-- Smart Dock Form 2: Orbit Ring Pod (2x2) -->
+        <receiver
+            android:name=".OrbitRingPodProvider"
+            android:exported="true"
+            android:label="@string/widget_orbit_ring_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_orbit_ring_info" />
+        </receiver>
+
+        <!-- Smart Dock Form 3: Cyber Command Deck (4x2) -->
+        <receiver
+            android:name=".CyberCommandDeckProvider"
+            android:exported="true"
+            android:label="@string/widget_cyber_deck_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_cyber_deck_info" />
+        </receiver>
+
+        <!-- Internal Non-Exported Receiver for Event-Driven Smart Dock Sync & Quick Mood -->
+        <receiver
+            android:name=".SmartDockActionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.nira.livewallpaper.ACTION_SMART_DOCK_SYNC" />
+                <action android:name="com.nira.livewallpaper.ACTION_QUICK_MOOD_SWITCH" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
+<!-- EOF_VERIFIED: AndroidManifest.xml -->

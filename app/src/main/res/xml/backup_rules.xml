@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- V3.3.1 Legacy Android <= 11 Backup Exclusion: exclude Tier C volatile render state & blackbox -->
+    <exclude domain="sharedpref" path="nira_tier_c_render_state.xml" />
+    <exclude domain="file" path="nira_blackbox.jsonl" />
+    <exclude domain="file" path="nira_config_store" />
+</full-backup-content>
+<!-- EOF_VERIFIED: backup_rules.xml -->

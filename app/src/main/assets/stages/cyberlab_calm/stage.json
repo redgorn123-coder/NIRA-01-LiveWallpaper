@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "stageId": "cyberlab_calm",
+  "displayName": "CyberLab Calm",
+  "coordinateSpace": "stage_uv",
+  "stageAspectRef": 1.7778,
+  "pedestal": {
+    "anchorX": 0.499,
+    "anchorY": 0.795,
+    "diameterX": 0.512,
+    "diameterY": 0.0878,
+    "radiusX": 0.256,
+    "radiusY": 0.0439,
+    "tilt": 0.305,
+    "ringOuterScale": 0.97,
+    "tickCount": 60,
+    "ringGain": 2.4,
+    "floorGlowCap": 0.33,
+    "floorBounce": 0.26
+  },
+  "recess": {
+    "enabled": true,
+    "inner": 0.88,
+    "outer": 1.07,
+    "darkness": 0.92,
+    "desat": 0,
+    "bevelShadowStrength": 0.68,
+    "bevelShadowWidth": 0.16
+  },
+  "lighting": {
+    "defaultDimmer": 0
+  },
+  "characterAnchor": {
+    "footAnchorY": 0.94
+  }
+}

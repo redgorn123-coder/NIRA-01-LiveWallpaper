@@ -1,0 +1,44 @@
+{
+  "themeId": "cyber_ai_set_01",
+  "name": "NIRA 01 CyberLab",
+  "sharedTokens": {
+    "fontFamily": "Inter_Geometric",
+    "primaryColor": "#00E5FF",
+    "accentColor": "#F5D061",
+    "surfaceGlass": "rgba(18, 27, 46, 0.44)",
+    "borderStroke": "rgba(255, 255, 255, 0.45)",
+    "textPrimary": "#FFFFFF"
+  },
+  "category": "PACK_4IN1",
+  "pricing": {
+    "skuId": "free_core_cyberlab",
+    "isProIncluded": true
+  },
+  "lockScreen": {
+    "bgAsset": "cyberlab_calm.webp",
+    "fgCutoutAsset": "nira_01_truealpha.webp",
+    "liveFx": "CYBER_NEON_PARTICLES",
+    "clockModeDefault": "SMART_FIT",
+    "chargingFx": "BOTTOM_ENERGY_RING"
+  },
+  "homeScreen": {
+    "transitionMs": 350,
+    "blurRadius": 16,
+    "dimOverlayAlpha": 0,
+    "subjectScale": 0.92,
+    "liveFxIntensity": 0.4
+  },
+  "widgetSet": {
+    "style": "GLASS_FROSTED",
+    "useSharedTokens": true,
+    "layouts": [
+      "CLOCK_WEATHER_MUSIC_4x2",
+      "MINIMAL_CLOCK_2x2"
+    ]
+  },
+  "iconSet": {
+    "shape": "SQUIRCLE",
+    "useSharedTokens": true,
+    "glyphStyle": "OUTLINE_WHITE"
+  }
+}

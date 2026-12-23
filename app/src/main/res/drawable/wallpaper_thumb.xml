@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp"
+    android:height="426dp"
+    android:viewportWidth="240"
+    android:viewportHeight="426">
+    <path android:fillColor="#050912" android:pathData="M0,0h240v426h-240z" />
+    <path android:fillColor="#0B162C" android:pathData="M24,24h192v378h-192z" />
+    <path android:strokeColor="#00E5FF" android:strokeWidth="4"
+        android:pathData="M48,338 A72,22 0 1,0 192,338 A72,22 0 1,0 48,338 Z" />
+    <path android:strokeColor="#0DF5AD" android:strokeWidth="2.5"
+        android:pathData="M72,338 A48,14 0 1,0 168,338 A48,14 0 1,0 72,338 Z" />
+    <path android:fillColor="#00E5FF"
+        android:pathData="M120,120 L156,214 L120,280 L84,214 Z" />
+    <path android:fillColor="#F5B82E"
+        android:pathData="M40,404h160v4h-160z" />
+</vector>
+<!-- EOF_VERIFIED: wallpaper_thumb.xml -->
