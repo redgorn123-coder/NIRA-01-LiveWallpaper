@@ -317,14 +317,28 @@ object SmartDockBitmapRenderer {
         }
         c.drawRoundRect(barFill, 5f, 5f, fillPaint)
 
+        // V3.5.2 (Scoped Override NIRA-OVR-2026-V352-PHASE2-01): Subtle Cyber Glass Music Control Rail (0 extra Bitmap IPC)
+        val musicRailRect = RectF(w * 0.60f, 68f, w - 22f, 114f)
+        val musicRailFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.style = Paint.Style.FILL
+            color = Color.argb(46, 12, 26, 46)
+        }
+        val musicRailBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.style = Paint.Style.STROKE
+            strokeWidth = 1.4f
+            color = withAlpha(accentArgb, 96)
+        }
+        c.drawRoundRect(musicRailRect, 14f, 14f, musicRailFill)
+        c.drawRoundRect(musicRailRect, 14f, 14f, musicRailBorder)
+
         if (weatherSummaryLabel.isNotBlank()) {
             val wxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = withAlpha(secondaryArgb, 225)
-                textSize = 14.5f
+                textSize = 14.0f
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
                 textAlign = Paint.Align.RIGHT
             }
-            c.drawText(weatherSummaryLabel.take(22), w - 26f, 134f, wxPaint)
+            c.drawText(weatherSummaryLabel.take(22), w - 26f, 138f, wxPaint)
         }
         return bmp
     }

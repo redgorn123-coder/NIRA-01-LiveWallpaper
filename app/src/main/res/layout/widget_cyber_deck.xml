@@ -70,34 +70,88 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:gravity="end|center_vertical"
-                android:orientation="horizontal">
+                android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/deck_btn_mood"
+                <LinearLayout
                     android:layout_width="wrap_content"
-                    android:layout_height="30dp"
-                    android:layout_marginEnd="6dp"
-                    android:background="#2600E5FF"
-                    android:gravity="center"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
-                    android:text="สลับธีม"
-                    android:textColor="#EAF7FF"
-                    android:textSize="10.5sp"
-                    android:textStyle="bold" />
+                    android:layout_height="wrap_content"
+                    android:gravity="end|center_vertical"
+                    android:orientation="horizontal">
 
-                <TextView
-                    android:id="@+id/deck_btn_nira_pwa"
+                    <TextView
+                        android:id="@+id/deck_btn_mood"
+                        android:layout_width="wrap_content"
+                        android:layout_height="24dp"
+                        android:layout_marginEnd="6dp"
+                        android:background="#2600E5FF"
+                        android:gravity="center"
+                        android:paddingStart="7dp"
+                        android:paddingEnd="7dp"
+                        android:text="สลับธีม"
+                        android:textColor="#EAF7FF"
+                        android:textSize="9.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/deck_btn_nira_pwa"
+                        android:layout_width="wrap_content"
+                        android:layout_height="24dp"
+                        android:background="#330DF5AD"
+                        android:gravity="center"
+                        android:paddingStart="7dp"
+                        android:paddingEnd="7dp"
+                        android:text="NIRA AI"
+                        android:textColor="#0DF5AD"
+                        android:textSize="9.5sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/deck_music_bar"
                     android:layout_width="wrap_content"
-                    android:layout_height="30dp"
-                    android:background="#330DF5AD"
-                    android:gravity="center"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
-                    android:text="NIRA AI"
-                    android:textColor="#0DF5AD"
-                    android:textSize="10.5sp"
-                    android:textStyle="bold" />
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="end|center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/deck_music_prev"
+                        android:layout_width="32dp"
+                        android:layout_height="24dp"
+                        android:layout_marginEnd="4dp"
+                        android:background="#24FFFFFF"
+                        android:contentDescription="Previous Track"
+                        android:gravity="center"
+                        android:text="⏮"
+                        android:textColor="#F0F9FF"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/deck_music_play_pause"
+                        android:layout_width="36dp"
+                        android:layout_height="24dp"
+                        android:layout_marginEnd="4dp"
+                        android:background="#3300E5FF"
+                        android:contentDescription="Play or Pause"
+                        android:gravity="center"
+                        android:text="⏯"
+                        android:textColor="#FFFFFF"
+                        android:textSize="11.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/deck_music_next"
+                        android:layout_width="32dp"
+                        android:layout_height="24dp"
+                        android:background="#24FFFFFF"
+                        android:contentDescription="Next Track"
+                        android:gravity="center"
+                        android:text="⏭"
+                        android:textColor="#F0F9FF"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
 

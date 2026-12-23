@@ -182,6 +182,7 @@ class NiraWallpaperService : WallpaperService() {
                     syncDirectVideoPowerGuard()
                     maybeNotifyMaterialYouColors(force = false)
                     SmartDockStateManager.notifyBatteryEventIfThresholdCrossed(applicationContext, pct, chg, force = true)
+                    try { MusicControlBridge.bindAllCyberDeckMusicControls(applicationContext) } catch (_: Throwable) {}
                 }
             }
         }
@@ -624,6 +625,7 @@ class NiraWallpaperService : WallpaperService() {
             updateChargingPollerState()
             maybeNotifyMaterialYouColors(force = false)
             SmartDockStateManager.notifyBatteryEventIfThresholdCrossed(applicationContext, batteryPercent, batteryCharging, force = false)
+            try { MusicControlBridge.bindAllCyberDeckMusicControls(applicationContext) } catch (_: Throwable) {}
         }
 
         /** Material You System Color Integration (API 27+ + HINT_SUPPORTS_DARK_THEME on API 31+). */

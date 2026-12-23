@@ -34,6 +34,25 @@ import kotlin.math.roundToInt
  * - Bottom 2-button bar: `Live Preview` and `ใช้ธีมนี้เลย` / `ปลดล็อก XX ฿`.
  * - Strictly recycles every preview Bitmap on dialog dismiss (0 Memory Leak) & 0 K2 Paint shadowing.
  */
+/**
+ * V3.5.2 Live FX Preview Simulation State (Scoped Override NIRA-OVR-2026-V352-PHASE2-01).
+ */
+data class PreviewFxSimState(
+    val chargingSurge: Boolean = false,
+    val rainFx: Boolean = false,
+    val nightAmoled: Boolean = false
+) {
+    val hasAnyFx: Boolean get() = chargingSurge || rainFx || nightAmoled
+
+    fun badgeLabel(): String {
+        val parts = ArrayList<String>(3)
+        if (chargingSurge) parts.add("CHARGING")
+        if (rainFx) parts.add("RAIN")
+        if (nightAmoled) parts.add("AMOLED")
+        return if (parts.isEmpty()) "DEFAULT" else parts.joinToString(" + ")
+    }
+}
+
 object ThemePreviewUiBinder {
 
     fun showThemePreviewDialog(
@@ -46,14 +65,18 @@ object ThemePreviewUiBinder {
     ) {
         if (activity.isFinishing || activity.isDestroyed) return
         val owned = ThemeStoreCatalog.isThemeSetOwned(themeSet, entitlements)
-        val previewBitmaps = ArrayList<Bitmap>(2)
+        val previewBitmaps = ArrayList<Bitmap>(4)
         var homeAnimator: ValueAnimator? = null
+        var fxPulseAnimator: ValueAnimator? = null
+        var fxState = PreviewFxSimState()
 
         fun dp(v: Int): Int = NiraUiTokens.dp(activity, v)
 
         fun recycleAll() {
             homeAnimator?.cancel()
             homeAnimator = null
+            fxPulseAnimator?.cancel()
+            fxPulseAnimator = null
             for (bmp in previewBitmaps) {
                 try {
                     if (!bmp.isRecycled) bmp.recycle()
@@ -247,6 +270,145 @@ object ThemePreviewUiBinder {
         btnHomeMode.setOnClickListener { updateLockHomeChrome(targetHome = true, animate = true) }
         updateLockHomeChrome(targetHome = false, animate = false)
 
+        // V3.5.2 Live FX Preview Simulation Card (Charging Surge / Rain / Night AMOLED / Reset)
+        val fxSimCard = NiraUiTokens.makeFrostCardContainer(
+            context = activity,
+            glyph = NiraGlyphView.GlyphType.SPARK_ICON_PORT,
+            title = "ทดสอบเอฟเฟกต์สดก่อนใช้งาน (Live FX Preview Simulation)",
+            accentArgb = themeSet.sharedTokens.accentArgb
+        )
+        val fxStatusLabel = TextView(activity).apply {
+            text = "สถานะจำลอง: DEFAULT (แตะปุ่มด้านล่างเพื่อทดสอบ Charging Surge / Rain / Night AMOLED)"
+            NiraUiTokens.applyCaptionStyle(this, sizeSp = 10f, color = 0xFFB9E5FF.toInt())
+            typeface = Typeface.MONOSPACE
+            setPadding(0, 0, 0, dp(6))
+        }
+        fxSimCard.addView(fxStatusLabel)
+
+        val fxRowTop = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(6) }
+        }
+        val btnSimCharge = Button(activity).apply {
+            text = "⚡ Charging Surge"
+            isAllCaps = false
+            textSize = 10.5f
+            layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply { marginEnd = dp(6) }
+            setPadding(dp(4), 0, dp(4), 0)
+        }
+        val btnSimRain = Button(activity).apply {
+            text = "🌧 Test Rain"
+            isAllCaps = false
+            textSize = 10.5f
+            layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f)
+            setPadding(dp(4), 0, dp(4), 0)
+        }
+        fxRowTop.addView(btnSimCharge)
+        fxRowTop.addView(btnSimRain)
+        fxSimCard.addView(fxRowTop)
+
+        val fxRowBottom = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+        val btnSimNight = Button(activity).apply {
+            text = "🌙 Night AMOLED"
+            isAllCaps = false
+            textSize = 10.5f
+            layoutParams = LinearLayout.LayoutParams(0, dp(36), 1.3f).apply { marginEnd = dp(6) }
+            setPadding(dp(4), 0, dp(4), 0)
+        }
+        val btnSimReset = Button(activity).apply {
+            text = "↺ รีเซ็ต"
+            isAllCaps = false
+            textSize = 10.5f
+            setTextColor(NiraUiTokens.COLOR_TEXT_LABEL)
+            background = NiraUiTokens.makePill(activity, 0xFF102038.toInt(), NiraUiTokens.COLOR_BORDER_SUBTLE, 10)
+            layoutParams = LinearLayout.LayoutParams(0, dp(36), 0.7f)
+            setPadding(dp(4), 0, dp(4), 0)
+        }
+        fxRowBottom.addView(btnSimNight)
+        fxRowBottom.addView(btnSimReset)
+        fxSimCard.addView(fxRowBottom)
+        body.addView(fxSimCard)
+
+        fun applyFxSimulationState(nextFx: PreviewFxSimState, animatePulse: Boolean) {
+            fxState = nextFx
+            val newLockBmp = renderFxPreviewSceneBitmap(themeSet, isHomeMode = false, widthPx = 420, heightPx = 680, fxState = fxState)
+            val newHomeBmp = renderFxPreviewSceneBitmap(themeSet, isHomeMode = true, widthPx = 420, heightPx = 680, fxState = fxState)
+            val oldBitmaps = ArrayList<Bitmap>(previewBitmaps)
+            previewBitmaps.clear()
+            previewBitmaps.add(newLockBmp)
+            previewBitmaps.add(newHomeBmp)
+            lockImgView.setImageBitmap(newLockBmp)
+            homeImgView.setImageBitmap(newHomeBmp)
+            for (oldBmp in oldBitmaps) {
+                try {
+                    if (!oldBmp.isRecycled) oldBmp.recycle()
+                } catch (_: Throwable) {
+                }
+            }
+
+            btnSimCharge.setTextColor(if (fxState.chargingSurge) NiraUiTokens.COLOR_TEXT_ON_ACCENT else NiraUiTokens.COLOR_TEXT_LABEL)
+            btnSimCharge.typeface = Typeface.create(Typeface.SANS_SERIF, if (fxState.chargingSurge) Typeface.BOLD else Typeface.NORMAL)
+            btnSimCharge.background = NiraUiTokens.makePill(
+                activity,
+                if (fxState.chargingSurge) NiraUiTokens.COLOR_ACCENT_CYAN else 0xFF102038.toInt(),
+                if (fxState.chargingSurge) NiraUiTokens.COLOR_ACCENT_CYAN else NiraUiTokens.COLOR_BORDER_SUBTLE,
+                10
+            )
+            btnSimRain.setTextColor(if (fxState.rainFx) NiraUiTokens.COLOR_TEXT_ON_ACCENT else NiraUiTokens.COLOR_TEXT_LABEL)
+            btnSimRain.typeface = Typeface.create(Typeface.SANS_SERIF, if (fxState.rainFx) Typeface.BOLD else Typeface.NORMAL)
+            btnSimRain.background = NiraUiTokens.makePill(
+                activity,
+                if (fxState.rainFx) 0xFF38BDF8.toInt() else 0xFF102038.toInt(),
+                if (fxState.rainFx) 0xFF38BDF8.toInt() else NiraUiTokens.COLOR_BORDER_SUBTLE,
+                10
+            )
+            btnSimNight.setTextColor(if (fxState.nightAmoled) NiraUiTokens.COLOR_TEXT_ON_ACCENT else NiraUiTokens.COLOR_TEXT_LABEL)
+            btnSimNight.typeface = Typeface.create(Typeface.SANS_SERIF, if (fxState.nightAmoled) Typeface.BOLD else Typeface.NORMAL)
+            btnSimNight.background = NiraUiTokens.makePill(
+                activity,
+                if (fxState.nightAmoled) NiraUiTokens.COLOR_ACCENT_ROYAL else 0xFF102038.toInt(),
+                if (fxState.nightAmoled) NiraUiTokens.COLOR_ACCENT_ROYAL else NiraUiTokens.COLOR_BORDER_SUBTLE,
+                10
+            )
+            fxStatusLabel.text = "สถานะจำลอง: ${fxState.badgeLabel()}"
+
+            fxPulseAnimator?.cancel()
+            if (animatePulse && fxState.hasAnyFx) {
+                val pulseAnim = ValueAnimator.ofFloat(0.84f, 1.0f)
+                pulseAnim.duration = 280L
+                pulseAnim.addUpdateListener { va: ValueAnimator ->
+                    val v = (va.animatedValue as? Float) ?: 1.0f
+                    stageFrame.alpha = v
+                }
+                fxPulseAnimator = pulseAnim
+                pulseAnim.start()
+            } else {
+                stageFrame.alpha = 1.0f
+            }
+        }
+        btnSimCharge.setOnClickListener {
+            applyFxSimulationState(fxState.copy(chargingSurge = !fxState.chargingSurge), animatePulse = true)
+        }
+        btnSimRain.setOnClickListener {
+            applyFxSimulationState(fxState.copy(rainFx = !fxState.rainFx), animatePulse = true)
+        }
+        btnSimNight.setOnClickListener {
+            applyFxSimulationState(fxState.copy(nightAmoled = !fxState.nightAmoled), animatePulse = true)
+        }
+        btnSimReset.setOnClickListener {
+            applyFxSimulationState(PreviewFxSimState(), animatePulse = false)
+        }
+        applyFxSimulationState(PreviewFxSimState(), animatePulse = false)
+
         // Lock Screen Clock Mode Card (SMART_FIT vs DEPTH_CLOCK + Height Slider)
         val clockCard = NiraUiTokens.makeFrostCardContainer(
             context = activity,
@@ -388,12 +550,15 @@ object ThemePreviewUiBinder {
             setOnClickListener {
                 dialog.dismiss()
                 if (owned) {
-                    Toast.makeText(
-                        activity,
-                        "แนะนำ: เลือก 'หน้าจอหลักและหน้าจอล็อก' เพื่อใช้งาน Dual-Scene Lock -> Home 350ms",
-                        Toast.LENGTH_LONG
-                    ).show()
-                    onApplyThemeClick(themeSet)
+                    ApplyHubUiBinder.showApplyHubDialog(
+                        activity = activity,
+                        themeSet = themeSet,
+                        onApplyWallpaperClick = onApplyThemeClick,
+                        onSyncSmartDock = {
+                            SmartDockStateManager.broadcastSync(activity)
+                            MusicControlBridge.bindAllCyberDeckMusicControls(activity)
+                        }
+                    )
                 } else {
                     onBuyThemeClick(themeSet)
                 }
@@ -409,6 +574,7 @@ object ThemePreviewUiBinder {
     /**
      * Renders a crisp procedural preview Bitmap for Lock Scene or Home Scene (0 MB Heavy PNG Bloat).
      * Strictly uses `this.style = Paint.Style.*` (0 K2 shadowing).
+     * Signature kept 100% backward-compatible for locked ThemeStoreUiBinder.kt.
      */
     fun renderPreviewSceneBitmap(
         themeSet: ThemeSetManifest,
@@ -416,112 +582,206 @@ object ThemePreviewUiBinder {
         widthPx: Int,
         heightPx: Int
     ): Bitmap {
+        return renderFxPreviewSceneBitmap(
+            themeSet = themeSet,
+            isHomeMode = isHomeMode,
+            widthPx = widthPx,
+            heightPx = heightPx,
+            fxState = PreviewFxSimState()
+        )
+    }
+
+    /**
+     * V3.5.2 FX-aware procedural preview renderer supporting live simulation of Charging Surge,
+     * Rain streaks, and Night AMOLED dimming (Scoped Override NIRA-OVR-2026-V352-PHASE2-01).
+     */
+    fun renderFxPreviewSceneBitmap(
+        themeSet: ThemeSetManifest,
+        isHomeMode: Boolean,
+        widthPx: Int,
+        heightPx: Int,
+        fxState: PreviewFxSimState
+    ): Bitmap {
         val w = widthPx.coerceIn(180, 540)
         val h = heightPx.coerceIn(240, 820)
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bmp)
-        val primary = themeSet.sharedTokens.primaryArgb
+        val canvasRef = Canvas(bmp)
+        val primary = if (fxState.chargingSurge) 0xFF00F0FF.toInt() else themeSet.sharedTokens.primaryArgb
         val accent = themeSet.sharedTokens.accentArgb
-        val glassSurface = themeSet.sharedTokens.surfaceGlassArgb
-        val borderStroke = themeSet.sharedTokens.borderStrokeArgb
+        val glassSurface = if (fxState.nightAmoled) 0xE6050810.toInt() else themeSet.sharedTokens.surfaceGlassArgb
+        val borderStroke = if (fxState.chargingSurge) primary else themeSet.sharedTokens.borderStrokeArgb
+
+        val bgTop = if (fxState.nightAmoled) 0xFF020408.toInt() else themeSet.proceduralBgTopArgb
+        val bgBottom = if (fxState.nightAmoled) 0xFF000000.toInt() else themeSet.proceduralBgBottomArgb
 
         // 1. Stage Gradient Backdrop (Home Mode preserves full brightness: dimOverlayAlpha = 0!)
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
                 0f, 0f, 0f, h.toFloat(),
-                themeSet.proceduralBgTopArgb, themeSet.proceduralBgBottomArgb, Shader.TileMode.CLAMP
+                bgTop, bgBottom, Shader.TileMode.CLAMP
             )
             this.style = Paint.Style.FILL
         }
-        canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), bgPaint)
+        canvasRef.drawRect(0f, 0f, w.toFloat(), h.toFloat(), bgPaint)
 
-        // Subtle atmospheric halo (softened in Home pre-blur mode)
-        val haloAlpha = if (isHomeMode) 56 else 92
+        // Subtle atmospheric halo (softened in Home pre-blur / Night AMOLED mode, boosted in Charging Surge)
+        val baseHaloAlpha = if (isHomeMode) 56 else 92
+        val haloAlpha = when {
+            fxState.chargingSurge -> (baseHaloAlpha + 48).coerceAtMost(160)
+            fxState.nightAmoled -> (baseHaloAlpha / 2).coerceAtLeast(24)
+            else -> baseHaloAlpha
+        }
         val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(haloAlpha, Color.red(primary), Color.green(primary), Color.blue(primary))
+            this.color = Color.argb(haloAlpha, Color.red(primary), Color.green(primary), Color.blue(primary))
             this.style = Paint.Style.FILL
         }
-        canvas.drawCircle(w * 0.5f, h * 0.52f, w * (if (isHomeMode) 0.48f else 0.38f), glowPaint)
+        canvasRef.drawCircle(w * 0.5f, h * 0.52f, w * (if (isHomeMode) 0.48f else 0.38f), glowPaint)
 
         // 2. Pedestal Ring + Character Silhouette (1.0x on Lock, subjectScale = 0.92x on Home)
         val subjScale = if (isHomeMode) themeSet.homeScreen.subjectScale else 1.0f
         val pedY = h * 0.80f
         val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = primary
+            this.color = primary
             this.style = Paint.Style.STROKE
-            strokeWidth = if (isHomeMode) 3.0f else 4.2f
+            strokeWidth = if (fxState.chargingSurge) 6.2f else if (isHomeMode) 3.0f else 4.2f
         }
         val rx = w * 0.30f * subjScale
         val ry = w * 0.075f * subjScale
-        canvas.drawOval(RectF(w * 0.5f - rx, pedY - ry, w * 0.5f + rx, pedY + ry), ringPaint)
+        canvasRef.drawOval(RectF(w * 0.5f - rx, pedY - ry, w * 0.5f + rx, pedY + ry), ringPaint)
+
+        if (fxState.chargingSurge) {
+            val surgeOuter = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = Color.argb(150, Color.red(accent), Color.green(accent), Color.blue(accent))
+                this.style = Paint.Style.STROKE
+                strokeWidth = 3.2f
+            }
+            canvasRef.drawOval(RectF(w * 0.5f - rx * 1.24f, pedY - ry * 1.32f, w * 0.5f + rx * 1.24f, pedY + ry * 1.32f), surgeOuter)
+            val scanPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.style = Paint.Style.FILL
+                shader = LinearGradient(
+                    0f, h * 0.36f, 0f, pedY,
+                    Color.TRANSPARENT,
+                    Color.argb(96, Color.red(primary), Color.green(primary), Color.blue(primary)),
+                    Shader.TileMode.CLAMP
+                )
+            }
+            canvasRef.drawRect(w * 0.18f, h * 0.36f, w * 0.82f, pedY, scanPaint)
+            val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = primary
+                this.style = Paint.Style.FILL
+            }
+            canvasRef.drawRoundRect(RectF(w * 0.06f, h * 0.955f, w * 0.94f, h * 0.972f), 6f, 6f, barPaint)
+        }
 
         if (themeSet.showCharacterOnStage) {
             val charPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = if (isHomeMode) 0xCC162B46.toInt() else 0xEE183354.toInt()
+                this.color = if (fxState.nightAmoled) 0xEE0B1422.toInt() else if (isHomeMode) 0xCC162B46.toInt() else 0xEE183354.toInt()
                 this.style = Paint.Style.FILL
             }
             val charRim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = primary
+                this.color = primary
                 this.style = Paint.Style.STROKE
-                strokeWidth = 2.4f
+                strokeWidth = if (fxState.chargingSurge) 3.6f else 2.4f
             }
             val headR = w * 0.088f * subjScale
             val headCy = h * 0.42f + (if (isHomeMode) h * 0.03f else 0f)
-            canvas.drawCircle(w * 0.5f, headCy, headR, charPaint)
-            canvas.drawCircle(w * 0.5f, headCy, headR, charRim)
+            canvasRef.drawCircle(w * 0.5f, headCy, headR, charPaint)
+            canvasRef.drawCircle(w * 0.5f, headCy, headR, charRim)
             val bodyRect = RectF(
                 w * 0.5f - w * 0.14f * subjScale,
                 headCy + headR * 1.05f,
                 w * 0.5f + w * 0.14f * subjScale,
                 pedY
             )
-            canvas.drawRoundRect(bodyRect, 24f, 24f, charPaint)
-            canvas.drawRoundRect(bodyRect, 24f, 24f, charRim)
+            canvasRef.drawRoundRect(bodyRect, 24f, 24f, charPaint)
+            canvasRef.drawRoundRect(bodyRect, 24f, 24f, charRim)
+        }
+
+        if (fxState.rainFx) {
+            val rainTint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = 0x260A3658.toInt()
+                this.style = Paint.Style.FILL
+            }
+            canvasRef.drawRect(0f, 0f, w.toFloat(), h.toFloat(), rainTint)
+            val dropPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = 0xAA7CE8FF.toInt()
+                this.style = Paint.Style.STROKE
+                strokeWidth = 2.0f
+                strokeCap = Paint.Cap.ROUND
+            }
+            for (i in 0 until 22) {
+                val sx = ((i * 53 + 17) % 100) / 100f * w
+                val sy = ((i * 37 + 11) % 88) / 100f * h
+                val len = 24f + (i % 4) * 9f
+                canvasRef.drawLine(sx, sy, sx - len * 0.24f, sy + len, dropPaint)
+            }
         }
 
         if (!isHomeMode) {
             // 3A. Lock Screen: Smart Fit Clock Safe Zone Preview
             val clkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = themeSet.sharedTokens.textPrimaryArgb
+                this.color = themeSet.sharedTokens.textPrimaryArgb
                 textSize = w * 0.19f
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 textAlign = Paint.Align.CENTER
             }
             val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = accent
+                this.color = accent
                 textSize = w * 0.042f
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
                 textAlign = Paint.Align.CENTER
             }
-            canvas.drawText("TUE, 22 DEC", w * 0.5f, h * 0.17f, datePaint)
-            canvas.drawText("11:30", w * 0.5f, h * 0.27f, clkPaint)
+            canvasRef.drawText("TUE, 22 DEC", w * 0.5f, h * 0.17f, datePaint)
+            canvasRef.drawText("11:30", w * 0.5f, h * 0.27f, clkPaint)
+            if (fxState.hasAnyFx) {
+                val fxTagPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    this.color = primary
+                    textSize = w * 0.036f
+                    typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+                    textAlign = Paint.Align.CENTER
+                }
+                canvasRef.drawText("FX: ${fxState.badgeLabel()}", w * 0.5f, h * 0.32f, fxTagPaint)
+            }
         } else {
-            // 3B. Home Screen: Frosted 4x2 Widget + White-Outline Squircle Icon Row
-            val widgetRect = RectF(w * 0.08f, h * 0.14f, w * 0.92f, h * 0.34f)
+            // 3B. Home Screen: Frosted 4x2 Widget (with Music Controls) + White-Outline Squircle Icon Row
+            val widgetRect = RectF(w * 0.08f, h * 0.14f, w * 0.92f, h * 0.35f)
             val wFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = glassSurface
+                this.color = glassSurface
                 this.style = Paint.Style.FILL
             }
             val wBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = borderStroke
+                this.color = borderStroke
                 this.style = Paint.Style.STROKE
                 strokeWidth = 2.0f
             }
-            canvas.drawRoundRect(widgetRect, 24f, 24f, wFill)
-            canvas.drawRoundRect(widgetRect, 24f, 24f, wBorder)
+            canvasRef.drawRoundRect(widgetRect, 24f, 24f, wFill)
+            canvasRef.drawRoundRect(widgetRect, 24f, 24f, wBorder)
 
             val wClock = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xFFFFFFFF.toInt()
+                this.color = 0xFFFFFFFF.toInt()
                 textSize = w * 0.085f
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
             }
             val wSub = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = primary
-                textSize = w * 0.036f
+                this.color = primary
+                textSize = w * 0.034f
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             }
-            canvas.drawText("11:30", widgetRect.left + 20f, widgetRect.top + widgetRect.height() * 0.48f, wClock)
-            canvas.drawText("30C • PM18 • NIRA", widgetRect.left + 20f, widgetRect.top + widgetRect.height() * 0.78f, wSub)
+            val wMusic = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = 0xFFEAF7FF.toInt()
+                textSize = w * 0.038f
+                typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+                textAlign = Paint.Align.RIGHT
+            }
+            val subText = when {
+                fxState.chargingSurge -> "⚡ 100% SURGE • NIRA"
+                fxState.rainFx -> "26C RAIN • PM12 • NIRA"
+                fxState.nightAmoled -> "AMOLED NIGHT • NIRA"
+                else -> "30C • PM18 • NIRA"
+            }
+            canvasRef.drawText("11:30", widgetRect.left + 20f, widgetRect.top + widgetRect.height() * 0.45f, wClock)
+            canvasRef.drawText(subText, widgetRect.left + 20f, widgetRect.top + widgetRect.height() * 0.78f, wSub)
+            canvasRef.drawText("⏮  ⏯  ⏭", widgetRect.right - 18f, widgetRect.top + widgetRect.height() * 0.45f, wMusic)
 
             // 4 White-Outline Squircle Icons along lower dock
             val iconSize = w * 0.14f
@@ -530,14 +790,14 @@ object ThemePreviewUiBinder {
             for (i in 0 until 4) {
                 val ix = w * 0.08f + i * (iconSize + gap)
                 val ir = RectF(ix, rowTop, ix + iconSize, rowTop + iconSize)
-                canvas.drawRoundRect(ir, iconSize * 0.28f, iconSize * 0.28f, wFill)
-                canvas.drawRoundRect(ir, iconSize * 0.28f, iconSize * 0.28f, wBorder)
+                canvasRef.drawRoundRect(ir, iconSize * 0.28f, iconSize * 0.28f, wFill)
+                canvasRef.drawRoundRect(ir, iconSize * 0.28f, iconSize * 0.28f, wBorder)
                 val dotP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = if (i == 3) accent else 0xFFFFFFFF.toInt()
+                    this.color = if (i == 3) accent else 0xFFFFFFFF.toInt()
                     this.style = Paint.Style.STROKE
                     strokeWidth = 2.4f
                 }
-                canvas.drawCircle(ir.centerX(), ir.centerY(), iconSize * 0.20f, dotP)
+                canvasRef.drawCircle(ir.centerX(), ir.centerY(), iconSize * 0.20f, dotP)
             }
         }
         return bmp
