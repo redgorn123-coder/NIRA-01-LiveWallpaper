@@ -69,7 +69,7 @@ import kotlin.math.roundToInt
 class MainActivity : Activity(), SurfaceHolder.Callback {
 
     companion object {
-        private const val APP_VERSION_DISPLAY = "V3.5.2 (VC 23)"
+        private const val APP_VERSION_DISPLAY = "V3.5.4 (VC 25)"
         private const val REQ_IMPORT_PATCH_ZIP = 2101
         private const val REQ_IMPORT_LOCAL_VIDEO = 2102
         private const val REQ_GOOGLE_SIGN_IN = 2301
@@ -115,17 +115,23 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private var deviceSupports120Hz: Boolean = false
     private val ioExecutor = Executors.newSingleThreadExecutor()
 
-    // Full-Bleed Live Preview (Exclusive Engine Lifecycle + Singleton MediaCodecLeaseGuard)
+    // Full-Bleed Live Preview (Unified Single-EGL-Surface + Singleton MediaCodecLeaseGuard)
     private var previewSurfaceView: SurfaceView? = null
     private var previewSurfaceHolder: SurfaceHolder? = null
     private var previewStageRenderer: ModularStageRenderer? = null
-    private var previewDirectVideo: DirectVideoWallpaperRenderer? = null
     private var previewGyro: GyroParallaxController? = null
     private var previewEnginePath: PreviewEnginePath = PreviewEnginePath.NONE
     private var previewSurfaceReady = false
     private var previewVideoFallback = false
     private var previewWidth = 1080
     private var previewHeight = 2400
+
+    // V3.5.4 Draft Preview State (decoupled from committed live Home Wallpaper until Apply!)
+    private var draftThemeMode: String = WallpaperPrefs.DEFAULT_THEME_MODE
+    private var draftThemeId: String = ThemeCatalog.THEME_CYBERLAB_25D
+    private var draftShowChar: Boolean = true
+    private var draftVideoHud: Boolean = false
+    private var hasUnappliedThemeDraft: Boolean = false
 
     private var previewParallaxOffset = 0.5f
     private var touchSlopPx = 20f
@@ -303,19 +309,23 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         deviceMaxHz = LtpoFrameRateController.detectMaxSupportedRefreshRateHz(applicationContext)
         deviceSupports120Hz = LtpoFrameRateController.supports120Hz(applicationContext)
 
-        activeCarouselIndex = themeModeToCarouselIndex(WallpaperPrefs.getActiveThemeMode(this))
+        draftThemeMode = WallpaperPrefs.getActiveThemeMode(this)
+        draftThemeId = WallpaperPrefs.getActiveThemeId(this)
+        draftShowChar = WallpaperPrefs.resolveShowCharacterForMode(this, draftThemeMode)
+        draftVideoHud = WallpaperPrefs.isVideoHudOverlayEnabled(this)
+        hasUnappliedThemeDraft = false
+        activeCarouselIndex = themeModeToCarouselIndex(draftThemeMode)
 
         val gyro = GyroParallaxController(applicationContext)
         previewGyro = gyro
-        previewStageRenderer = ModularStageRenderer(applicationContext, isPreviewMode = true).apply {
+        previewStageRenderer = ModularStageRenderer(
+            context = applicationContext,
+            isPreviewMode = true,
+            leaseOwnerTagOverride = "HybridGLPreview"
+        ).apply {
             attachGyroController(gyro)
             setDisplayMaxRefreshRate(deviceMaxHz)
-        }
-        previewDirectVideo = DirectVideoWallpaperRenderer(
-            context = applicationContext,
-            ownerTag = "MainPreview"
-        ).apply {
-            setDisplayMaxRefreshRate(deviceMaxHz)
+            setPreviewOverrides(buildPreviewOverrides())
         }
 
         // Strictly build and attach ALL View / lateinit var references BEFORE enabling UI callbacks or Sticky Broadcasts!
@@ -371,7 +381,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         deviceMaxHz = LtpoFrameRateController.detectMaxSupportedRefreshRateHz(applicationContext)
         deviceSupports120Hz = LtpoFrameRateController.supports120Hz(applicationContext)
         previewStageRenderer?.setDisplayMaxRefreshRate(deviceMaxHz)
-        previewDirectVideo?.setDisplayMaxRefreshRate(deviceMaxHz)
+        if (!hasUnappliedThemeDraft) {
+            draftThemeMode = WallpaperPrefs.getActiveThemeMode(this)
+            draftThemeId = WallpaperPrefs.getActiveThemeId(this)
+            draftShowChar = WallpaperPrefs.resolveShowCharacterForMode(this, draftThemeMode)
+            draftVideoHud = WallpaperPrefs.isVideoHudOverlayEnabled(this)
+            activeCarouselIndex = themeModeToCarouselIndex(draftThemeMode)
+            previewStageRenderer?.setPreviewOverrides(buildPreviewOverrides())
+        }
         if (previewSurfaceReady && activeNavTab == NAV_THEMES) {
             reconcilePreviewEngine(forceRestart = false)
             setPreviewRenderRunning(true)
@@ -388,11 +405,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         mainUiHandler.removeCallbacks(debouncedWallpaperReloadRunnable)
         // Release Preview MediaCodec lease IMMEDIATELY in onPause() before Home Screen Wallpaper becomes visible!
         setPreviewRenderRunning(false)
-        previewDirectVideo?.stopSynchronously()
         previewStageRenderer?.releaseHybridVideoForPause()
-        if (previewEnginePath == PreviewEnginePath.DIRECT_VIDEO) {
-            previewEnginePath = PreviewEnginePath.NONE
-        }
         MediaCodecLeaseGuard.releasePreviewLeases("MAIN_ACTIVITY_PAUSE")
         if (pendingWallpaperSyncOnPause) {
             pendingWallpaperSyncOnPause = false
@@ -426,8 +439,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         previewSurfaceHolder = null
         previewGyro?.stop()
         previewGyro = null
-        previewDirectVideo?.stopSynchronously()
-        previewDirectVideo = null
         previewStageRenderer?.stop()
         previewStageRenderer = null
         previewEnginePath = PreviewEnginePath.NONE
@@ -503,14 +514,26 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         previewSurfaceReady = false
         previewSurfaceHolder = null
         previewGyro?.stop()
-        previewDirectVideo?.stopSynchronously()
         previewStageRenderer?.stop()
         previewEnginePath = PreviewEnginePath.NONE
     }
 
+    private fun buildPreviewOverrides(): PreviewRenderOverrides {
+        return PreviewRenderOverrides(
+            themeMode = draftThemeMode,
+            showCharacter = draftShowChar,
+            videoHudOverlay = draftVideoHud,
+            activeThemeId = draftThemeId
+        )
+    }
+
+    private fun pushDraftToPreviewRenderer() {
+        previewStageRenderer?.setPreviewOverrides(buildPreviewOverrides())
+    }
+
     private fun resolvePreviewVideoFile(): File? {
         if (previewVideoFallback || MediaCodecLeaseGuard.isCircuitTripped()) return null
-        if (WallpaperPrefs.getActiveThemeMode(this) != WallpaperPrefs.THEME_USER_VIDEO) return null
+        if (draftThemeMode != WallpaperPrefs.THEME_USER_VIDEO) return null
         val rel = WallpaperPrefs.getLocalVideoPath(this)
         if (rel.isEmpty()) return null
         return PatchAssetResolver.resolveLocalFile(this, rel)
@@ -519,18 +542,18 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private fun shouldPreviewUseDirectFastPath(): Boolean {
         val f = resolvePreviewVideoFile() ?: return false
         if (!f.isFile || f.length() <= 0L) return false
-        return !WallpaperPrefs.isShowCharacterEnabled(this) && !WallpaperPrefs.isVideoHudOverlayEnabled(this)
+        return !draftShowChar && !draftVideoHud
     }
 
     private fun isHybrid3LayerActive(): Boolean {
-        return WallpaperPrefs.getActiveThemeMode(this) == WallpaperPrefs.THEME_USER_VIDEO &&
+        return draftThemeMode == WallpaperPrefs.THEME_USER_VIDEO &&
             resolvePreviewVideoFile() != null &&
-            (WallpaperPrefs.isShowCharacterEnabled(this) || WallpaperPrefs.isVideoHudOverlayEnabled(this))
+            (draftShowChar || draftVideoHud)
     }
 
     private fun armLkgTrialIfRiskyTransition(reasonTag: String) {
         val mode = WallpaperPrefs.getActiveThemeMode(this)
-        val showChar = WallpaperPrefs.isShowCharacterEnabled(this)
+        val showChar = WallpaperPrefs.resolveShowCharacterForMode(this, mode)
         val hudOv = WallpaperPrefs.isVideoHudOverlayEnabled(this)
         if (mode == WallpaperPrefs.THEME_USER_VIDEO && (showChar || hudOv)) {
             val activeThemeId = WallpaperPrefs.getActiveThemeId(this)
@@ -557,12 +580,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
 
     private fun releasePreviewMediaLeaseBeforePicker() {
         ProcessBootRescueGate.markInProcessPickerHandoff()
+        // Clear foreground flag BEFORE launching Picker so Service/Picker never hits foreground preemption guard
+        MediaCodecLeaseGuard.setMainActivityForeground(false)
         setPreviewRenderRunning(false)
-        previewDirectVideo?.stopSynchronously()
         previewStageRenderer?.releaseHybridVideoForPause()
-        if (previewEnginePath == PreviewEnginePath.DIRECT_VIDEO) {
-            previewEnginePath = PreviewEnginePath.NONE
-        }
         MediaCodecLeaseGuard.releasePreviewLeases("PICKER_HANDOFF")
     }
 
@@ -570,17 +591,20 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val holder = previewSurfaceHolder ?: return
         if (!previewSurfaceReady) return
         val shouldRun = (activeNavTab == NAV_THEMES)
-        val wantDirect = shouldPreviewUseDirectFastPath()
-        val desired = if (wantDirect) PreviewEnginePath.DIRECT_VIDEO else PreviewEnginePath.GL_STAGE
+        val isFastVideo = shouldPreviewUseDirectFastPath()
+        // V3.5.4 Unified Single-EGL-Surface Preview:
+        // Keeps previewSurfaceView 100% EGL-owned (zero EGL<->MediaCodec BLASTBufferQueue collisions,
+        // 100% WYSIWYG Center-Crop parity with Picker & Home).
+        val desired = PreviewEnginePath.GL_STAGE
 
         if (!forceRestart && desired == previewEnginePath) {
-            if (previewEnginePath == PreviewEnginePath.GL_STAGE) {
-                previewStageRenderer?.setForceFallbackMode(previewVideoFallback)
-                previewStageRenderer?.requestPatchHotReload()
-                previewStageRenderer?.setVisible(shouldRun)
-                if (shouldRun) previewGyro?.start(WallpaperPrefs.isGyroParallaxEnabled(this)) else previewGyro?.stop()
-            } else if (previewEnginePath == PreviewEnginePath.DIRECT_VIDEO) {
-                previewDirectVideo?.setVisible(shouldRun)
+            previewStageRenderer?.setForceFallbackMode(previewVideoFallback)
+            previewStageRenderer?.setPreviewOverrides(buildPreviewOverrides())
+            previewStageRenderer?.setVisible(shouldRun)
+            if (shouldRun && !isFastVideo) {
+                previewGyro?.start(WallpaperPrefs.isGyroParallaxEnabled(this))
+            } else {
+                previewGyro?.stop()
             }
             syncCrashlyticsNonPii()
             return
@@ -589,55 +613,40 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         if (previewEnginePath == PreviewEnginePath.GL_STAGE) {
             previewGyro?.stop()
             previewStageRenderer?.stop()
-        } else if (previewEnginePath == PreviewEnginePath.DIRECT_VIDEO) {
-            previewDirectVideo?.stopSynchronously()
         }
         previewEnginePath = PreviewEnginePath.NONE
-
-        if (desired == PreviewEnginePath.DIRECT_VIDEO) {
-            val videoFile = resolvePreviewVideoFile()
-            if (videoFile != null) {
-                previewEnginePath = PreviewEnginePath.DIRECT_VIDEO
-                previewGyro?.stop()
-                previewDirectVideo?.setVisible(shouldRun)
-                previewDirectVideo?.start(holder, videoFile) { reason: String ->
-                    runOnUiThread {
-                        if (!isUiInitialized || isFinishing || isDestroyed) return@runOnUiThread
-                        previewVideoFallback = true
-                        Toast.makeText(this@MainActivity, "วิดีโอสลับเป็น Poster/Shader อัตโนมัติ ($reason)", Toast.LENGTH_SHORT).show()
-                        reconcilePreviewEngine(forceRestart = true)
-                    }
-                }
-                syncCrashlyticsNonPii()
-                return
-            }
-        }
 
         previewEnginePath = PreviewEnginePath.GL_STAGE
         val charId = WallpaperPrefs.getSelectedCharacterId(applicationContext)
         previewStageRenderer?.setForceFallbackMode(previewVideoFallback)
+        previewStageRenderer?.setPreviewOverrides(buildPreviewOverrides())
         previewStageRenderer?.updateBatteryState(
             if (isSimulatingBattery) simBatteryPct else realBatteryPct,
             if (isSimulatingBattery) simCharging else realCharging
         )
         previewStageRenderer?.start(holder, previewWidth, previewHeight, charId)
         previewStageRenderer?.setVisible(shouldRun)
-        if (shouldRun) previewGyro?.start(WallpaperPrefs.isGyroParallaxEnabled(this)) else previewGyro?.stop()
+        if (shouldRun && !isFastVideo) {
+            previewGyro?.start(WallpaperPrefs.isGyroParallaxEnabled(this))
+        } else {
+            previewGyro?.stop()
+        }
         syncCrashlyticsNonPii()
     }
 
     private fun setPreviewRenderRunning(running: Boolean) {
         if (!running) {
             previewGyro?.stop()
-            previewDirectVideo?.setVisible(false)
             previewStageRenderer?.setVisible(false)
             return
         }
-        if (previewEnginePath == PreviewEnginePath.DIRECT_VIDEO) {
-            previewGyro?.stop()
-            previewDirectVideo?.setVisible(true)
-        } else if (previewEnginePath == PreviewEnginePath.GL_STAGE) {
-            previewGyro?.start(WallpaperPrefs.isGyroParallaxEnabled(this))
+        val isFastVideo = shouldPreviewUseDirectFastPath()
+        if (previewEnginePath == PreviewEnginePath.GL_STAGE) {
+            if (isFastVideo) {
+                previewGyro?.stop()
+            } else {
+                previewGyro?.start(WallpaperPrefs.isGyroParallaxEnabled(this))
+            }
             previewStageRenderer?.setVisible(true)
         } else if (previewSurfaceReady) {
             reconcilePreviewEngine(forceRestart = true)
@@ -645,9 +654,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     }
 
     private fun resolveCurrentEnginePathKey(): String = when {
-        previewEnginePath == PreviewEnginePath.DIRECT_VIDEO -> "direct_video_fast_path"
+        shouldPreviewUseDirectFastPath() -> "video_fast_oes_passthrough"
         isHybrid3LayerActive() -> "hybrid_gl_3layer"
-        WallpaperPrefs.getActiveThemeMode(this) == WallpaperPrefs.THEME_LIVE_SHADER -> "live_shader_gl"
+        draftThemeMode == WallpaperPrefs.THEME_LIVE_SHADER -> "live_shader_gl"
         else -> "25d_stage_locked"
     }
 
@@ -1241,13 +1250,23 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     themeSet = themeSet,
                     entitlements = currentEntitlements,
                     onLivePreviewClick = { chosen: ThemeSetManifest ->
-                        chosen.applySharedTokensToLocalPrefs(this@MainActivity)
-                        if (chosen.linkedEngineMode != WallpaperPrefs.THEME_USER_VIDEO) {
-                            WallpaperPrefs.setVideoHudOverlayEnabled(this@MainActivity, false)
-                            if (::videoHudOverlaySwitch.isInitialized) setSwitchCheckedSilently(videoHudOverlaySwitch, false)
+                        draftThemeMode = chosen.linkedEngineMode
+                        draftThemeId = chosen.linkedThemeCatalogId
+                        draftShowChar = if (chosen.linkedEngineMode == WallpaperPrefs.THEME_USER_VIDEO) {
+                            WallpaperPrefs.isVideoShowCharacterEnabled(this@MainActivity)
+                        } else {
+                            chosen.showCharacterOnStage
                         }
-                        if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, chosen.showCharacterOnStage)
+                        draftVideoHud = if (chosen.linkedEngineMode != WallpaperPrefs.THEME_USER_VIDEO) {
+                            false
+                        } else {
+                            WallpaperPrefs.isVideoHudOverlayEnabled(this@MainActivity)
+                        }
+                        hasUnappliedThemeDraft = (draftThemeMode != WallpaperPrefs.getActiveThemeMode(this@MainActivity))
+                        if (::videoHudOverlaySwitch.isInitialized) setSwitchCheckedSilently(videoHudOverlaySwitch, draftVideoHud)
+                        if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, draftShowChar)
                         activeCarouselIndex = themeModeToCarouselIndex(chosen.linkedEngineMode)
+                        pushDraftToPreviewRenderer()
                         reconcilePreviewEngine(forceRestart = false)
                         selectNavTab(NAV_THEMES)
                         refreshAllUi()
@@ -1258,9 +1277,21 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                             WallpaperPrefs.setVideoHudOverlayEnabled(this@MainActivity, false)
                             if (::videoHudOverlaySwitch.isInitialized) setSwitchCheckedSilently(videoHudOverlaySwitch, false)
                         }
+                        WallpaperPrefs.setShowCharacterForMode(
+                            this@MainActivity,
+                            chosen.linkedEngineMode,
+                            chosen.showCharacterOnStage,
+                            syncLegacyKey = true
+                        )
+                        draftThemeMode = chosen.linkedEngineMode
+                        draftThemeId = chosen.linkedThemeCatalogId
+                        draftShowChar = chosen.showCharacterOnStage
+                        draftVideoHud = WallpaperPrefs.isVideoHudOverlayEnabled(this@MainActivity)
+                        hasUnappliedThemeDraft = false
                         if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, chosen.showCharacterOnStage)
                         WallpaperPrefs.setDualSceneEnabled(this@MainActivity, true)
                         activeCarouselIndex = themeModeToCarouselIndex(chosen.linkedEngineMode)
+                        pushDraftToPreviewRenderer()
                         reconcilePreviewEngine(forceRestart = false)
                         notifyWallpaperLocalReload(immediate = true)
                         MusicControlBridge.bindAllCyberDeckMusicControls(this@MainActivity)
@@ -1907,33 +1938,45 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         })
 
         val charRow = makeSwitchRow(
-            "แสดงชั้นตัวละคร (Layer 3 — ซ้อน 2.5D ทับพื้นหลัง/วิดีโอ)",
-            WallpaperPrefs.isShowCharacterEnabled(this)
+            "แสดงชั้นตัวละคร + วงแสง (Layer 3 — ซ้อน 2.5D ทับพื้นหลัง/วิดีโอ)",
+            draftShowChar
         ) { isChecked: Boolean ->
             MediaCodecLeaseGuard.resetCircuitBreaker()
             MediaCodecLeaseGuard.tryRecoverMemoryPressureIfHealthy(applicationContext, forceNow = true)
             previewVideoFallback = false
-            WallpaperPrefs.setShowCharacterEnabled(this@MainActivity, isChecked)
-            armLkgTrialIfRiskyTransition("ToggleShowCharacter")
-            previewStageRenderer?.setShowCharacterLive(isChecked)
+            draftShowChar = isChecked
+            WallpaperPrefs.setShowCharacterForMode(
+                this@MainActivity,
+                draftThemeMode,
+                isChecked,
+                syncLegacyKey = !hasUnappliedThemeDraft
+            )
+            pushDraftToPreviewRenderer()
+            if (!hasUnappliedThemeDraft) {
+                armLkgTrialIfRiskyTransition("ToggleShowCharacter")
+                notifyWallpaperLocalReload()
+            }
             reconcilePreviewEngine(forceRestart = false)
-            notifyWallpaperLocalReload()
             refreshAllUi()
         }
         showCharSwitch = charRow.second
         mixerCard.addView(charRow.first)
 
         val hudRow = makeSwitchRow(
-            "ซ้อนแท่น + HUD แบตบนวิดีโอ (ปิด = Direct Fast Path 0% GL)",
-            WallpaperPrefs.isVideoHudOverlayEnabled(this)
+            "ซ้อน HUD แบตบนวิดีโอ (ปิดพร้อมตัวละคร = Video Fast Path)",
+            draftVideoHud
         ) { isChecked: Boolean ->
             MediaCodecLeaseGuard.resetCircuitBreaker()
             MediaCodecLeaseGuard.tryRecoverMemoryPressureIfHealthy(applicationContext, forceNow = true)
             previewVideoFallback = false
+            draftVideoHud = isChecked
             WallpaperPrefs.setVideoHudOverlayEnabled(this@MainActivity, isChecked)
-            armLkgTrialIfRiskyTransition("ToggleVideoHudOverlay")
+            pushDraftToPreviewRenderer()
+            if (!hasUnappliedThemeDraft) {
+                armLkgTrialIfRiskyTransition("ToggleVideoHudOverlay")
+                notifyWallpaperLocalReload()
+            }
             reconcilePreviewEngine(forceRestart = false)
-            notifyWallpaperLocalReload()
             refreshAllUi()
         }
         videoHudOverlaySwitch = hudRow.second
@@ -2395,41 +2438,42 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val mode = carouselIndexToThemeMode(activeCarouselIndex)
         MediaCodecLeaseGuard.resetCircuitBreaker()
         MediaCodecLeaseGuard.tryRecoverMemoryPressureIfHealthy(applicationContext, forceNow = true)
-        WallpaperPrefs.setActiveThemeMode(this, mode)
         previewVideoFallback = false
-        when (mode) {
-            WallpaperPrefs.THEME_25D_CYBERLAB -> {
-                WallpaperPrefs.setActiveThemeId(this, ThemeCatalog.THEME_CYBERLAB_25D)
-                WallpaperPrefs.setShowCharacterEnabled(this, true)
-                if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, true)
-            }
-            WallpaperPrefs.THEME_LIVE_SHADER -> {
-                WallpaperPrefs.setActiveThemeId(this, ThemeCatalog.THEME_OBSIDIAN_SHADER)
-                WallpaperPrefs.setShowCharacterEnabled(this, false)
-                if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, false)
-            }
-            WallpaperPrefs.THEME_USER_VIDEO -> {
-                WallpaperPrefs.setActiveThemeId(this, ThemeCatalog.THEME_USER_LOCAL_VIDEO)
-                if (!WallpaperPrefs.isVideoHudOverlayEnabled(this)) {
-                    WallpaperPrefs.setShowCharacterEnabled(this, false)
-                    if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, false)
-                }
-                armLkgTrialIfRiskyTransition("SelectUserVideo")
-            }
+        // V3.5.4 Draft Preview Isolation: swiping/tapping cards NEVER mutates live Home Wallpaper
+        // or leaks showCharacter across modes before tapping Apply!
+        draftThemeMode = mode
+        draftThemeId = when (mode) {
+            WallpaperPrefs.THEME_LIVE_SHADER -> ThemeCatalog.THEME_OBSIDIAN_SHADER
+            WallpaperPrefs.THEME_USER_VIDEO -> ThemeCatalog.THEME_USER_LOCAL_VIDEO
+            else -> ThemeCatalog.THEME_CYBERLAB_25D
         }
+        draftShowChar = WallpaperPrefs.resolveShowCharacterForMode(this, mode)
+        draftVideoHud = WallpaperPrefs.isVideoHudOverlayEnabled(this)
+        hasUnappliedThemeDraft = (draftThemeMode != WallpaperPrefs.getActiveThemeMode(this))
+
+        if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, draftShowChar)
+        if (::videoHudOverlaySwitch.isInitialized) setSwitchCheckedSilently(videoHudOverlaySwitch, draftVideoHud)
+
+        pushDraftToPreviewRenderer()
         reconcilePreviewEngine(forceRestart = false)
-        notifyWallpaperLocalReload()
         refreshAllUi()
     }
 
     private fun applySelectedThemeAndOpenPicker() {
         val mode = carouselIndexToThemeMode(activeCarouselIndex)
+        draftThemeMode = mode
         if (mode == WallpaperPrefs.THEME_USER_VIDEO && resolvePreviewVideoFile() == null) {
             Toast.makeText(this, "กรุณาเลือกไฟล์วิดีโอจากเครื่อง (.mp4/.webm) ก่อนใช้งานโหมดวิดีโอ", Toast.LENGTH_SHORT).show()
             openLocalVideoPickerSaf()
             return
         }
+        // Commit draft state to live WallpaperPrefs strictly upon explicit Apply!
         WallpaperPrefs.setActiveThemeMode(this, mode)
+        WallpaperPrefs.setActiveThemeId(this, draftThemeId)
+        WallpaperPrefs.setShowCharacterForMode(this, mode, draftShowChar, syncLegacyKey = true)
+        WallpaperPrefs.setVideoHudOverlayEnabled(this, draftVideoHud)
+        hasUnappliedThemeDraft = false
+        pushDraftToPreviewRenderer()
         armLkgTrialIfRiskyTransition("ApplyThemeToWallpaper")
         notifyWallpaperLocalReload(immediate = true)
         val sess = currentSession ?: firebaseAuthProvider.currentState()
@@ -2734,21 +2778,30 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     }
                     MediaCodecLeaseGuard.resetCircuitBreaker()
                     previewVideoFallback = false
+                    val targetMode = item.toThemeModePref()
+                    val targetShowChar = if (targetMode == WallpaperPrefs.THEME_USER_VIDEO) {
+                        WallpaperPrefs.isVideoShowCharacterEnabled(this@MainActivity)
+                    } else {
+                        item.engineMode == ThemeBundleManifest.MODE_STAGE_25D || item.engineMode == ThemeBundleManifest.MODE_HYBRID_GL
+                    }
                     WallpaperPrefs.setActiveThemeId(this@MainActivity, item.themeId)
-                    WallpaperPrefs.setActiveThemeMode(this@MainActivity, item.toThemeModePref())
+                    WallpaperPrefs.setActiveThemeMode(this@MainActivity, targetMode)
                     WallpaperPrefs.setColorDriveMode(this@MainActivity, item.colorDriveDefault)
                     WallpaperPrefs.setSelectedCharacterId(this@MainActivity, item.characterId)
-                    activeCarouselIndex = themeModeToCarouselIndex(item.toThemeModePref())
-                    WallpaperPrefs.setShowCharacterEnabled(
-                        this@MainActivity,
-                        item.engineMode == ThemeBundleManifest.MODE_STAGE_25D || item.engineMode == ThemeBundleManifest.MODE_HYBRID_GL
-                    )
-                    if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, WallpaperPrefs.isShowCharacterEnabled(this@MainActivity))
+                    WallpaperPrefs.setShowCharacterForMode(this@MainActivity, targetMode, targetShowChar, syncLegacyKey = true)
+                    draftThemeMode = targetMode
+                    draftThemeId = item.themeId
+                    draftShowChar = targetShowChar
+                    draftVideoHud = WallpaperPrefs.isVideoHudOverlayEnabled(this@MainActivity)
+                    hasUnappliedThemeDraft = false
+                    activeCarouselIndex = themeModeToCarouselIndex(targetMode)
+                    if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, draftShowChar)
                     if (item.themeId == ThemeCatalog.THEME_ROYAL_GOLD_25D) {
                         WallpaperPrefs.setLocalStylePreset(this@MainActivity, "royal_gold_25d")
                     } else {
                         WallpaperPrefs.setLocalStylePreset(this@MainActivity, "cyber_lab_25d")
                     }
+                    pushDraftToPreviewRenderer()
                     armLkgTrialIfRiskyTransition("SelectThemeCatalog:${item.themeId}")
                     reconcilePreviewEngine(forceRestart = false)
                     notifyWallpaperLocalReload()
@@ -2778,12 +2831,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             !::themeVideoActionRow.isInitialized || !::localVideoStatusText.isInitialized
         ) return
         themeCarouselRow.removeAllViews()
-        val hasVideo = resolvePreviewVideoFile() != null
+        val hasVideo = WallpaperPrefs.getLocalVideoPath(this).isNotEmpty() &&
+            PatchAssetResolver.resolveLocalFile(this, WallpaperPrefs.getLocalVideoPath(this)) != null
         val isDirectPath = shouldPreviewUseDirectFastPath()
         val cards = listOf(
             Triple(0, "NIRA 2.5D", "Stage-Locked • 60 Ticks"),
             Triple(1, "Live Shader", "Obsidian Recess • AO"),
-            Triple(2, "วิดีโอจากเครื่อง", if (hasVideo) (if (isDirectPath) "Direct Fast Path" else "Hybrid GL 3-Layer") else "นำเข้าฟรี .mp4/.webm")
+            Triple(2, "วิดีโอจากเครื่อง", if (hasVideo) (if (isDirectPath) "Video Fast Path" else "Hybrid GL 3-Layer") else "นำเข้าฟรี .mp4/.webm")
         )
         val accent = activeAccentColor()
         btnUseThemeNow.background = makeGlassDrawable(accent, accent, 14)
@@ -2822,7 +2876,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         themeVideoActionRow.visibility = if (activeCarouselIndex == 2) View.VISIBLE else View.GONE
         val videoRel = WallpaperPrefs.getLocalVideoPath(this)
         localVideoStatusText.text = if (hasVideo) {
-            val modeTag = if (isDirectPath) "Direct Fast Path (0% OpenGL)" else "Hybrid GL 3-Layer (LKG Protected)"
+            val modeTag = if (isDirectPath) "Video Fast Path (Frame-Driven OES)" else "Hybrid GL 3-Layer (LKG Protected)"
             "วิดีโอปัจจุบัน: $videoRel • โหมด: $modeTag"
         } else {
             "ยังไม่ได้นำเข้าวิดีโอส่วนตัว (นำเข้า .mp4 / .webm ฟรีสูงสุด 50 MB ผ่าน SAF)"
@@ -2890,17 +2944,22 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         WallpaperPrefs.setLocalStylePreset(this, presetKey)
         WallpaperPrefs.setActiveThemeMode(this, WallpaperPrefs.THEME_25D_CYBERLAB)
         activeCarouselIndex = 0
-        WallpaperPrefs.setShowCharacterEnabled(this, true)
+        WallpaperPrefs.setShowCharacterForMode(this, WallpaperPrefs.THEME_25D_CYBERLAB, true, syncLegacyKey = true)
+        draftThemeMode = WallpaperPrefs.THEME_25D_CYBERLAB
+        draftShowChar = true
+        hasUnappliedThemeDraft = false
         if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, true)
         when (presetKey) {
             "cyber_lab_25d" -> {
                 WallpaperPrefs.setActiveThemeId(this, ThemeCatalog.THEME_CYBERLAB_25D)
+                draftThemeId = ThemeCatalog.THEME_CYBERLAB_25D
                 WallpaperPrefs.setStageRingDim(this, 0.00f)
                 WallpaperPrefs.setAmoledDimEnabled(this, false)
                 WallpaperPrefs.setLocalFpsProfile(this, WallpaperPrefs.FPS_AUTO)
             }
             "royal_gold_25d" -> {
                 WallpaperPrefs.setActiveThemeId(this, ThemeCatalog.THEME_ROYAL_GOLD_25D)
+                draftThemeId = ThemeCatalog.THEME_ROYAL_GOLD_25D
                 WallpaperPrefs.setStageRingDim(this, 0.00f)
                 WallpaperPrefs.setAmoledDimEnabled(this, false)
             }
@@ -2918,6 +2977,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 previewStageRenderer?.triggerUnlockGreetingNow()
             }
         }
+        pushDraftToPreviewRenderer()
         reconcilePreviewEngine(forceRestart = false)
         notifyWallpaperLocalReload()
         val sess = currentSession ?: firebaseAuthProvider.currentState()
@@ -3131,13 +3191,22 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     if (idx > 0) marginStart = dp(6)
                 }
                 setOnClickListener {
-                    WallpaperPrefs.setShowCharacterEnabled(this@MainActivity, true)
+                    draftShowChar = true
+                    WallpaperPrefs.setShowCharacterForMode(
+                        this@MainActivity,
+                        draftThemeMode,
+                        true,
+                        syncLegacyKey = !hasUnappliedThemeDraft
+                    )
                     if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, true)
                     WallpaperPrefs.setSelectedCharacterId(this@MainActivity, skin.id)
-                    armLkgTrialIfRiskyTransition("SelectSkin:${skin.id}")
+                    pushDraftToPreviewRenderer()
+                    if (!hasUnappliedThemeDraft) {
+                        armLkgTrialIfRiskyTransition("SelectSkin:${skin.id}")
+                        notifyWallpaperLocalReload()
+                    }
                     reconcilePreviewEngine(forceRestart = false)
                     previewStageRenderer?.requestCharacterReload(skin.id)
-                    notifyWallpaperLocalReload()
                     val sess = currentSession ?: firebaseAuthProvider.currentState()
                     if (sess.mode == AuthMode.ONLINE) CloudVaultRepository.pushCurrentSlotsIfSignedIn(this@MainActivity, sess)
                     refreshAllUi()
@@ -3412,14 +3481,19 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     MediaCodecLeaseGuard.tryRecoverMemoryPressureIfHealthy(applicationContext, forceNow = true)
                     activeCarouselIndex = 2
                     previewVideoFallback = false
-                    WallpaperPrefs.setActiveThemeId(this@MainActivity, ThemeCatalog.THEME_USER_LOCAL_VIDEO)
-                    if (!WallpaperPrefs.isVideoHudOverlayEnabled(this@MainActivity)) {
-                        WallpaperPrefs.setShowCharacterEnabled(this@MainActivity, false)
-                        if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, false)
+                    draftThemeMode = WallpaperPrefs.THEME_USER_VIDEO
+                    draftThemeId = ThemeCatalog.THEME_USER_LOCAL_VIDEO
+                    draftShowChar = WallpaperPrefs.isVideoShowCharacterEnabled(this@MainActivity)
+                    draftVideoHud = WallpaperPrefs.isVideoHudOverlayEnabled(this@MainActivity)
+                    hasUnappliedThemeDraft = (WallpaperPrefs.getActiveThemeMode(this@MainActivity) != WallpaperPrefs.THEME_USER_VIDEO)
+                    if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, draftShowChar)
+                    if (::videoHudOverlaySwitch.isInitialized) setSwitchCheckedSilently(videoHudOverlaySwitch, draftVideoHud)
+                    pushDraftToPreviewRenderer()
+                    if (!hasUnappliedThemeDraft) {
+                        armLkgTrialIfRiskyTransition("ImportLocalVideoSaf")
+                        notifyWallpaperLocalReload()
                     }
-                    armLkgTrialIfRiskyTransition("ImportLocalVideoSaf")
                     reconcilePreviewEngine(forceRestart = true)
-                    notifyWallpaperLocalReload()
                     refreshAllUi()
                 }
                 Toast.makeText(this@MainActivity, result.message, Toast.LENGTH_LONG).show()
@@ -3438,9 +3512,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 patchStatusText.text = result.message
                 MediaCodecLeaseGuard.resetCircuitBreaker()
                 WallpaperPrefs.setLocalVideoPath(this@MainActivity, "", "")
+                WallpaperPrefs.setLocalVideoMetadata(this@MainActivity, VideoMetadataSnapshot())
                 WallpaperPrefs.setActiveThemeMode(this@MainActivity, WallpaperPrefs.THEME_25D_CYBERLAB)
                 WallpaperPrefs.setActiveThemeId(this@MainActivity, ThemeCatalog.THEME_CYBERLAB_25D)
+                WallpaperPrefs.setShowCharacterForMode(this@MainActivity, WallpaperPrefs.THEME_25D_CYBERLAB, true, syncLegacyKey = true)
+                draftThemeMode = WallpaperPrefs.THEME_25D_CYBERLAB
+                draftThemeId = ThemeCatalog.THEME_CYBERLAB_25D
+                draftShowChar = true
+                draftVideoHud = false
+                hasUnappliedThemeDraft = false
                 activeCarouselIndex = 0
+                pushDraftToPreviewRenderer()
                 reconcilePreviewEngine(forceRestart = true)
                 refreshAllUi()
                 Toast.makeText(this@MainActivity, result.message, Toast.LENGTH_LONG).show()
@@ -3456,7 +3538,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         vaultCacheHeaderText.text = "แคชโมดูลใน nira_vault (${modules.size} โมดูล | รวม ${totalKb} KB):"
         if (modules.isEmpty()) {
             vaultCacheContainer.addView(TextView(this).apply {
-                text = "• ยังไม่มีแคชโมดูลเสริม (กำลังใช้สินทรัพย์โรงงาน Bundled V3.5.0)"
+                text = "• ยังไม่มีแคชโมดูลเสริม (กำลังใช้สินทรัพย์โรงงาน Bundled V3.5.4)"
                 setTextColor(0xFF728CA8.toInt())
                 textSize = 11f
             })
@@ -3502,6 +3584,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     val res = PatchManager.deleteSingleVaultModule(this@MainActivity, mod.slotDir, mod.itemId)
                     if (mod.relativeKey == "videos/user_local") {
                         WallpaperPrefs.setLocalVideoPath(this@MainActivity, "", "")
+                        WallpaperPrefs.setLocalVideoMetadata(this@MainActivity, VideoMetadataSnapshot())
                     }
                     reconcilePreviewEngine(forceRestart = true)
                     refreshAllUi()
@@ -3517,7 +3600,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val stagePath = WallpaperPrefs.getSelectedStageAsset(this)
         val stageOk = CharacterRegistry.hasAssetFile(this, stagePath)
         val selected = CharacterRegistry.getCharacter(this, WallpaperPrefs.getSelectedCharacterId(this))
-        val showChar = WallpaperPrefs.isShowCharacterEnabled(this)
+        val showChar = draftShowChar
         val patchSummary = PatchAssetResolver.getActivePatchSummary(this)
         val vaultMods = PatchAssetResolver.listVaultModules(this).size
         val patchKb = PatchAssetResolver.getTotalVaultBytes(this) / 1024L
@@ -3537,8 +3620,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val bevelFmt = String.format(Locale.US, "%.2f", stageMan.bevelShadowStrength)
 
         val enginePathStr = when {
-            previewEnginePath == PreviewEnginePath.DIRECT_VIDEO -> "DirectFastPath (Media3 HW • 0% GL)"
-            isHybrid3LayerActive() -> "HybridGL+VideoOES (3-Layer • <=7 TexUnits)"
+            shouldPreviewUseDirectFastPath() -> "VideoFastOES (FrameDriven • Unit7 • 0% Timer)"
+            isHybrid3LayerActive() -> "HybridGL+VideoOES (3-Layer • Unit7 OES + 0..6 2D <=8)"
             else -> "2.5D Everyday (GLES 2.0 • Flavor=${BuildConfig.ENGINE_FLAVOR})"
         }
 

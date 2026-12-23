@@ -53,13 +53,13 @@ class NiraWallpaperService : WallpaperService() {
 
     inner class NiraStageEngine : Engine() {
         private var stageRenderer: ModularStageRenderer? = null
-        private var directVideoRenderer: DirectVideoWallpaperRenderer? = null
         private var gyroController: GyroParallaxController? = null
         private var audioDeviceTrigger: AudioDeviceTrigger? = null
         private var thermalListenerRegistered = false
         private var thermalStatusListener: PowerManager.OnThermalStatusChangedListener? = null
 
         private var activePath: ActiveEnginePath = ActiveEnginePath.NONE
+        private var engineLeaseTag: String = "HybridGLService"
         private var lastMaterialYouNotifyMs: Long = 0L
         private var lastNotifiedPrimaryArgb: Int = 0
         private var currentSurfaceHolder: SurfaceHolder? = null
@@ -73,29 +73,23 @@ class NiraWallpaperService : WallpaperService() {
         private var engineVisible = false
 
         private val leaseReleasedListener: (String, String) -> Unit = { releasedOwner: String, _: String ->
-            if (engineAlive && engineVisible && MediaCodecLeaseGuard.isPreviewOwnerTag(releasedOwner)) {
+            val isRelevantRelease = (releasedOwner != engineLeaseTag) && (
+                MediaCodecLeaseGuard.isPreviewOwnerTag(releasedOwner) ||
+                    releasedOwner == "PickerGL" ||
+                    releasedOwner == "PickerDirect" ||
+                    releasedOwner == "WallpaperService"
+                )
+            if (engineAlive && engineVisible && isRelevantRelease) {
                 mainHandler.post {
                     if (!engineAlive || !engineVisible) return@post
+                    // Live Home Engine reclaims MediaCodec immediately once MainActivity Preview or Picker releases!
+                    if (!isPreview && MediaCodecLeaseGuard.isMainActivityForeground()) {
+                        return@post
+                    }
                     videoFallbackTriggered = false
                     MediaCodecLeaseGuard.tryRecoverMemoryPressureIfHealthy(applicationContext, forceNow = false)
-                    if (activePath == ActiveEnginePath.DIRECT_VIDEO_FAST_PATH) {
-                        val holder = currentSurfaceHolder
-                        val videoFile = resolveDesiredVideoFile()
-                        if (holder != null && videoFile != null) {
-                            directVideoRenderer?.ensurePlaybackHeartbeat(holder, videoFile) { reason: String ->
-                                mainHandler.post {
-                                    WallpaperPrefs.setLastEngineDiag(applicationContext, "DirectFallback->$reason")
-                                    videoFallbackTriggered = true
-                                    reconcileEnginePath(forceRestart = true)
-                                }
-                            }
-                        } else {
-                            reconcileEnginePath(forceRestart = true)
-                        }
-                    } else {
-                        reconcileEnginePath(forceRestart = false)
-                        stageRenderer?.reacquireHybridVideoIfNeeded()
-                    }
+                    reconcileEnginePath(forceRestart = false)
+                    stageRenderer?.reacquireHybridVideoIfNeeded()
                 }
             }
         }
@@ -145,7 +139,7 @@ class NiraWallpaperService : WallpaperService() {
                     return
                 }
                 lastUnlockGreetingMs = now
-                if (activePath == ActiveEnginePath.GL_STAGE_OR_HYBRID) {
+                if (activePath == ActiveEnginePath.GL_STAGE_OR_HYBRID && !isVideoFastPassthroughDesired()) {
                     stageRenderer?.triggerUnlockGreetingNow()
                 }
             }
@@ -158,7 +152,7 @@ class NiraWallpaperService : WallpaperService() {
                     maybeNotifyMaterialYouColors(force = true)
                     SmartDockStateManager.updateAllWidgets(applicationContext)
                     // Foreground Isolation: never collide with MainActivity Preview while wallpaper is hidden!
-                    if (engineVisible && !MediaCodecLeaseGuard.isMainActivityForeground()) {
+                    if (engineVisible && (!MediaCodecLeaseGuard.isMainActivityForeground() || isPreview)) {
                         reconcileEnginePath(forceRestart = false)
                     } else {
                         pendingReloadOnVisible = true
@@ -179,7 +173,6 @@ class NiraWallpaperService : WallpaperService() {
                     batteryPercent = pct
                     batteryCharging = chg
                     stageRenderer?.updateBatteryState(pct, chg)
-                    syncDirectVideoPowerGuard()
                     maybeNotifyMaterialYouColors(force = false)
                     SmartDockStateManager.notifyBatteryEventIfThresholdCrossed(applicationContext, pct, chg, force = true)
                     try { MusicControlBridge.bindAllCyberDeckMusicControls(applicationContext) } catch (_: Throwable) {}
@@ -190,7 +183,7 @@ class NiraWallpaperService : WallpaperService() {
         private val testGreetingReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 if (intent?.action == WallpaperPrefs.ACTION_TEST_UNLOCK_GREETING) {
-                    if (activePath == ActiveEnginePath.GL_STAGE_OR_HYBRID) {
+                    if (activePath == ActiveEnginePath.GL_STAGE_OR_HYBRID && !isVideoFastPassthroughDesired()) {
                         stageRenderer?.triggerUnlockGreetingNow()
                     }
                 }
@@ -201,7 +194,7 @@ class NiraWallpaperService : WallpaperService() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 if (!engineAlive) return
                 // Zero Screen-Off Wakeup: only refresh Depth Clock & Smart Dock when screen is visible!
-                if (engineVisible && activePath == ActiveEnginePath.GL_STAGE_OR_HYBRID) {
+                if (engineVisible && activePath == ActiveEnginePath.GL_STAGE_OR_HYBRID && !isVideoFastPassthroughDesired()) {
                     stageRenderer?.notifyTimeMinuteTick()
                 }
             }
@@ -227,19 +220,19 @@ class NiraWallpaperService : WallpaperService() {
 
             val maxHz = LtpoFrameRateController.detectMaxSupportedRefreshRateHz(applicationContext)
             val detectedRole = DualSceneController.detectEngineRole(this)
-            stageRenderer = ModularStageRenderer(applicationContext, isPreviewMode = isPreview).apply {
+            // Distinct lease owner tags prevent Picker teardown from ever killing Home's active player!
+            engineLeaseTag = if (isPreview) "PickerGL" else "HybridGLService"
+            stageRenderer = ModularStageRenderer(
+                context = applicationContext,
+                isPreviewMode = isPreview,
+                leaseOwnerTagOverride = engineLeaseTag
+            ).apply {
                 attachGyroController(gyro)
                 setDisplayMaxRefreshRate(maxHz)
                 setEngineRoleHint(detectedRole)
             }
-            directVideoRenderer = DirectVideoWallpaperRenderer(
-                context = applicationContext,
-                ownerTag = "WallpaperService"
-            ).apply {
-                setDisplayMaxRefreshRate(maxHz)
-            }
             audioDeviceTrigger = AudioDeviceTrigger(applicationContext) { label: String, connected: Boolean ->
-                if (engineVisible && activePath == ActiveEnginePath.GL_STAGE_OR_HYBRID) {
+                if (engineVisible && activePath == ActiveEnginePath.GL_STAGE_OR_HYBRID && !isVideoFastPassthroughDesired()) {
                     stageRenderer?.triggerAudioDevicePulse(label, connected)
                 }
             }
@@ -270,7 +263,6 @@ class NiraWallpaperService : WallpaperService() {
             surfH = height.coerceAtLeast(1)
             val maxHz = LtpoFrameRateController.detectMaxSupportedRefreshRateHz(applicationContext)
             stageRenderer?.setDisplayMaxRefreshRate(maxHz)
-            directVideoRenderer?.setDisplayMaxRefreshRate(maxHz)
             if (activePath == ActiveEnginePath.GL_STAGE_OR_HYBRID) {
                 stageRenderer?.onSurfaceChanged(surfW, surfH)
             }
@@ -282,7 +274,6 @@ class NiraWallpaperService : WallpaperService() {
             if (visible) {
                 val maxHz = LtpoFrameRateController.detectMaxSupportedRefreshRateHz(applicationContext)
                 stageRenderer?.setDisplayMaxRefreshRate(maxHz)
-                directVideoRenderer?.setDisplayMaxRefreshRate(maxHz)
                 val lockedNow = DualSceneController.isDeviceLockedNow(applicationContext)
                 stageRenderer?.setKeyguardLockedLive(lockedNow)
                 MediaCodecLeaseGuard.tryRecoverMemoryPressureIfHealthy(applicationContext, forceNow = false)
@@ -290,29 +281,26 @@ class NiraWallpaperService : WallpaperService() {
                 pollBatteryPropertyCapacity()
                 pendingReloadOnVisible = false
                 reconcileEnginePath(forceRestart = false)
-                audioDeviceTrigger?.start(WallpaperPrefs.isAudioTriggerEnabled(applicationContext))
-                maybeNotifyMaterialYouColors(force = false)
-                if (activePath == ActiveEnginePath.DIRECT_VIDEO_FAST_PATH) {
+                val isFastVideo = isVideoFastPassthroughDesired()
+                if (isFastVideo) {
+                    audioDeviceTrigger?.stop()
                     gyroController?.stop()
-                    directVideoRenderer?.setVisible(true)
-                    directVideoRenderer?.ensurePlaybackHeartbeat(currentSurfaceHolder, resolveDesiredVideoFile()) { reason: String ->
-                        mainHandler.post {
-                            WallpaperPrefs.setLastEngineDiag(applicationContext, "DirectFallback->$reason")
-                            videoFallbackTriggered = true
-                            reconcileEnginePath(forceRestart = true)
-                        }
-                    }
                 } else {
+                    audioDeviceTrigger?.start(WallpaperPrefs.isAudioTriggerEnabled(applicationContext))
                     gyroController?.start(WallpaperPrefs.isGyroParallaxEnabled(applicationContext))
-                    stageRenderer?.setVisible(true)
-                    stageRenderer?.reacquireHybridVideoIfNeeded()
                 }
+                maybeNotifyMaterialYouColors(force = false)
+                stageRenderer?.setVisible(true)
+                stageRenderer?.reacquireHybridVideoIfNeeded()
             } else {
                 // Strict Zero-CPU / Zero-FPS / Zero-Sensor / Zero-AudioCallback cutoff on screen off + Piggyback Auto-Clean!
                 audioDeviceTrigger?.stop()
                 gyroController?.stop()
-                directVideoRenderer?.setVisible(false)
                 stageRenderer?.setVisible(false)
+                // Picker preview immediately yields its MediaCodec lease on hide so Home resumes seamlessly!
+                if (isPreview) {
+                    stageRenderer?.releaseHybridVideoForPause()
+                }
                 SmartCacheCleaner.runPiggybackCleanupIfDue(applicationContext, forceNow = false)
             }
             updateChargingPollerState()
@@ -327,7 +315,7 @@ class NiraWallpaperService : WallpaperService() {
             yPixelOffset: Int
         ) {
             super.onOffsetsChanged(xOffset, yOffset, xOffsetStep, yOffsetStep, xPixelOffset, yPixelOffset)
-            if (activePath == ActiveEnginePath.GL_STAGE_OR_HYBRID) {
+            if (activePath == ActiveEnginePath.GL_STAGE_OR_HYBRID && !isVideoFastPassthroughDesired()) {
                 stageRenderer?.onWallpaperOffset(xOffset)
             }
         }
@@ -335,6 +323,7 @@ class NiraWallpaperService : WallpaperService() {
         override fun onTouchEvent(event: MotionEvent?) {
             super.onTouchEvent(event)
             if (event == null || !engineVisible || activePath != ActiveEnginePath.GL_STAGE_OR_HYBRID) return
+            if (isVideoFastPassthroughDesired()) return
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     touchDownX = event.x
@@ -367,7 +356,10 @@ class NiraWallpaperService : WallpaperService() {
             extras: Bundle?,
             resultRequested: Boolean
         ): Bundle? {
-            if (action == WallpaperManager.COMMAND_TAP && activePath == ActiveEnginePath.GL_STAGE_OR_HYBRID) {
+            if (action == WallpaperManager.COMMAND_TAP &&
+                activePath == ActiveEnginePath.GL_STAGE_OR_HYBRID &&
+                !isVideoFastPassthroughDesired()
+            ) {
                 dispatchDebouncedTap(x, y)
             }
             return super.onCommand(action, x, y, z, extras, resultRequested)
@@ -387,7 +379,6 @@ class NiraWallpaperService : WallpaperService() {
             stopChargingPoller()
             audioDeviceTrigger?.stop()
             gyroController?.stop()
-            directVideoRenderer?.stopSynchronously()
             stageRenderer?.stop()
             activePath = ActiveEnginePath.NONE
         }
@@ -405,8 +396,6 @@ class NiraWallpaperService : WallpaperService() {
             gyroController?.stop()
             gyroController = null
             unregisterOfflineReceiversSafe()
-            directVideoRenderer?.stopSynchronously()
-            directVideoRenderer = null
             stageRenderer?.stop()
             stageRenderer = null
             activePath = ActiveEnginePath.NONE
@@ -421,64 +410,40 @@ class NiraWallpaperService : WallpaperService() {
             return PatchAssetResolver.resolveLocalFile(applicationContext, rel)
         }
 
-        private fun shouldUseDirectFastPath(): Boolean {
-            val videoFile = resolveDesiredVideoFile() ?: return false
-            if (!videoFile.isFile || videoFile.length() <= 0L) return false
-            val showChar = WallpaperPrefs.isShowCharacterEnabled(applicationContext)
+        private fun isVideoFastPassthroughDesired(): Boolean {
+            val mode = WallpaperPrefs.getActiveThemeMode(applicationContext)
+            if (mode != WallpaperPrefs.THEME_USER_VIDEO) return false
+            val showChar = WallpaperPrefs.resolveShowCharacterForMode(applicationContext, mode)
             val showHud = WallpaperPrefs.isVideoHudOverlayEnabled(applicationContext)
             return !showChar && !showHud
         }
 
         private fun reconcileEnginePath(forceRestart: Boolean) {
             val holder = currentSurfaceHolder ?: return
-            val wantDirect = shouldUseDirectFastPath()
-            val desiredPath = if (wantDirect) {
-                ActiveEnginePath.DIRECT_VIDEO_FAST_PATH
-            } else {
-                ActiveEnginePath.GL_STAGE_OR_HYBRID
-            }
+            val isFastVideo = isVideoFastPassthroughDesired()
+            // V3.5.4 Unified Single-EGL-Surface Architecture:
+            // Keep WallpaperService.Engine's single SurfaceHolder 100% EGL-owned across all modes
+            // (eliminates Android 15-17 EGL<->MediaCodec BLASTBufferQueue collisions permanently).
+            val desiredPath = ActiveEnginePath.GL_STAGE_OR_HYBRID
 
             if (!forceRestart && desiredPath == activePath) {
-                if (activePath == ActiveEnginePath.GL_STAGE_OR_HYBRID) {
-                    stageRenderer?.setForceFallbackMode(videoFallbackTriggered)
-                    stageRenderer?.requestPatchHotReload()
-                    if (engineVisible) {
+                stageRenderer?.setForceFallbackMode(videoFallbackTriggered)
+                stageRenderer?.requestPatchHotReload()
+                if (engineVisible) {
+                    if (isFastVideo) {
+                        gyroController?.stop()
+                    } else {
                         gyroController?.start(WallpaperPrefs.isGyroParallaxEnabled(applicationContext))
                     }
-                } else if (activePath == ActiveEnginePath.DIRECT_VIDEO_FAST_PATH) {
-                    syncDirectVideoPowerGuard()
                 }
                 return
             }
 
-            // Step 1: Strictly tear down outgoing engine synchronously
             if (activePath == ActiveEnginePath.GL_STAGE_OR_HYBRID) {
                 gyroController?.stop()
                 stageRenderer?.stop()
-            } else if (activePath == ActiveEnginePath.DIRECT_VIDEO_FAST_PATH) {
-                directVideoRenderer?.stopSynchronously()
             }
             activePath = ActiveEnginePath.NONE
-
-            // Step 2: Start incoming engine cleanly on the detached SurfaceHolder
-            if (desiredPath == ActiveEnginePath.DIRECT_VIDEO_FAST_PATH) {
-                val videoFile = resolveDesiredVideoFile()
-                if (videoFile != null) {
-                    activePath = ActiveEnginePath.DIRECT_VIDEO_FAST_PATH
-                    gyroController?.stop()
-                    syncDirectVideoPowerGuard()
-                    directVideoRenderer?.setVisible(engineVisible)
-                    directVideoRenderer?.start(holder, videoFile) { reason: String ->
-                        mainHandler.post {
-                            WallpaperPrefs.setLastEngineDiag(applicationContext, "DirectFallback->$reason")
-                            videoFallbackTriggered = true
-                            reconcileEnginePath(forceRestart = true)
-                        }
-                    }
-                    WallpaperPrefs.setLastEngineDiag(applicationContext, "DirectFastPath (HW Video • 0% GL)")
-                    return
-                }
-            }
 
             activePath = ActiveEnginePath.GL_STAGE_OR_HYBRID
             val charId = WallpaperPrefs.getSelectedCharacterId(applicationContext)
@@ -486,8 +451,10 @@ class NiraWallpaperService : WallpaperService() {
             stageRenderer?.updateBatteryState(batteryPercent, batteryCharging)
             stageRenderer?.start(holder, surfW, surfH, charId)
             stageRenderer?.setVisible(engineVisible)
-            if (engineVisible) {
+            if (engineVisible && !isFastVideo) {
                 gyroController?.start(WallpaperPrefs.isGyroParallaxEnabled(applicationContext))
+            } else {
+                gyroController?.stop()
             }
         }
 
@@ -501,7 +468,6 @@ class NiraWallpaperService : WallpaperService() {
                     if (severe) {
                         stageRenderer?.downgradeHybridToSafeStageNow("ThermalSevere")
                     }
-                    syncDirectVideoPowerGuard()
                 }
                 pm.addThermalStatusListener(listener)
                 thermalStatusListener = listener
@@ -523,20 +489,6 @@ class NiraWallpaperService : WallpaperService() {
             }
         }
 
-        private fun syncDirectVideoPowerGuard() {
-            val thermal = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                try {
-                    (powerManager?.currentThermalStatus ?: PowerManager.THERMAL_STATUS_NONE) >= PowerManager.THERMAL_STATUS_MODERATE
-                } catch (_: Throwable) {
-                    false
-                }
-            } else {
-                false
-            }
-            val lowBat = batteryPercent < 20 && !batteryCharging
-            directVideoRenderer?.updatePowerGuardState(thermal, lowBat)
-        }
-
         private fun updateChargingPollerState() {
             mainHandler.removeCallbacks(chargingPollRunnable)
             if (engineVisible && batteryCharging) {
@@ -555,7 +507,6 @@ class NiraWallpaperService : WallpaperService() {
                 if (cap in 0..100 && cap != batteryPercent) {
                     batteryPercent = cap
                     stageRenderer?.updateBatteryState(batteryPercent, batteryCharging)
-                    syncDirectVideoPowerGuard()
                 }
             } catch (_: Exception) {
             }
@@ -625,7 +576,6 @@ class NiraWallpaperService : WallpaperService() {
             batteryPercent = pct
             batteryCharging = isCharging
             stageRenderer?.updateBatteryState(batteryPercent, batteryCharging)
-            syncDirectVideoPowerGuard()
             updateChargingPollerState()
             maybeNotifyMaterialYouColors(force = false)
             SmartDockStateManager.notifyBatteryEventIfThresholdCrossed(applicationContext, batteryPercent, batteryCharging, force = false)

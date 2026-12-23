@@ -35,7 +35,7 @@ void main() {
 }
 """
 
-    // V3.2.0 Hybrid OpenGL Path Layer 1: External OES Video Stage + Stage-Locked Recess, Bevel AO & Floor Bounce (1 Sampler <= 8)
+    // V3.2.0 -> V3.5.4 Hybrid OpenGL / Frame-Driven Fast Path Layer 1: External OES Video Stage (1 Sampler on Unit 7 <= 8)
     const val STAGE_VIDEO_OES_FRAG = """#extension GL_OES_EGL_image_external : require
 precision mediump float;
 varying vec2 vTexCoord;
@@ -58,6 +58,7 @@ uniform float uChargeBlend;
 uniform float uFloorBounce;
 uniform float uContactShadowAlpha;
 uniform float uShowCharacter;
+uniform float uPedestalFxEnabled;
 uniform float uStageRingDim;
 uniform float uAmoledDim;
 uniform float uNightDim;
@@ -68,43 +69,44 @@ void main() {
     vec2 vidUv = (uVideoTexMatrix * vec4(clampedUv.x, 1.0 - clampedUv.y, 0.0, 1.0)).xy;
     vec3 col = texture2D(uVideoTex, clamp(vidUv, 0.0, 1.0)).rgb;
 
-    vec2 p = vec2(
-        (stageUv.x - uPedestalCenter.x) / max(uPedestalRadiusX, 0.05),
-        (stageUv.y - uPedestalCenter.y) / max(uPedestalRadiusY, 0.005)
-    );
-    float d = length(p);
-    float luma = dot(col, vec3(0.299, 0.587, 0.114));
+    if (uPedestalFxEnabled > 0.5) {
+        vec2 p = vec2(
+            (stageUv.x - uPedestalCenter.x) / max(uPedestalRadiusX, 0.05),
+            (stageUv.y - uPedestalCenter.y) / max(uPedestalRadiusY, 0.005)
+        );
+        float d = length(p);
+        float luma = dot(col, vec3(0.299, 0.587, 0.114));
 
-    // Gentle pedestal grounding when overlaying character/pedestal on Hybrid Video
-    float recessMask = 0.0;
-    if (uRecessEnabled > 0.5 && uShowCharacter > 0.5) {
-        recessMask = 1.0 - smoothstep(uRecessInner, uRecessOuter, d);
-        vec3 recessBase = mix(col, vec3(luma), clamp(uRecessDesat, 0.0, 1.0));
-        vec3 darkPad = recessBase * (1.0 - clamp(uRecessDarkness * 0.45, 0.0, 1.0));
-        col = mix(col, darkPad, recessMask * 0.65);
+        // Gentle pedestal grounding strictly when overlaying active character on Hybrid Video
+        if (uRecessEnabled > 0.5 && uShowCharacter > 0.5) {
+            float recessMask = 1.0 - smoothstep(uRecessInner, uRecessOuter, d);
+            vec3 recessBase = mix(col, vec3(luma), clamp(uRecessDesat, 0.0, 1.0));
+            vec3 darkPad = recessBase * (1.0 - clamp(uRecessDarkness * 0.45, 0.0, 1.0));
+            col = mix(col, darkPad, recessMask * 0.65);
+        }
+        if (uBevelShadowStrength > 0.005 && uShowCharacter > 0.5) {
+            float bw = max(uBevelShadowWidth, 0.02);
+            float rimBand = exp(-pow((d - 0.98) / bw, 2.0));
+            col *= (1.0 - clamp(rimBand * uBevelShadowStrength * 0.42, 0.0, 0.60));
+        }
+
+        float outerDim = clamp(uStageRingDim, 0.0, 1.0);
+        if (outerDim > 0.005) {
+            col *= (1.0 - outerDim * 0.45);
+        }
+
+        vec2 footL = vec2((p.x + 0.16) / 0.24, (p.y + 0.04) / 0.20);
+        vec2 footR = vec2((p.x - 0.16) / 0.24, (p.y + 0.04) / 0.20);
+        float shadowL = exp(-dot(footL, footL) * 2.2);
+        float shadowR = exp(-dot(footR, footR) * 2.2);
+        float shadowCore = exp(-d * d * 5.2) * 0.62;
+        float contactShadow = clamp(max(max(shadowL, shadowR), shadowCore), 0.0, 1.0) * uContactShadowAlpha * uShowCharacter;
+        col *= (1.0 - contactShadow);
+
+        float outerRimBounce = smoothstep(0.84, 1.08, d) * smoothstep(1.88, 1.04, d);
+        float bounceBoost = 1.0 + 0.45 * uChargeBlend;
+        col += uAuraColor * outerRimBounce * uFloorBounce * 0.65 * bounceBoost * uShowCharacter;
     }
-    if (uBevelShadowStrength > 0.005 && uShowCharacter > 0.5) {
-        float bw = max(uBevelShadowWidth, 0.02);
-        float rimBand = exp(-pow((d - 0.98) / bw, 2.0));
-        col *= (1.0 - clamp(rimBand * uBevelShadowStrength * 0.42, 0.0, 0.60));
-    }
-
-    float outerDim = clamp(uStageRingDim, 0.0, 1.0);
-    if (outerDim > 0.005) {
-        col *= (1.0 - outerDim * 0.45);
-    }
-
-    vec2 footL = vec2((p.x + 0.16) / 0.24, (p.y + 0.04) / 0.20);
-    vec2 footR = vec2((p.x - 0.16) / 0.24, (p.y + 0.04) / 0.20);
-    float shadowL = exp(-dot(footL, footL) * 2.2);
-    float shadowR = exp(-dot(footR, footR) * 2.2);
-    float shadowCore = exp(-d * d * 5.2) * 0.62;
-    float contactShadow = clamp(max(max(shadowL, shadowR), shadowCore), 0.0, 1.0) * uContactShadowAlpha * uShowCharacter;
-    col *= (1.0 - contactShadow);
-
-    float outerRimBounce = smoothstep(0.84, 1.08, d) * smoothstep(1.88, 1.04, d);
-    float bounceBoost = 1.0 + 0.45 * uChargeBlend;
-    col += uAuraColor * outerRimBounce * uFloorBounce * 0.65 * bounceBoost * uShowCharacter;
 
     col *= mix(1.0, 0.68, uAmoledDim);
     col = mix(col, vec3(0.0), clamp(uNightDim, 0.0, 0.85));
@@ -136,6 +138,7 @@ uniform float uChargeBlend;
 uniform float uFloorBounce;
 uniform float uContactShadowAlpha;
 uniform float uShowCharacter;
+uniform float uPedestalFxEnabled;
 uniform float uStageRingDim;
 uniform float uAmoledDim;
 uniform float uNightDim;
@@ -157,60 +160,62 @@ void main() {
         }
     }
 
-    vec2 p = vec2(
-        (stageUv.x - uPedestalCenter.x) / max(uPedestalRadiusX, 0.05),
-        (stageUv.y - uPedestalCenter.y) / max(uPedestalRadiusY, 0.005)
-    );
-    float d = length(p);
-    float luma = dot(col, vec3(0.299, 0.587, 0.114));
+    if (uPedestalFxEnabled > 0.5) {
+        vec2 p = vec2(
+            (stageUv.x - uPedestalCenter.x) / max(uPedestalRadiusX, 0.05),
+            (stageUv.y - uPedestalCenter.y) / max(uPedestalRadiusY, 0.005)
+        );
+        float d = length(p);
+        float luma = dot(col, vec3(0.299, 0.587, 0.114));
 
-    // Stage-Locked Obsidian Recess Mask driven by stage.json (recess.enabled, inner=0.88, outer=1.07, darkness=0.92, desat=0.0)
-    float recessMask = 0.0;
-    if (uRecessEnabled > 0.5) {
-        recessMask = 1.0 - smoothstep(uRecessInner, uRecessOuter, d);
-        vec3 recessBase = mix(col, vec3(luma), clamp(uRecessDesat, 0.0, 1.0));
-        vec3 darkPad = recessBase * (1.0 - clamp(uRecessDarkness, 0.0, 1.0));
-        vec3 obsidianPad = mix(darkPad, vec3(0.032, 0.036, 0.044), 0.25);
-        col = mix(col, obsidianPad, recessMask);
+        // Stage-Locked Obsidian Recess Mask driven by stage.json (recess.enabled, inner=0.88, outer=1.07, darkness=0.92, desat=0.0)
+        float recessMask = 0.0;
+        if (uRecessEnabled > 0.5) {
+            recessMask = 1.0 - smoothstep(uRecessInner, uRecessOuter, d);
+            vec3 recessBase = mix(col, vec3(luma), clamp(uRecessDesat, 0.0, 1.0));
+            vec3 darkPad = recessBase * (1.0 - clamp(uRecessDarkness, 0.0, 1.0));
+            vec3 obsidianPad = mix(darkPad, vec3(0.032, 0.036, 0.044), 0.25);
+            col = mix(col, obsidianPad, recessMask);
+        }
+
+        // Inner Bevel AO Shadow (bevelShadowStrength=0.68, bevelShadowWidth=0.16) grounding pedestal pit into metal floor
+        if (uBevelShadowStrength > 0.005) {
+            float bw = max(uBevelShadowWidth, 0.02);
+            float rimBand = exp(-pow((d - 0.98) / bw, 2.0));
+            float innerLip = smoothstep(1.06, 0.88, d) * smoothstep(0.56, 0.98, d);
+            float topBias = 0.72 + 0.28 * clamp(-p.y / max(d, 0.001), -0.4, 1.0);
+            float bevelAo = clamp(max(rimBand * 0.88, innerLip * 0.95) * topBias * uBevelShadowStrength, 0.0, 0.92);
+            col *= (1.0 - bevelAo);
+        }
+
+        // Optional Outer Gunmetal Stage Dimmer (Default 0% in 2.5D Everyday; 88% in AMOLED; 70% in 3D Lab)
+        float outerMask = 1.0 - recessMask;
+        float outerDim = clamp(uStageRingDim, 0.0, 1.0);
+        if (outerDim > 0.005) {
+            vec3 gunmetalOuter = vec3(0.036, 0.046, 0.064) * (0.45 + 0.55 * luma);
+            vec3 desatOuter = mix(vec3(luma * 0.34), gunmetalOuter, 0.65);
+            col = mix(col, desatOuter, outerDim * outerMask * 0.82);
+        }
+
+        // Dual-Foot Grounding Contact Shadow locked directly to pedestal center in stage_uv (contactShadowAlpha = 0.52)
+        vec2 footL = vec2((p.x + 0.16) / 0.24, (p.y + 0.04) / 0.20);
+        vec2 footR = vec2((p.x - 0.16) / 0.24, (p.y + 0.04) / 0.20);
+        float shadowL = exp(-dot(footL, footL) * 2.2);
+        float shadowR = exp(-dot(footR, footR) * 2.2);
+        float shadowCore = exp(-d * d * 5.2) * 0.62;
+        float contactShadow = clamp(max(max(shadowL, shadowR), shadowCore), 0.0, 1.0) * uContactShadowAlpha * uShowCharacter;
+        col *= (1.0 - contactShadow);
+
+        // Localized Pedestal Floor Bounce reflecting live battery color onto outer walkway rim (floorBounce = 0.26)
+        float outerRimBounce = smoothstep(0.84, 1.08, d) * smoothstep(1.88, 1.04, d);
+        float padInnerBounce = exp(-d * d * 2.1) * 0.42;
+        float bounceBoost = 1.0 + 0.45 * uChargeBlend;
+        col += uAuraColor * (outerRimBounce * 0.92 + padInnerBounce) * uFloorBounce * bounceBoost;
+
+        // V3.4.4 Soft 4-Time-of-Day Ambient Tint strictly on Layer 1 Stage (never tints character face!)
+        float ambMask = smoothstep(1.00, 0.05, vTexCoord.y) * clamp(uAmbientStrength, 0.0, 0.35);
+        col = mix(col, col * (0.78 + 0.44 * uAmbientTint) + uAmbientTint * 0.06, ambMask);
     }
-
-    // Inner Bevel AO Shadow (bevelShadowStrength=0.68, bevelShadowWidth=0.16) grounding pedestal pit into metal floor
-    if (uBevelShadowStrength > 0.005) {
-        float bw = max(uBevelShadowWidth, 0.02);
-        float rimBand = exp(-pow((d - 0.98) / bw, 2.0));
-        float innerLip = smoothstep(1.06, 0.88, d) * smoothstep(0.56, 0.98, d);
-        float topBias = 0.72 + 0.28 * clamp(-p.y / max(d, 0.001), -0.4, 1.0);
-        float bevelAo = clamp(max(rimBand * 0.88, innerLip * 0.95) * topBias * uBevelShadowStrength, 0.0, 0.92);
-        col *= (1.0 - bevelAo);
-    }
-
-    // Optional Outer Gunmetal Stage Dimmer (Default 0% in 2.5D Everyday; 88% in AMOLED; 70% in 3D Lab)
-    float outerMask = 1.0 - recessMask;
-    float outerDim = clamp(uStageRingDim, 0.0, 1.0);
-    if (outerDim > 0.005) {
-        vec3 gunmetalOuter = vec3(0.036, 0.046, 0.064) * (0.45 + 0.55 * luma);
-        vec3 desatOuter = mix(vec3(luma * 0.34), gunmetalOuter, 0.65);
-        col = mix(col, desatOuter, outerDim * outerMask * 0.82);
-    }
-
-    // Dual-Foot Grounding Contact Shadow locked directly to pedestal center in stage_uv (contactShadowAlpha = 0.52)
-    vec2 footL = vec2((p.x + 0.16) / 0.24, (p.y + 0.04) / 0.20);
-    vec2 footR = vec2((p.x - 0.16) / 0.24, (p.y + 0.04) / 0.20);
-    float shadowL = exp(-dot(footL, footL) * 2.2);
-    float shadowR = exp(-dot(footR, footR) * 2.2);
-    float shadowCore = exp(-d * d * 5.2) * 0.62;
-    float contactShadow = clamp(max(max(shadowL, shadowR), shadowCore), 0.0, 1.0) * uContactShadowAlpha * uShowCharacter;
-    col *= (1.0 - contactShadow);
-
-    // Localized Pedestal Floor Bounce reflecting live battery color onto outer walkway rim (floorBounce = 0.26)
-    float outerRimBounce = smoothstep(0.84, 1.08, d) * smoothstep(1.88, 1.04, d);
-    float padInnerBounce = exp(-d * d * 2.1) * 0.42;
-    float bounceBoost = 1.0 + 0.45 * uChargeBlend;
-    col += uAuraColor * (outerRimBounce * 0.92 + padInnerBounce) * uFloorBounce * bounceBoost;
-
-    // V3.4.4 Soft 4-Time-of-Day Ambient Tint strictly on Layer 1 Stage (never tints character face!)
-    float ambMask = smoothstep(1.00, 0.05, vTexCoord.y) * clamp(uAmbientStrength, 0.0, 0.35);
-    col = mix(col, col * (0.78 + 0.44 * uAmbientTint) + uAmbientTint * 0.06, ambMask);
 
     // Optional AMOLED power-save & Auto Night True-Black #000000 dimming
     col *= mix(1.0, 0.68, uAmoledDim);
