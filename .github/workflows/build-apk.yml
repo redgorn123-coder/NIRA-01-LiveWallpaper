@@ -1,7 +1,9 @@
-name: Build NIRA 01 Live Wallpaper APK & AAB (V3.2.0 Dual-Path & Play Store)
+name: Build NIRA 01 Live Wallpaper APK & AAB (V2.5 Direct Source & PR Gate)
 
 on:
   push:
+    branches: [ main, master ]
+  pull_request:
     branches: [ main, master ]
   workflow_dispatch:
     inputs:
@@ -13,6 +15,7 @@ on:
 
 jobs:
   build:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
 
     steps:
@@ -30,44 +33,41 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Unzip V3.2.0 project and bundle Modular Stage & Character assets (Zero Bundled MP4)
+      - name: Prepare Direct Repo Source & Bundle Stage/Character Assets (Zero Bundled MP4)
         run: |
           set -e
-          rm -rf build_src
-          ZIP_FILE="NIRA_01_LiveWallpaper_APK_Project.zip"
-          [ -f "$ZIP_FILE" ] || ZIP_FILE="NIRA_01_LiveWallpaper_APK_Project_V3.2.0.zip"
-          [ -f "$ZIP_FILE" ] || ZIP_FILE="NIRA_01_LiveWallpaper_APK_Project_V3.1.2.zip"
-          test -f "$ZIP_FILE"
-          unzip -o "$ZIP_FILE" -d build_src
+          test -f "settings.gradle.kts"
+          test -f "build.gradle.kts"
+          test -f "app/build.gradle.kts"
 
           # Ensure zero legacy MP4 videos are bundled inside APK/AAB assets
-          rm -rf build_src/app/src/main/assets/videos
-          mkdir -p build_src/app/src/main/assets/stages
-          mkdir -p build_src/app/src/main/assets/characters/nira_01
-          mkdir -p build_src/app/src/main/assets/accessories
-          mkdir -p build_src/app/src/main/assets/icons
+          rm -rf app/src/main/assets/videos
+          mkdir -p app/src/main/assets/stages
+          mkdir -p app/src/main/assets/characters/nira_01
+          mkdir -p app/src/main/assets/accessories
+          mkdir -p app/src/main/assets/icons
 
           # Layer 1 Static Stage (Fail-Fast check)
           STAGE_SRC="03_CyberLab_Home_Calm_AMOLED.png"
           test -s "$STAGE_SRC"
-          cp -f "$STAGE_SRC" build_src/app/src/main/assets/stages/cyberlab_calm.png
-          test -s build_src/app/src/main/assets/stages/cyberlab_calm.png
+          cp -f "$STAGE_SRC" app/src/main/assets/stages/cyberlab_calm.png
+          test -s app/src/main/assets/stages/cyberlab_calm.png
 
           # Layer 3 Modular Character Body (Fail-Fast check)
           CHAR_SRC="nira_01_avatar.png"
           [ -s "$CHAR_SRC" ] || CHAR_SRC="nira_01_avatar_V3.2.6.png"
           test -s "$CHAR_SRC"
-          cp -f "$CHAR_SRC" build_src/app/src/main/assets/characters/nira_01/body.png
-          test -s build_src/app/src/main/assets/characters/nira_01/body.png
+          cp -f "$CHAR_SRC" app/src/main/assets/characters/nira_01/body.png
+          test -s app/src/main/assets/characters/nira_01/body.png
 
           # Verify stage & character manifests + strict Zero-Bundled-MP4 gate in app/src/main/assets/
-          test -s build_src/app/src/main/assets/stages/cyberlab_calm/stage.json
-          test -s build_src/app/src/main/assets/characters/nira_01/character.json
-          MP4_COUNT=$(find build_src/app/src/main/assets -type f -iname "*.mp4" | wc -l)
+          test -s app/src/main/assets/stages/cyberlab_calm/stage.json
+          test -s app/src/main/assets/characters/nira_01/character.json
+          MP4_COUNT=$(find app/src/main/assets -type f -iname "*.mp4" | wc -l)
           test "$MP4_COUNT" -eq 0
 
-          ls -lh build_src/app/src/main/assets/stages/cyberlab_calm.png
-          ls -lh build_src/app/src/main/assets/characters/nira_01/
+          ls -lh app/src/main/assets/stages/cyberlab_calm.png
+          ls -lh app/src/main/assets/characters/nira_01/
 
       - name: Validate & Decode Firebase google-services.json from GitHub Secret
         env:
@@ -75,13 +75,13 @@ jobs:
           ALLOW_DEBUG_FALLBACK: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_debug_fallback }}
         run: |
           set -e
-          GS_FILE="build_src/app/google-services.json"
+          GS_FILE="app/google-services.json"
           rm -f "$GS_FILE"
 
           if [ -n "$NIRA_GOOGLE_SERVICES_JSON_BASE64" ]; then
             printf '%s' "$NIRA_GOOGLE_SERVICES_JSON_BASE64" | tr -d '[:space:]' | base64 -d > "$GS_FILE"
             test -s "$GS_FILE"
-            python3 -c 'import json; d=json.load(open("build_src/app/google-services.json",encoding="utf-8")); pkgs=[c.get("client_info",{}).get("android_client_info",{}).get("package_name") for c in d.get("client",[])]; assert "com.nira.livewallpaper" in pkgs, "Missing com.nira.livewallpaper"; print("Firebase google-services.json validated (com.nira.livewallpaper confirmed; zero PII logged).")'
+            python3 -c 'import json; d=json.load(open("app/google-services.json",encoding="utf-8")); pkgs=[c.get("client_info",{}).get("android_client_info",{}).get("package_name") for c in d.get("client",[])]; assert "com.nira.livewallpaper" in pkgs, "Missing com.nira.livewallpaper"; print("Firebase google-services.json validated (com.nira.livewallpaper confirmed; zero PII logged).")'
           elif [ "$ALLOW_DEBUG_FALLBACK" = "true" ]; then
             echo "::warning::NIRA_GOOGLE_SERVICES_JSON_BASE64 missing; continuing manual allow_debug_fallback=true without Firebase config."
           else
@@ -120,9 +120,8 @@ jobs:
             exit 1
           fi
 
-      - name: Build Signed Release APK & AAB (V3.2.0 / VC 13 everyday25d 16KB Safe + R8)
+      - name: Build Signed Release APK & AAB (everyday25d 16KB Safe + R8)
         if: steps.keystore.outputs.build_mode == 'release'
-        working-directory: build_src
         env:
           NIRA_KEYSTORE_PATH: ${{ runner.temp }}/nira_release.jks
           NIRA_KEYSTORE_PASSWORD: ${{ secrets.NIRA_KEYSTORE_PASSWORD }}
@@ -132,7 +131,6 @@ jobs:
 
       - name: Build Debug Fallback APK (Manual Dispatch Only)
         if: steps.keystore.outputs.build_mode == 'debug'
-        working-directory: build_src
         run: gradle assembleEveryday25dDebug --no-daemon
 
       - name: Verify APK & AAB size > 1 MB & Cryptographic Signatures (Fail-Fast Gate)
@@ -143,10 +141,10 @@ jobs:
           mkdir -p release_output
 
           if [ "$BUILD_MODE" = "release" ]; then
-            APK="build_src/app/build/outputs/apk/everyday25d/release/app-everyday25d-release.apk"
-            AAB="build_src/app/build/outputs/bundle/everyday25dRelease/app-everyday25d-release.aab"
+            APK="app/build/outputs/apk/everyday25d/release/app-everyday25d-release.apk"
+            AAB="app/build/outputs/bundle/everyday25dRelease/app-everyday25d-release.aab"
           else
-            APK="build_src/app/build/outputs/apk/everyday25d/debug/app-everyday25d-debug.apk"
+            APK="app/build/outputs/apk/everyday25d/debug/app-everyday25d-debug.apk"
             AAB=""
           fi
 
@@ -183,7 +181,7 @@ jobs:
         if: always()
         run: |
           rm -f "$RUNNER_TEMP/nira_release.jks"
-          rm -f "build_src/app/google-services.json"
+          rm -f "app/google-services.json"
           echo "Temporary keystore and google-services.json cleanup complete."
 
       - name: Upload NIRA_01_LiveWallpaper.apk
@@ -200,4 +198,4 @@ jobs:
           name: NIRA_01_LiveWallpaper_AAB
           path: release_output/NIRA_01_LiveWallpaper.aab
           retention-days: 30
-# EOF_VERIFIED: build-apk_V2.4.yml
+# EOF_VERIFIED: build-apk_V2.5.yml
