@@ -275,8 +275,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WallpaperPrefs.migrateV311DefaultsIfNeeded(applicationContext)
 
-        // V3.3.1 Zero-Uninstall Upgrade & Boot-Loop Rescue (runs BEFORE inflating preview SurfaceView!)
-        val rescue = SafeModeStateGuard.evaluateAndRescueIfNeeded(applicationContext, "MainActivity")
+        // V3.5.3 Process-Scoped Cold-Boot Rescue Gate (runs BEFORE inflating preview SurfaceView!)
+        val rescue = ProcessBootRescueGate.evaluateColdBootOnly(applicationContext, "MainActivity")
         if (rescue.rescued) {
             notifyWallpaperLocalReload(immediate = true)
         }
@@ -537,6 +537,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             val appCtx = applicationContext
             // Allow immediate RamDowngrade reset when user explicitly enters Hybrid GL while RAM is healthy
             MediaCodecLeaseGuard.tryRecoverMemoryPressureIfHealthy(appCtx, forceNow = true)
+            // Avoid double-arming / inflating crashStreak while an active in-process trial is already running
+            if (SafeModeStateGuard.getStatusBadge(appCtx).startsWith("Trial(")) {
+                return
+            }
             // Persist trial_active synchronously via commit() on Background I/O thread (zero Main-Thread stall!)
             ioExecutor.execute {
                 SafeModeStateGuard.beginRenderTrial(
@@ -549,6 +553,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 )
             }
         }
+    }
+
+    private fun releasePreviewMediaLeaseBeforePicker() {
+        ProcessBootRescueGate.markInProcessPickerHandoff()
+        setPreviewRenderRunning(false)
+        previewDirectVideo?.stopSynchronously()
+        previewStageRenderer?.releaseHybridVideoForPause()
+        if (previewEnginePath == PreviewEnginePath.DIRECT_VIDEO) {
+            previewEnginePath = PreviewEnginePath.NONE
+        }
+        MediaCodecLeaseGuard.releasePreviewLeases("PICKER_HANDOFF")
     }
 
     private fun reconcilePreviewEngine(forceRestart: Boolean) {
@@ -1227,6 +1242,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     entitlements = currentEntitlements,
                     onLivePreviewClick = { chosen: ThemeSetManifest ->
                         chosen.applySharedTokensToLocalPrefs(this@MainActivity)
+                        if (chosen.linkedEngineMode != WallpaperPrefs.THEME_USER_VIDEO) {
+                            WallpaperPrefs.setVideoHudOverlayEnabled(this@MainActivity, false)
+                            if (::videoHudOverlaySwitch.isInitialized) setSwitchCheckedSilently(videoHudOverlaySwitch, false)
+                        }
+                        if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, chosen.showCharacterOnStage)
                         activeCarouselIndex = themeModeToCarouselIndex(chosen.linkedEngineMode)
                         reconcilePreviewEngine(forceRestart = false)
                         selectNavTab(NAV_THEMES)
@@ -1234,12 +1254,18 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     },
                     onApplyThemeClick = { chosen: ThemeSetManifest ->
                         chosen.applySharedTokensToLocalPrefs(this@MainActivity)
+                        if (chosen.linkedEngineMode != WallpaperPrefs.THEME_USER_VIDEO) {
+                            WallpaperPrefs.setVideoHudOverlayEnabled(this@MainActivity, false)
+                            if (::videoHudOverlaySwitch.isInitialized) setSwitchCheckedSilently(videoHudOverlaySwitch, false)
+                        }
+                        if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, chosen.showCharacterOnStage)
                         WallpaperPrefs.setDualSceneEnabled(this@MainActivity, true)
                         activeCarouselIndex = themeModeToCarouselIndex(chosen.linkedEngineMode)
                         reconcilePreviewEngine(forceRestart = false)
                         notifyWallpaperLocalReload(immediate = true)
                         MusicControlBridge.bindAllCyberDeckMusicControls(this@MainActivity)
                         refreshAllUi()
+                        releasePreviewMediaLeaseBeforePicker()
                         openLiveWallpaperPicker()
                     },
                     onBuyThemeClick = { chosen: ThemeSetManifest ->
@@ -2410,6 +2436,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         if (sess.mode == AuthMode.ONLINE) {
             CloudVaultRepository.pushCurrentSlotsIfSignedIn(this, sess)
         }
+        releasePreviewMediaLeaseBeforePicker()
         openLiveWallpaperPicker()
     }
 

@@ -210,8 +210,12 @@ class NiraWallpaperService : WallpaperService() {
         override fun onCreate(surfaceHolder: SurfaceHolder?) {
             super.onCreate(surfaceHolder)
             WallpaperPrefs.migrateV311DefaultsIfNeeded(applicationContext)
-            // V3.3.1 Zero-Uninstall Upgrade & Boot-Loop Rescue Gate (Tier C only; Tier A & B untouched)
-            SafeModeStateGuard.evaluateAndRescueIfNeeded(applicationContext, "WallpaperService")
+            // V3.5.3 Process-Scoped Cold-Boot Rescue Gate (Tier C only; Tier A & B untouched; skips warm in-process Engine/Picker creation)
+            ProcessBootRescueGate.evaluateColdBootOnly(
+                context = applicationContext,
+                entryPoint = "WallpaperService",
+                isPreviewEngine = isPreview
+            )
 
             val slop = ViewConfiguration.get(applicationContext).scaledTouchSlop.toFloat().coerceAtLeast(8f)
             touchSlopSq = slop * slop
