@@ -1,0 +1,399 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Core App & Manifest Labels -->
+    <string name="app_name">NIRA 01 Live Wallpaper</string>
+    <string name="wallpaper_label">NIRA 01 — Global Edition (V3.5.6)</string>
+    <string name="wallpaper_description">NIRA 01 • V3.5.6 (VC 27): รองรับไทย/อังกฤษ, อากาศทั่วโลก 220+ เมือง (Zero-GPS), °C/°F, Commercial Weather Proxy, ธีมครบชุด 4-in-1 และ Smart Dock</string>
+    <string name="qs_tile_label">NIRA 01</string>
+    <string name="widget_halo_capsule_label">NIRA Halo Capsule (4x1)</string>
+    <string name="widget_orbit_ring_label">NIRA Orbit Ring (2x2)</string>
+    <string name="widget_cyber_deck_label">NIRA Cyber Command Deck (4x2)</string>
+    <string name="widget_cyber_deck_switch_theme">สลับธีม</string>
+
+    <!-- Common Actions & Navigation -->
+    <string name="common_close">ปิด</string>
+    <string name="common_cancel">ยกเลิก</string>
+    <string name="common_save">บันทึก</string>
+    <string name="common_back">← กลับ</string>
+    <string name="common_close_arrow">← ปิด</string>
+    <string name="common_got_it">เข้าใจแล้ว</string>
+    <string name="common_continue">ดำเนินการต่อ</string>
+    <string name="common_reset_short">↺ รีเซ็ต</string>
+    <string name="common_never_run">ยังไม่เคยรัน</string>
+    <string name="common_not_synced">ยังไม่ซิงก์</string>
+    <string name="nav_store">🏪 ร้านค้า</string>
+    <string name="nav_live">🎨 วอลเปเปอร์</string>
+    <string name="nav_library">📚 คลังวิดเจ็ต</string>
+    <string name="nav_profile">👤 โปรไฟล์</string>
+
+    <!-- Language Selector (Local-Only) -->
+    <string name="lang_card_title">🌐 ภาษาของแอป (Local-Only)</string>
+    <string name="lang_card_subtitle">บันทึกเฉพาะบนอุปกรณ์นี้เท่านั้น (ไม่ซิงก์ขึ้น Cloud Firestore)</string>
+    <string name="lang_option_system">ตามระบบ</string>
+    <string name="lang_option_en">English</string>
+    <string name="lang_option_th">ไทย</string>
+    <string name="lang_switched_toast">เปลี่ยนภาษาแล้ว: %1$s</string>
+
+    <!-- MainActivity Stage, Preview & Safe-Mode -->
+    <string name="stage_hint_swipe_tap">ปัดซ้าย-ขวาเปลี่ยนธีม • แตะตัวละครเพื่อโต้ตอบ</string>
+    <string name="stage_tap_show_menu">แตะเพื่อแสดงเมนู</string>
+    <string name="stage_hide_menu_cd">ซ่อนเมนู</string>
+    <string name="safe_mode_banner_default">🛡️ Safe-Mode Rescue: กู้คืนโหมดปลอดภัยให้แล้ว (ข้อมูลและคลังวิดีโออยู่ครบ)</string>
+    <string name="safe_mode_banner_report">รายงาน</string>
+    <string name="safe_mode_banner_medic">🛡️ Emergency Medic กู้คืนสำเร็จ (บัญชี/คลังอยู่ครบ) • %1$s</string>
+    <string name="dock_pick_video_free">🎬 เลือกวิดีโอจากเครื่องฟรี (.mp4 / .webm)</string>
+    <string name="dock_apply_theme_now">⚡ ใช้ธีมนี้เลย</string>
+    <string name="dock_customize_short">🎛️ แต่ง</string>
+    <string name="carousel_user_video_title">วิดีโอจากเครื่อง</string>
+    <string name="carousel_user_video_import_hint">นำเข้าฟรี .mp4/.webm</string>
+    <string name="toast_pick_video_first">กรุณาเลือกไฟล์วิดีโอจากเครื่อง (.mp4/.webm) ก่อนใช้งานโหมดวิดีโอ</string>
+    <string name="toast_applied_preset">ใช้ชุดแต่ง: %1$s</string>
+    <string name="toast_selected_skin">เลือกสกิน: %1$s</string>
+    <string name="toast_lab3d_only">โมเดล 3D .glb รองรับเฉพาะบิลด์ lab3d</string>
+    <string name="toast_no_wallpaper_picker">ไม่พบหน้าเลือกวอลเปเปอร์บนอุปกรณ์นี้</string>
+    <string name="toast_cannot_open_settings">ไม่สามารถเปิดหน้าตั้งค่าแอปได้</string>
+    <string name="toast_cannot_open_browser">ไม่สามารถเปิดเบราว์เซอร์ได้</string>
+    <string name="toast_no_file_picker">ไม่พบตัวเลือกไฟล์ระบบบนอุปกรณ์นี้</string>
+    <string name="toast_no_video_picker">ไม่พบตัวเลือกวิดีโอบนอุปกรณ์นี้</string>
+    <string name="toast_importing_video">กำลังนำเข้าวิดีโอลง nira_vault...</string>
+    <string name="toast_no_apps_found">ไม่พบรายชื่อแอปในเครื่อง</string>
+    <string name="toast_synced_real_battery">ซิงก์กลับสู่แบตเตอรี่จริง (%1$d%%)</string>
+    <string name="battery_status_charging">สถานะจริง: กำลังชาร์จ (5s Sync)</string>
+    <string name="battery_status_ltpo">สถานะจริง: LTPO Adaptive (%1$dHz)</string>
+    <string name="battery_source_sim">พรีวิวจำลอง</string>
+    <string name="battery_source_real">ค่าแบตจริง</string>
+
+    <!-- MainActivity Customize Sheet -->
+    <string name="sheet_title_advanced">🎛️ ปรับแต่งขั้นสูง (2.5D / Video / Schema V3)</string>
+    <string name="sheet_expand_86">ขยาย 86%%</string>
+    <string name="sheet_collapse_56">ย่อ 56%%</string>
+    <string name="card_mixer_title">Layer Mixer &amp; วิดีโอจากเครื่อง (Direct Fast Path / Hybrid GL)</string>
+    <string name="btn_import_video_saf">🎬 นำเข้าวิดีโอจากเครื่องฟรี (.mp4 / .webm ผ่าน SAF)</string>
+    <string name="switch_show_character">แสดงชั้นตัวละคร + วงแสง (Layer 3 — ซ้อน 2.5D ทับพื้นหลัง/วิดีโอ)</string>
+    <string name="switch_video_hud_overlay">ซ้อน HUD แบตบนวิดีโอ (ปิดพร้อมตัวละคร = Video Fast Path)</string>
+    <string name="video_status_active">วิดีโอปัจจุบัน: %1$s • โหมด: %2$s</string>
+    <string name="video_status_empty">ยังไม่ได้นำเข้าวิดีโอส่วนตัว (นำเข้า .mp4 / .webm ฟรีสูงสุด 50 MB ผ่าน SAF)</string>
+    <string name="card_color_drive_title">Battery Color Drive • Audio Pulse • แคตตาล็อกธีม V3</string>
+    <string name="label_color_drive_mode">โหมดขับเคลื่อนสี (Charging Burst 3 วิอัตโนมัติเมื่อเสียบชาร์จ):</string>
+    <string name="color_drive_battery">🔋 ตาม %% แบต</string>
+    <string name="color_drive_theme">🎨 ตามสีธีม</string>
+    <string name="color_drive_weather">☁️ ตามอากาศ</string>
+    <string name="switch_audio_pulse">Audio Device Pulse (ตรวจหูฟังเข้า/ออก 1.8 วิ • ไม่ขอสิทธิ์ Bluetooth)</string>
+    <string name="label_theme_catalog_v3">แคตตาล็อกธีม Schema V3 (Free Core / Curated Pack / NIRA Pass):</string>
+    <string name="toast_theme_pack_play_billing">แพ็กเกจ %1$s ปลดล็อกได้ผ่าน Play Billing ในแท็บโปรไฟล์</string>
+    <string name="toast_applied_schema_v3">ใช้ธีม Schema V3: %1$s</string>
+    <string name="card_skins_title">สกิน NIRA 01 (3 ชุดมาตรฐาน) &amp; ชุดแต่งสำเร็จรูป</string>
+    <string name="preset_amoled_eco_title">AMOLED ประหยัดไฟ</string>
+    <string name="preset_amoled_eco_sub">AMOLED Dim 88%% • 30fps</string>
+    <string name="label_gyro_strength">ความแรงมิติ Gyroscope: %1$d%% (ตั้งต้น 75%%)</string>
+    <string name="switch_unlock_greeting">ทักทายตอนปลดล็อกจอ (คูลดาวน์ 3 นาที)</string>
+    <string name="switch_home_parallax">พารัลแลกซ์การปัดหน้าโฮม (Home Offset)</string>
+    <string name="label_stage_dimmer">Gunmetal Stage Dimmer: %1$d%% (ตั้งต้น 0%% • 2.5D)</string>
+    <string name="label_ltpo_fps_120">โหมดเฟรมเรต LTPO (จอบนเครื่องรองรับสูงสุด %1$dHz • คุมความร้อนอัตโนมัติ):</string>
+    <string name="label_ltpo_fps_standard">โหมดเฟรมเรต (จอบนเครื่องสูงสุด %1$dHz — ซ่อนตัวเลือก 120fps อัตโนมัติ):</string>
+    <string name="card_battery_sim_title">จำลองแบต &amp; ทดสอบเอฟเฟกต์สด</string>
+    <string name="sim_batt_15">15%% แดง</string>
+    <string name="sim_batt_45">45%% ทอง</string>
+    <string name="sim_batt_72">72%% เขียว</string>
+    <string name="sim_batt_100">100%% ฟ้า</string>
+    <string name="btn_test_unlock_greeting">👋 ทดสอบทักทายปลดล็อกจอ (Unlock Greeting)</string>
+    <string name="toast_test_greeting">แสดงท่าทักทายสด: %1$s</string>
+    <string name="switch_sim_charging">จำลองเสียบ/ถอดชาร์จ (3.0s Cyan Burst)</string>
+    <string name="btn_reset_real_battery">คืนค่าตามแบตเตอรี่จริงของเครื่อง</string>
+    <string name="card_lab3d_title">โหมดทดลอง 3D Lab (R&amp;D Flavor — ปิดเริ่มต้น)</string>
+    <string name="switch_enable_3d_filament">เปิดเอนจิน 3D Filament 1.56.0</string>
+    <string name="label_3d_res_scale">ความละเอียด 3D Resolution Scale:</string>
+
+    <!-- MainActivity Widgets / Smart Dock Legacy & Dialogs -->
+    <string name="widgets_header_title">🧩 Smart Dock Widgets (3 ทรง • วาง 1 แตะ ไร้ลายน้ำ)</string>
+    <string name="widgets_header_subtitle">วาดขอบแสงและเกจแบตด้วย Canvas -&gt; Bitmap แบบ Event-Driven (0%% polling loop) ซิงก์สีเดียวกับวอลเปเปอร์และ Material You</string>
+    <string name="widgets_cfg_card_title">ตั้งค่า Smart Dock (ความโปร่งใส • แอปโปรด • NIRA AI Bridge)</string>
+    <string name="widgets_dock_opacity_label">ความโปร่งใสกระจก Dock: %1$d%%</string>
+    <string name="widgets_btn_pick_favorites">📱 เลือกแอปโปรดใน Dock (สูงสุด 6)</string>
+    <string name="widgets_btn_sync_dock">🔄 ซิงก์ Dock</string>
+    <string name="widgets_toast_synced">อัปเดตสีและข้อมูล Smart Dock ทั้งหมดแล้ว</string>
+    <string name="widgets_switch_pwa_bridge">แสดงปุ่ม 1-Tap เปิด NIRA Executive AI (PWA) บน Deck 4×2</string>
+    <string name="widgets_favorites_summary">แอปโปรดใน Dock (%1$d/6): %2$s</string>
+    <string name="widgets_halo_desc">แคปซูลกระจกดำขอบแสง + 4 แอปโปรด + เกจแบตวงกลมด้านขวา</string>
+    <string name="widgets_orbit_desc">วงแหวนพลังงาน 4 ทิศ + เกจแบตโค้งรอบวง + แตะกลางสลับธีมด่วน</string>
+    <string name="widgets_orbit_preview">◉ %1$d%% • แตะกลางสลับธีมด่วน + 4 แอปโปรด</string>
+    <string name="widgets_deck_desc">นาฬิกา TextClock แท้ + วันที่ + แถบแบต + สลับธีม + 6 แอป + 1-Tap NIRA AI PWA</string>
+    <string name="widgets_deck_preview">09:16 | %1$d%% [สลับธีม] [NIRA AI] • 6 แอป</string>
+    <string name="widgets_btn_pin_home">📌 วางลงหน้าโฮม (1 แตะ • ไร้ลายน้ำ)</string>
+    <string name="widgets_btn_unlock_pass">🔒 ปลดล็อกด้วย NIRA Pass</string>
+    <string name="widgets_toast_pass_ready">ปลดล็อก NIRA Pass ได้ในแท็บโปรไฟล์ -&gt; ร้านค้า</string>
+    <string name="widgets_toast_pin_requested">ส่งคำขอวาง %1$s ลงหน้าโฮมแล้ว</string>
+    <string name="widgets_dialog_manual_title">วิธีวาง %1$s บน Launcher ของเครื่องนี้</string>
+    <string name="widgets_dialog_manual_msg">Launcher เครื่องนี้ไม่รองรับการปักหมุดอัตโนมัติ: กรุณาแตะค้างที่พื้นที่ว่างบนหน้าโฮม -&gt; เลือก \'วิดเจ็ต (Widgets)\' -&gt; เลือก \'NIRA 01 Live Wallpaper\' แล้วลาก %1$s มาวางได้เลย</string>
+    <string name="widgets_dialog_fav_title">เลือกแอปโปรดใน Smart Dock (สูงสุด 6 แอป)</string>
+    <string name="widgets_toast_fav_max">เลือกได้สูงสุด 6 แอป (กรุณาเอาแอปเก่าออกก่อน)</string>
+    <string name="widgets_btn_save_sync_dock">บันทึก &amp; ซิงก์ Dock</string>
+    <string name="widgets_toast_fav_updated">อัปเดตแอปโปรดใน Smart Dock แล้ว</string>
+
+    <!-- MainActivity Profile / Vault / OTA / Legal -->
+    <string name="vault_header_title">👤 โปรไฟล์ &amp; คลัง (บัญชี • ภาษา • OTA • กล่องดำ)</string>
+    <string name="play_update_btn">อัปเดต</string>
+    <string name="play_update_available">มีอัปเดตเวอร์ชันใหม่บน Google Play (Flexible)</string>
+    <string name="play_update_download">โหลดอัปเดต</string>
+    <string name="play_update_downloading">กำลังดาวน์โหลดอัปเดตเบื้องหลัง...</string>
+    <string name="play_update_loading">กำลังโหลด</string>
+    <string name="play_update_ready">โหลดอัปเดตเสร็จแล้ว — พร้อมติดตั้ง</string>
+    <string name="play_update_restart">รีสตาร์ตติดตั้ง</string>
+    <string name="card_account_title">บัญชีผู้ใช้ &amp; Cloud 10 Slots (Firebase)</string>
+    <string name="btn_google_sign_in">เข้าสู่ระบบด้วย Google</string>
+    <string name="btn_cloud_sync_now">ซิงก์ 10 Slots ตอนนี้</string>
+    <string name="btn_google_sign_out">ออกจากระบบ</string>
+    <string name="btn_delete_account">🗑️ ลบบัญชีและข้อมูลทั้งหมด (Delete Account)</string>
+    <string name="account_sub_format">%1$s • ซิงก์ล่าสุด: %2$s</string>
+    <string name="toast_firebase_client_id_missing">ไม่พบค่า Firebase Web Client ID ในบิลด์นี้</string>
+    <string name="toast_signed_out">ออกจากระบบแล้ว — กลับสู่โหมด Guest</string>
+    <string name="delete_step1_title">ลบบัญชีและข้อมูลคลาวด์ทั้งหมด?</string>
+    <string name="delete_step1_msg">ขั้นตอนที่ 1/2: การดำเนินการนี้จะลบโปรไฟล์ผู้ใช้, ข้อมูล Cloud Firestore 10 Slots และ Loadouts ทั้งหมดของคุณอย่างถาวร (วอลเปเปอร์ออฟไลน์ในเครื่องยังคงใช้งานในโหมด Guest ได้)</string>
+    <string name="delete_step2_title">ยืนยันการลบบัญชีถาวร (ขั้นตอนที่ 2/2)</string>
+    <string name="delete_step2_msg">ยืนยันลบบัญชี %1$s ออกจาก Firebase Authentication และ Cloud Firestore อย่างถาวรหรือไม่? ไม่สามารถกู้คืนได้</string>
+    <string name="delete_step2_confirm">ยืนยันลบบัญชีถาวร</string>
+    <string name="toast_account_deleted">ลบบัญชีและข้อมูลทั้งหมดเรียบร้อยแล้ว — สลับกลับสู่ Guest Mode</string>
+    <string name="card_autoclean_title">Smart Auto-Clean (Piggyback • ไม่ปลุก CPU ตอนจอดับ)</string>
+    <string name="switch_autoclean_enable">เปิดล้างแคชอัตโนมัติ (Piggyback ตอนปิดจอ/ออกแอป)</string>
+    <string name="label_autoclean_tier1">ชั้นที่ 1 — รอบล้างแคชชั่วคราว (Temp Cache):</string>
+    <string name="label_autoclean_tier2">ชั้นที่ 2 — เพดานคลัง nira_vault (LRU Eviction • ล็อกธีมที่ใช้อยู่ 100%%):</string>
+    <string name="autoclean_interval_off">พักจอ</string>
+    <string name="autoclean_interval_10m">10น.</string>
+    <string name="autoclean_interval_15m">15น.</string>
+    <string name="autoclean_interval_20m">20น.</string>
+    <string name="autoclean_stats_format">Temp Cache: %1$d KB | nira_vault: %2$.2f / %3$d MB | ล่าสุด: %4$s</string>
+    <string name="btn_autoclean_now">🧹 ล้างแคชชั่วคราว &amp; ตรวจเพดานคลังทันที</string>
+    <string name="toast_autoclean_done">ล้างแคชเรียบร้อย (คืนพื้นที่ %1$d KB • ลบโมดูล LRU %2$d รายการ)</string>
+    <string name="card_ota_title">ศูนย์อัปเดต OTA (HTTPS) &amp; คลัง nira_vault</string>
+    <string name="btn_check_ota">ตรวจสอบอัปเดตออนไลน์ (HTTPS)</string>
+    <string name="btn_import_zip">นำเข้าแพตช์ (.zip)</string>
+    <string name="btn_rollback_factory">คืนค่าโรงงาน</string>
+    <string name="ota_status_ready">สถานะ: พร้อมรับแพตช์ 2.5D/Video &amp; themes/*/theme_bundle.json (SHA-256 Verified)</string>
+    <string name="ota_error_https_only">กรุณากรอก HTTPS URL ที่ถูกต้อง (ขึ้นต้นด้วย https://)</string>
+    <string name="toast_https_manifest_only">ต้องเป็น HTTPS Manifest URL เท่านั้น</string>
+    <string name="vault_cache_header_format">แคชโมดูลใน nira_vault (%1$d โมดูล | รวม %2$d KB):</string>
+    <string name="vault_cache_empty">• ยังไม่มีแคชโมดูลเสริม (กำลังใช้สินทรัพย์โรงงาน Bundled V3.5.6)</string>
+    <string name="vault_cache_item_format">%1$s%2$s (%3$d ไฟล์ • %4$s)</string>
+    <string name="btn_clear_cache">ลบแคช</string>
+    <string name="card_legal_title">ช่วยเหลือ • รายงานปัญหา (Opt-In) • ข้อกำหนด &amp; ความเป็นส่วนตัว</string>
+    <string name="btn_open_blackbox_v2">🛠️ รายงานปัญหาการใช้งาน / ส่งกล่องดำ Zero-PII (Opt-In)</string>
+    <string name="btn_privacy_policy">นโยบายความเป็นส่วนตัว</string>
+    <string name="btn_terms_of_use">ข้อกำหนดการใช้งาน</string>
+    <string name="btn_delete_account_web">ขอลบบัญชีผ่านเว็บ</string>
+    <string name="btn_background_battery">อนุญาตทำงานเบื้องหลัง (vivo / แบตเตอรี่)</string>
+
+    <!-- WeatherFxUiBinder (Global 220+ Cities, °C/°F, Commercial Proxy, Night, Dual-Scene) -->
+    <string name="weather_card_title">🌦️ สภาพอากาศทั่วโลก FX (Zero-GPS • 220+ เมือง • °C/°F)</string>
+    <string name="weather_switch_master">เปิดเอฟเฟกต์สภาพอากาศ GLSL (Layer 3.5 • 0 Samplers)</string>
+    <string name="weather_label_unit">หน่วยอุณหภูมิ (Local-Only • ซิงก์ไปยังวิดเจ็ตและนาฬิกา Depth Clock):</string>
+    <string name="weather_unit_c">°C เซลเซียส</string>
+    <string name="weather_unit_f">°F ฟาเรนไฮต์</string>
+    <string name="weather_label_source_mode">แหล่งข้อมูลสภาพอากาศ (สลับระหว่างจำลอง กับ Commercial Live Proxy):</string>
+    <string name="weather_mode_sim">🧪 โหมดจำลอง</string>
+    <string name="weather_mode_live">🌐 Live Proxy</string>
+    <string name="weather_label_sync_interval">รอบอัปเดตอัตโนมัติ (WorkManager • ต่อเน็ต &amp; แบตไม่ต่ำ):</string>
+    <string name="weather_interval_hours">ทุก %1$d ชม.</string>
+    <string name="weather_btn_sync_now">🔄 อัปเดตสภาพอากาศตอนนี้</string>
+    <string name="weather_btn_syncing">⏳ กำลังดึงสภาพอากาศสด (Zero-GPS)...</string>
+    <string name="weather_toast_cooldown">กรุณารออีก %1$d วินาทีก่อนอัปเดตสดอีกครั้ง (Cooldown 5 นาที)</string>
+    <string name="weather_btn_proxy">⚙️ Proxy</string>
+    <string name="weather_proxy_hint">https://your-worker.workers.dev/weather (Commercial Worker)</string>
+    <string name="weather_proxy_dialog_title">ตั้งค่า Commercial Weather Proxy URL (HTTPS-Only)</string>
+    <string name="weather_proxy_dialog_msg">วางลิงก์ Cloudflare Worker Proxy แบบ HTTPS (WeatherAPI.com หรือ OpenWeather) หรือเว้นว่างเพื่อใช้โหมดออฟไลน์/จำลอง (ไม่ใช้ Open-Meteo ฟรีเพื่อการค้า)</string>
+    <string name="weather_proxy_invalid_toast">อนุญาตเฉพาะลิงก์ HTTPS Commercial Proxy ที่ถูกต้องเท่านั้น (ห้ามใช้ Open-Meteo)</string>
+    <string name="weather_proxy_cleared_toast">ล้าง Proxy แล้ว — สลับใช้โหมดออฟไลน์/จำลอง</string>
+    <string name="weather_proxy_saved_toast">บันทึก Commercial HTTPS Weather Proxy URL แล้ว</string>
+    <string name="weather_proxy_unconfigured_banner">⚠️ ยังไม่ได้ตั้งค่า Commercial Proxy URL — กำลังทำงานในโหมดออฟไลน์/จำลอง กดปุ่ม Proxy เพื่อใส่ลิงก์ Cloudflare Worker</string>
+    <string name="weather_attribution_format">ผู้ให้บริการข้อมูล: %1$s</string>
+    <string name="weather_btn_city_picker">📍 พื้นที่ Zero-GPS: %1$s</string>
+    <string name="weather_city_dialog_title">เลือกเมือง / จังหวัด (Zero-GPS • %1$d+ เมืองทั่วโลก)</string>
+    <string name="weather_city_search_hint">ค้นหาเมือง ประเทศ หรือรหัส (เช่น กรุงเทพ, โตเกียว, New York)...</string>
+    <string name="weather_city_no_match">ไม่พบเมืองที่ตรงกับคำค้นหา</string>
+    <string name="weather_city_selected_toast">ตั้งพื้นที่ Zero-GPS: %1$s</string>
+    <string name="weather_status_line">สถานะ: %1$s | %2$s | Src=%3$s | Sync=%4$s</string>
+    <string name="weather_label_intensity">ความเข้มเอฟเฟกต์ (ปิดอัตโนมัติเมื่อ Thermal &gt;= MODERATE / Eco):</string>
+    <string name="weather_intensity_off">ปิด</string>
+    <string name="weather_intensity_subtle">เบา</string>
+    <string name="weather_intensity_vivid">ชัด</string>
+    <string name="weather_switch_storm_flash">แสงฟ้าแลบพายุขอบบน (stormFlashEnabled — นุ่มนวลไม่แสบตา)</string>
+    <string name="weather_label_sim_presets">จำลองสภาพอากาศสด 1 แตะ (5 โหมด • EGL Hot-Swap):</string>
+    <string name="weather_sim_sun">☀️ แดดจ้า</string>
+    <string name="weather_sim_rain">🌧️ ฝนตก</string>
+    <string name="weather_sim_storm">⛈️ พายุ</string>
+    <string name="weather_sim_pm25">🌫️ PM2.5 สูง (95)</string>
+    <string name="weather_sim_off">✨ ปกติ / ปิดจำลอง</string>
+    <string name="night_card_title">🌙 Auto Day/Night AMOLED &amp; Quick Settings Tile</string>
+    <string name="night_switch_auto">🌙 โหมดกลางคืน AMOLED อัตโนมัติ (Event-Driven • 0%% Wakeup)</string>
+    <string name="night_label_schedule">ช่วงเวลากลางคืน (ดึงฉากดำสนิท #000000 + ออร่า -40%% + FPS &lt;= 30):</string>
+    <string name="night_btn_override_on">☀️ ปิดโหมดกลางคืนทันที (Manual Override: ON)</string>
+    <string name="night_btn_override_off">🌙 สลับโหมดกลางคืน AMOLED ทันที (Manual Override)</string>
+    <string name="night_toast_override_on">เปิดโหมดกลางคืน AMOLED ทันที (Manual Override)</string>
+    <string name="night_toast_override_off">ปิด Manual Override กลางคืนแล้ว</string>
+    <string name="night_label_qs_tile">หน้าที่ปุ่ม Quick Settings Tile (NIRA 01 บนแถบแจ้งเตือน):</string>
+    <string name="qs_mode_night">🌙 กลางคืน</string>
+    <string name="qs_mode_loadout">🔄 วนธีม</string>
+    <string name="qs_mode_eco">🍃 Eco 20fps</string>
+    <string name="qs_toast_set">ตั้งปุ่ม Quick Settings Tile: %1$s</string>
+    <string name="dual_card_title">🔒 Lock vs Home Dual-Scene (Android 16+ &amp; API 26–35 Fallback)</string>
+    <string name="dual_switch_enable">🔒 แยกฉากหน้าจอล็อก / หน้าโฮม (Dual-Scene EGL Hot-Swap)</string>
+    <string name="dual_label_preset">เลือกพรีเซตเฉพาะหน้าจอล็อก (Lock Scene Preset):</string>
+    <string name="dual_btn_static_lock">🖼️ ตั้งภาพนิ่งหน้าจอล็อก 1 แตะ (Static Lock • ประหยัดไฟ 0%%)</string>
+    <string name="dual_btn_static_lock_working">⏳ กำลังสร้างและตั้งภาพนิ่งหน้าจอล็อก (FLAG_LOCK)...</string>
+
+    <!-- ApplyHubUiBinder (Unlocked) -->
+    <string name="apply_hub_step1_title">ขั้นที่ 1 • ตั้งค่า Live Wallpaper (Lock -&gt; Home 350ms)</string>
+    <string name="apply_hub_step1_btn">⚡ ตั้งค่า Live Wallpaper ตอนนี้</string>
+    <string name="apply_hub_step2_title">ขั้นที่ 2 • ปักหมุดวิดเจ็ต Smart Dock 4×2 (พร้อมปุ่มเพลง)</string>
+    <string name="apply_hub_step2_btn">🧩 ปักหมุด Smart Dock 4×2 (1 แตะ)</string>
+    <string name="apply_hub_step3_title">ขั้นที่ 3 • ปักหมุดไอคอน Outline White (6 แอปด่วน / ทั้งหมด 28 แอป)</string>
+    <string name="apply_hub_step3_browse">✨ ดูและปักหมุดไอคอน Outline White ทั้งหมด (%1$d แอป)</string>
+    <string name="apply_hub_vivo_detected">ตรวจพบเครื่อง vivo / iQOO — %1$s</string>
+    <string name="apply_hub_android_hint">คำแนะนำ vivo / Android — %1$s</string>
+    <string name="apply_hub_btn_app_perm">⚙ เปิดหน้าตั้งค่าสิทธิ์แอป (ทางลัดหน้าจอหลัก)</string>
+    <string name="apply_hub_progress">ความคืบหน้าชุด 4-in-1: %1$d/3 ขั้นตอน • %2$s (%3$s)</string>
+    <string name="apply_hub_step1_done">✓ ตั้งค่าซิงก์ Dual-Scene (Lock คมชัด -&gt; Home เบลอ %1$dpx / %2$dms) แล้ว</string>
+    <string name="apply_hub_step1_tip">แนะนำ: เลือก \'หน้าจอหลักและหน้าจอล็อก\' เพื่อใช้งาน Dual-Scene Lock -&gt; Home %1$dms</string>
+    <string name="apply_hub_step2_done">✓ ส่งคำขอปักหมุด Smart Dock 4×2 พร้อมปุ่มเพลง ⏮ ⏯ ⏭ แล้ว (Zero NotificationListener)</string>
+    <string name="apply_hub_step2_tip">วิดเจ็ต 4×2 แสดงนาฬิกา + แบต + PM2.5 + ปุ่มคุมเพลงมาตรฐาน AudioManager + 6 แอปโปรด</string>
+    <string name="apply_hub_step3_done">✓ ปักหมุดไอคอน Outline White แล้ว (%1$d ไอคอนในรอบนี้) — แตะเพิ่มได้ตลอด</string>
+    <string name="apply_hub_step3_tip">แตะไอคอนด้านล่างเพื่อปักหมุด 4–6 แอปยอดนิยมลงหน้าโฮม (เวกเตอร์ล้วน 0 MB PNG Bloat)</string>
+    <string name="apply_hub_catalog_title">ชุดไอคอน Outline White (%1$d แอป)</string>
+    <string name="apply_hub_btn_pin_short">+ ปักหมุด</string>
+    <string name="apply_hub_toast_widget_requested">ส่งคำขอวาง Smart Dock 4×2 (พร้อมปุ่มเพลง) ลงหน้าโฮมแล้ว</string>
+    <string name="apply_hub_toast_widget_manual">หาก Launcher ไม่เด้งหน้าต่างปักหมุด ให้แตะค้างหน้าโฮม -&gt; วิดเจ็ต -&gt; เลือก NIRA Cyber Command Deck (4x2)</string>
+    <string name="apply_hub_btn_finish">✓ เสร็จสิ้น Apply Hub</string>
+
+    <!-- BlackboxV2UiBinder (Unlocked) -->
+    <string name="bbv2_cat_auto_rescue">ระบบกู้คืนอัตโนมัติ / จอดำ (Emergency Medic)</string>
+    <string name="bbv2_cat_codec_video">วิดีโอพื้นหลัง / Hybrid GL (NIRA-CODEC-01)</string>
+    <string name="bbv2_cat_smart_dock">วิดเจ็ต Smart Dock / ทางลัดไอคอน</string>
+    <string name="bbv2_cat_thermal_lag">เครื่องร้อน / กระตุก (NIRA-THM-04)</string>
+    <string name="bbv2_cat_other">อื่นๆ</string>
+    <string name="bbv2_intro">Dual-Blackbox V2 (Zero-PII &lt;= 16 KB): สรุป 3 ขั้นตอน (Before -&gt; Incident -&gt; After Heal) ไม่มีอีเมล ชื่อไฟล์สื่อ หรือข้อมูลส่วนตัว</string>
+    <string name="bbv2_quickfix_title">⚡ Tier 2 Quick Fix (แก้ด่วนด้วยตัวเอง — ข้อมูลบัญชี &amp; คลังสื่ออยู่ครบ 100%%):</string>
+    <string name="bbv2_btn_vivo_perm">🔓 เปิดสิทธิ์ทางลัดหน้าจอ &amp; พื้นหลัง (vivo OriginOS / FuntouchOS)</string>
+    <string name="bbv2_btn_android_perm">🔓 เปิดสิทธิ์ทางลัดหน้าจอ &amp; แบตเตอรี่ (App Settings)</string>
+    <string name="bbv2_btn_reset_tierc">🛡️ รีเซ็ตเฉพาะโหมดแสดงผล Tier C -&gt; 2.5D (ไม่ลบวิดีโอ/คลัง/บัญชี)</string>
+    <string name="bbv2_toast_reset_ok">รีเซ็ตเฉพาะ Tier C กลับสู่ 2.5D CyberLab เรียบร้อย (บัญชี &amp; nira_vault อยู่ครบ)</string>
+    <string name="bbv2_toast_reset_err">ไม่สามารถรีเซ็ต Tier C ได้ในขณะนี้</string>
+    <string name="bbv2_label_category">1) เลือกหมวดปัญหา:</string>
+    <string name="bbv2_label_note">2) รายละเอียดเพิ่มเติมสั้นๆ (ไม่บังคับ, &lt;= 300 อักษร):</string>
+    <string name="bbv2_note_hint">เช่น กดสลับโหมดวิดีโอแล้วเด้งกลับ 2.5D...</string>
+    <string name="bbv2_btn_preview">👁️ ดูตัวอย่าง 3-Stage AI Debug Brief (Zero-PII &lt;= 16 KB)</string>
+    <string name="bbv2_btn_copy_share">📋 คัดลอก / แชร์ (ออฟไลน์)</string>
+    <string name="bbv2_btn_send_optin">📤 ส่งรายงาน (Opt-In)</string>
+    <string name="bbv2_toast_cooldown">กรุณารออีก %1$d วินาทีก่อนส่งรายงานรอบถัดไป (Cooldown 60 วิ)</string>
+    <string name="bbv2_toast_offline">ไม่มีอินเทอร์เน็ต — กรุณากด \'คัดลอก / แชร์ (ออฟไลน์)\' แทนครับ</string>
+    <string name="bbv2_toast_sent_ok">ส่ง 3-Stage AI Debug Brief (Zero-PII) เรียบร้อยแล้ว ขอบคุณครับ</string>
+    <string name="bbv2_toast_crashlytics_unavail">Crashlytics ไม่พร้อมใช้งานในบิลด์นี้ — กรุณาใช้ \'คัดลอก / แชร์ (ออฟไลน์)\' แทน</string>
+    <string name="bbv2_toast_perm_err">ไม่สามารถเปิดหน้าตั้งค่าสิทธิ์แอปได้</string>
+    <string name="bbv2_toast_copied">คัดลอก 3-Stage Debug Brief (Zero-PII) ลงคลิปบอร์ดแล้ว</string>
+    <string name="bbv2_share_chooser_title">แชร์รายงานปัญหา (Zero-PII)</string>
+
+    <!-- Tier 2 Locked UI Binders (String-Only Extraction under NIRA-OVR-2026-V356-GLOBAL3A-01) -->
+    <!-- ThemeStoreUiBinder -->
+    <string name="store_search_hint">ค้นหาธีม วิดเจ็ต ไอคอน...</string>
+    <string name="store_popular_title">ชุดธีมยอดนิยม (4-in-1 Cohesive Sets)</string>
+    <string name="store_cat_all">ทั้งหมด</string>
+    <string name="store_cat_character">ตัวละคร</string>
+    <string name="store_cat_minimal">มินิมอล</string>
+    <string name="store_badge_active"> • กำลังใช้งาน</string>
+    <string name="store_empty_search">ไม่พบชุดธีมที่ตรงกับคำค้นหา</string>
+
+    <!-- ThemePreviewUiBinder -->
+    <string name="preview_lock_caption_default">Lock Scene: คมชัด 100%% • ตัวละคร 1.0x • Smart Fit Clock</string>
+    <string name="preview_home_caption_format">Home Scene: Pre-Blur %1$dpx (Dim 0%%) • ตัวละคร %2$sx • วิดเจ็ต &amp; ไอคอน</string>
+    <string name="preview_lock_caption_format">Lock Scene: คมชัด 100%% • ตัวละคร 1.0x • โหมดนาฬิกา %1$s</string>
+    <string name="preview_fx_title">ทดสอบเอฟเฟกต์สดก่อนใช้งาน (Live FX Preview Simulation)</string>
+    <string name="preview_fx_status_default">สถานะจำลอง: DEFAULT (แตะปุ่มด้านล่างเพื่อทดสอบ Charging Surge / Rain / Night AMOLED)</string>
+    <string name="preview_fx_status_format">สถานะจำลอง: %1$s</string>
+    <string name="preview_clock_mode_title">โหมดนาฬิกาหน้าจอล็อก (Smart Fit vs Depth Clock)</string>
+    <string name="preview_clock_smart_fit">Smart Fit (แนะนำ)</string>
+    <string name="preview_clock_depth">Depth Clock (หลังตัวละคร)</string>
+    <string name="preview_clock_y_format">ตำแหน่งความสูง Depth Clock: %1$d%% จากขอบบน</string>
+    <string name="preview_clock_vivo_guide">วิธีใช้ Depth Clock บน vivo ไม่ให้ซ้อนนาฬิกาเครื่อง (2 ขั้นตอน):\n1) แตะค้างที่หน้าจอล็อก -&gt; เลือกปรับแต่งนาฬิกาเป็นขนาดเล็กสุดหรือซ่อน\n2) เลื่อนแถบความสูงด้านบนให้ตัวเลขอยู่หลังศีรษะ NIRA พอดี (หน้าโฮมซ่อนอัตโนมัติ)</string>
+    <string name="preview_btn_apply_now">⚡ ใช้ธีมนี้เลย</string>
+    <string name="preview_btn_unlock_thb">🔓 ปลดล็อก %1$d ฿</string>
+
+    <!-- WidgetConfigUiBinder -->
+    <string name="widget_cfg_tab_dock">Smart Dock 3 ทรง</string>
+    <string name="widget_cfg_tab_icons">ชุดไอคอนหน้าโฮม</string>
+    <string name="widget_cfg_header_title">Smart Dock Widgets (3 ทรง • Cyber Glass Frost)</string>
+    <string name="widget_cfg_header_desc">อัปเดตแบบ Event-Driven (0%% polling loop) ขนาด Bitmap &lt; 650 KB รองรับกริด 4×6 และ 5×6 ไม่ตัดขอบ</string>
+    <string name="widget_cfg_style_title">ปรับสไตล์กระจก สีเส้นขอบ และปุ่มลัด</string>
+    <string name="widget_cfg_label_glass">ระดับความทึบกระจก (สลับ AMOLED อัตโนมัติตอนกลางคืน):</string>
+    <string name="widget_cfg_label_accent">สีเส้นขอบและวงแหวนแบต (Border &amp; Accent Sync):</string>
+    <string name="widget_cfg_btn_favorites">เลือกแอปโปรด (สูงสุด 6)</string>
+    <string name="widget_cfg_btn_sync">ซิงก์วิดเจ็ต</string>
+    <string name="widget_cfg_toast_synced">ซิงก์สไตล์ Smart Dock ทั้งหมดแล้ว</string>
+    <string name="widget_cfg_switch_pwa">แสดงปุ่มลัดเปิด NIRA AI (PWA) บน Cyber Command Deck 4×2</string>
+    <string name="widget_cfg_fav_summary">แอปโปรดใน Dock (%1$d/6): %2$s</string>
+    <string name="widget_glass_amoled">AMOLED ดำทึบ</string>
+    <string name="widget_glass_frost65">กระจกฝ้า 65%%</string>
+    <string name="widget_glass_clear30">บางใส 30%%</string>
+    <string name="widget_accent_theme">ตามธีม</string>
+    <string name="widget_accent_battery">ตามแบต</string>
+    <string name="widget_accent_weather">ตามอากาศ</string>
+    <string name="widget_spec_halo_desc">แคปซูลกระจกฝ้าขอบเส้น 1dp + วงแหวนแบต &amp; อากาศ + 4 แอปโปรด</string>
+    <string name="widget_spec_orbit_desc">กรอบ Squircle R=24dp + วงแหวน LED แบต + ไอคอนอากาศ + สลับโหมดด่วน</string>
+    <string name="widget_spec_deck_desc">กริด 2 คอลัมน์คมชัด (เส้นแบ่ง 12%%) + นาฬิกา/แบต/PM2.5 + 6 แอป + NIRA AI</string>
+    <string name="widget_cfg_btn_pin">วางลงหน้าโฮม (1 แตะ • ไร้ลายน้ำ)</string>
+    <string name="widget_cfg_btn_unlock">ปลดล็อกด้วย NIRA Pass</string>
+    <string name="widget_cfg_toast_unlock">ปลดล็อกได้ผ่านร้านค้า NIRA Pass ในแท็บโปรไฟล์</string>
+    <string name="widget_cfg_toast_pinned">ส่งคำขอวาง %1$s ลงหน้าโฮมแล้ว</string>
+    <string name="widget_cfg_manual_title">วิธีวาง %1$s บน Launcher ของเครื่องนี้</string>
+    <string name="widget_cfg_manual_msg">แตะค้างที่พื้นที่ว่างบนหน้าโฮม -&gt; เลือก \'วิดเจ็ต (Widgets)\' -&gt; เลือก \'NIRA 01 Live Wallpaper\' แล้วลาก %1$s มาวางได้เลย</string>
+
+    <!-- CustomizeSheetUiBinder -->
+    <string name="customize_tab_visual">ภาพ &amp; ตัวละคร</string>
+    <string name="customize_tab_weather">อากาศ &amp; เวลา</string>
+    <string name="customize_tab_lock">หน้าจอล็อก</string>
+    <string name="customize_tab_power">ระบบ &amp; พลังงาน</string>
+    <string name="customize_depth_card_title">นาฬิกา Depth Effect (Layer 1.5 ซ้อนหลังตัวละคร) &amp; ธีมแอป</string>
+    <string name="customize_depth_switch">แสดงนาฬิกา Depth Effect ซ้อนหลังศีรษะตัวละคร (อัปเดตเฉพาะตอนนาทีเปลี่ยน)</string>
+    <string name="customize_depth_style_label">สไตล์ตัวเลขนาฬิกา (Depth Clock Style):</string>
+    <string name="customize_depth_scale_format">ขนาดนาฬิกา Depth Effect: %1$d%%</string>
+    <string name="customize_design_label">โทนหน้าตาแอป (Design System):</string>
+    <string name="customize_diag_collapsed">แตะเพื่อดู Diagnostics / กล่องดำ / แจ้งปัญหา</string>
+    <string name="customize_diag_expanded">แตะเพื่อพับเก็บข้อมูลขั้นสูง</string>
+    <string name="customize_diag_header">ขั้นสูง &amp; แจ้งปัญหา (Diagnostics • Watchdog • Blackbox)</string>
+
+    <!-- BillingStoreUiBinder -->
+    <string name="billing_card_title">🛒 ร้านค้าแพ็กเกจ &amp; NIRA Pass (Google Play Billing 8.3.0+)</string>
+    <string name="billing_tier_default">แพ็กเกจปัจจุบัน: Free Core</string>
+    <string name="billing_connecting">กำลังเชื่อมต่อ Google Play Billing...</string>
+    <string name="billing_btn_restore">🔄 กู้คืนการซื้อ (Restore Purchases)</string>
+    <string name="billing_tier_pass">✨ NIRA Pass Active (ปลดล็อกทุกธีม &amp; Smart Dock 3 ทรง)</string>
+    <string name="billing_tier_packs">💎 Curated Pack Owned (%1$d แพ็กเกจ) + Free Core</string>
+    <string name="billing_tier_free">🟢 Free Core (ฟรีตลอดชีพ • ไร้โฆษณา)</string>
+    <string name="billing_status_sideload">Billing=StoreRequired (Sideload OK) • แสดงราคาจำลอง (ทดสอบสั่งซื้อจริงผ่าน Play Internal Testing)</string>
+    <string name="billing_status_pending">⏳ มีคำสั่งซื้อสถานะ PENDING รอการยืนยันชำระเงินจาก Google Play</string>
+    <string name="billing_status_ready">Google Play Billing 8.3.0+ พร้อมใช้งาน (%1$s)</string>
+    <string name="billing_status_check">พร้อมตรวจสอบสิทธิ์จาก Google Play</string>
+    <string name="billing_btn_owned">ครอบครองแล้ว</string>
+    <string name="billing_btn_pending">รอชำระ</string>
+
+    <!-- IconPackUiBinder -->
+    <string name="icon_adaptive_title">ไอคอนแอป NIRA 01 (Adaptive 3 ชั้น • Safe Zone 66dp)</string>
+    <string name="icon_adaptive_desc">รองรับ Android 8–16+ และ Material You Themed Icons (Monochrome) โดยไม่ถูกครอบตัดขอบ</string>
+    <string name="icon_control_title">ปรับแต่งชุดไอคอนหน้าโฮม (เวกเตอร์ล้วน • 0 MB PNG Bloat)</string>
+    <string name="icon_label_style">สไตล์ไอคอน (2 สไตล์หลัก):</string>
+    <string name="icon_label_shape">ทรงกรอบไอคอน (4 ทรง):</string>
+    <string name="icon_label_accent">โหมดสีเส้นขอบ &amp; แสง Accent (4 โหมด):</string>
+    <string name="icon_grid_title">ชุดไอคอนเวกเตอร์ 20 แอปหลัก (แตะเพื่อปักหมุด 1 แตะลงหน้าโฮม)</string>
+    <string name="icon_grid_desc">ซิงก์สไตล์เดียวกันเข้า Smart Dock Widgets อัตโนมัติ • รองรับ Launcher ทางเลือกผ่าน appfilter.xml</string>
+    <string name="icon_vivo_note">หมายเหตุ vivo / Android: %1$s</string>
+    <string name="icon_pin_ready">พร้อมปักหมุดทางลัด \'%1$s\' (%2$s) ลงหน้าโฮมใน 1 แตะ</string>
+    <string name="icon_not_installed">ไม่พบแอป \'%1$s\' ติดตั้งอยู่ในเครื่องนี้</string>
+    <string name="icon_dialog_title">ปักหมุดไอคอน: %1$s</string>
+    <string name="icon_btn_test_launch">ทดสอบเปิดแอป</string>
+    <string name="icon_btn_pin_1tap">ปักหมุดลงหน้าโฮม (1 แตะ)</string>
+    <string name="icon_shape_rounded">มน</string>
+    <string name="icon_shape_circle">วงกลม</string>
+    <string name="icon_shape_hex">หกเหลี่ยม</string>
+    <string name="icon_accent_theme">ธีม</string>
+    <string name="icon_accent_battery">แบต</string>
+    <string name="icon_accent_weather">อากาศ</string>
+    <string name="icon_accent_gold">ทอง</string>
+</resources>
+<!-- EOF_VERIFIED: strings.xml -->

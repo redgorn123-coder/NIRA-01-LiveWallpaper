@@ -68,13 +68,13 @@ object WidgetConfigUiBinder {
             ).apply { bottomMargin = dp(NiraUiTokens.SP_12) }
         }
         val btnSubWidgets = Button(activity).apply {
-            text = "Smart Dock 3 ทรง"
+            text = activity.getString(R.string.widget_cfg_tab_dock)
             isAllCaps = false
             textSize = 11.5f
             layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(NiraUiTokens.SP_8) }
         }
         val btnSubIcons = Button(activity).apply {
-            text = "ชุดไอคอนหน้าโฮม"
+            text = activity.getString(R.string.widget_cfg_tab_icons)
             isAllCaps = false
             textSize = 11.5f
             layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f)
@@ -139,12 +139,12 @@ object WidgetConfigUiBinder {
             NiraUiTokens.makeSectionHeader(
                 context = activity,
                 glyph = NiraGlyphView.GlyphType.WIDGET_GRID,
-                title = "Smart Dock Widgets (3 ทรง • Cyber Glass Frost)",
+                title = activity.getString(R.string.widget_cfg_header_title),
                 accentArgb = NiraUiTokens.COLOR_ACCENT_CYAN
             )
         )
         widgetsSectionHost.addView(TextView(activity).apply {
-            text = "อัปเดตแบบ Event-Driven (0% polling loop) ขนาด Bitmap < 650 KB รองรับกริด 4×6 และ 5×6 ไม่ตัดขอบ"
+            text = activity.getString(R.string.widget_cfg_header_desc)
             NiraUiTokens.applyCaptionStyle(this, sizeSp = 11f)
             setPadding(0, 0, 0, dp(NiraUiTokens.SP_12))
         })
@@ -153,12 +153,12 @@ object WidgetConfigUiBinder {
         val cfgCard = NiraUiTokens.makeFrostCardContainer(
             context = activity,
             glyph = NiraGlyphView.GlyphType.THEME_LAYERS,
-            title = "ปรับสไตล์กระจก สีเส้นขอบ และปุ่มลัด",
+            title = activity.getString(R.string.widget_cfg_style_title),
             accentArgb = NiraUiTokens.COLOR_ACCENT_CYAN
         )
 
         cfgCard.addView(TextView(activity).apply {
-            text = "ระดับความทึบกระจก (สลับ AMOLED อัตโนมัติตอนกลางคืน):"
+            text = activity.getString(R.string.widget_cfg_label_glass)
             NiraUiTokens.applyCaptionStyle(this, sizeSp = 11f)
             setPadding(0, 0, 0, dp(NiraUiTokens.SP_4))
         })
@@ -172,7 +172,7 @@ object WidgetConfigUiBinder {
         cfgCard.addView(glassModeRow)
 
         cfgCard.addView(TextView(activity).apply {
-            text = "สีเส้นขอบและวงแหวนแบต (Border & Accent Sync):"
+            text = activity.getString(R.string.widget_cfg_label_accent)
             NiraUiTokens.applyCaptionStyle(this, sizeSp = 11f)
             setPadding(0, 0, 0, dp(NiraUiTokens.SP_4))
         })
@@ -199,7 +199,7 @@ object WidgetConfigUiBinder {
             ).apply { bottomMargin = dp(NiraUiTokens.SP_8) }
         }
         actionRow.addView(Button(activity).apply {
-            text = "เลือกแอปโปรด (สูงสุด 6)"
+            text = activity.getString(R.string.widget_cfg_btn_favorites)
             isAllCaps = false
             textSize = 11.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -209,7 +209,7 @@ object WidgetConfigUiBinder {
             setOnClickListener { onOpenFavoritesPicker() }
         })
         actionRow.addView(Button(activity).apply {
-            text = "ซิงก์วิดเจ็ต"
+            text = activity.getString(R.string.widget_cfg_btn_sync)
             isAllCaps = false
             textSize = 11.5f
             setTextColor(NiraUiTokens.COLOR_TEXT_TITLE)
@@ -217,7 +217,7 @@ object WidgetConfigUiBinder {
             layoutParams = LinearLayout.LayoutParams(0, dp(42), 0.9f)
             setOnClickListener {
                 onSyncWidgets()
-                Toast.makeText(activity, "ซิงก์สไตล์ Smart Dock ทั้งหมดแล้ว", Toast.LENGTH_SHORT).show()
+                Toast.makeText(activity, activity.getString(R.string.widget_cfg_toast_synced), Toast.LENGTH_SHORT).show()
             }
         })
         cfgCard.addView(actionRow)
@@ -231,7 +231,7 @@ object WidgetConfigUiBinder {
             )
         }
         pwaRow.addView(TextView(activity).apply {
-            text = "แสดงปุ่มลัดเปิด NIRA AI (PWA) บน Cyber Command Deck 4×2"
+            text = activity.getString(R.string.widget_cfg_switch_pwa)
             NiraUiTokens.applyLabelStyle(this, sizeSp = 11.5f)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginEnd = dp(NiraUiTokens.SP_8)
@@ -274,16 +274,16 @@ object WidgetConfigUiBinder {
                     if (pwaSwitch.isChecked != pwaOn) pwaSwitch.isChecked = pwaOn
 
                     val favPkgs = SmartDockStateManager.resolveFavoritePackages(activity, 6)
-                    favoritesSummaryText.text = "แอปโปรดใน Dock (${favPkgs.size}/6): " +
-                        favPkgs.take(4).joinToString(", ") { pkg: String -> pkg.substringAfterLast('.') } +
+                    val favSummary = favPkgs.take(4).joinToString(", ") { pkg: String -> pkg.substringAfterLast('.') } +
                         if (favPkgs.size > 4) " +${favPkgs.size - 4}" else ""
+                    favoritesSummaryText.text = activity.getString(R.string.widget_cfg_fav_summary, favPkgs.size, favSummary)
 
                     // Glass Mode 3-Option Selector
                     glassModeRow.removeAllViews()
                     val glassSpecs = listOf(
-                        WallpaperPrefs.WIDGET_GLASS_AMOLED to "AMOLED ดำทึบ",
-                        WallpaperPrefs.WIDGET_GLASS_FROST_65 to "กระจกฝ้า 65%",
-                        WallpaperPrefs.WIDGET_GLASS_CLEAR_30 to "บางใส 30%"
+                        WallpaperPrefs.WIDGET_GLASS_AMOLED to activity.getString(R.string.widget_glass_amoled),
+                        WallpaperPrefs.WIDGET_GLASS_FROST_65 to activity.getString(R.string.widget_glass_frost65),
+                        WallpaperPrefs.WIDGET_GLASS_CLEAR_30 to activity.getString(R.string.widget_glass_clear30)
                     )
                     for ((key, label) in glassSpecs) {
                         val sel = key == curGlass
@@ -311,9 +311,9 @@ object WidgetConfigUiBinder {
                     // Accent Mode 3-Option Selector
                     accentModeRow.removeAllViews()
                     val accentSpecs = listOf(
-                        WallpaperPrefs.COLOR_DRIVE_THEME to "ตามธีม",
-                        WallpaperPrefs.COLOR_DRIVE_BATTERY to "ตามแบต",
-                        WallpaperPrefs.COLOR_DRIVE_WEATHER to "ตามอากาศ"
+                        WallpaperPrefs.COLOR_DRIVE_THEME to activity.getString(R.string.widget_accent_theme),
+                        WallpaperPrefs.COLOR_DRIVE_BATTERY to activity.getString(R.string.widget_accent_battery),
+                        WallpaperPrefs.COLOR_DRIVE_WEATHER to activity.getString(R.string.widget_accent_weather)
                     )
                     for ((key, label) in accentSpecs) {
                         val sel = key == curAccentMode
@@ -345,7 +345,8 @@ object WidgetConfigUiBinder {
                     val (accentArgb, secondaryArgb) = SmartDockStateManager.resolveWidgetColors(activity, batPct, charging)
                     val effGlass = SmartDockStateManager.resolveWidgetGlassModeEffective(activity)
                     val weatherSnap = WeatherStateStore.getCachedSnapshot(activity)
-                    val prov = ThailandProvinceDirectory.findByCode(weatherSnap.provinceCode)
+                    val city = GlobalCityRegistry.findByCode(weatherSnap.provinceCode)
+                    val tempStr = TemperatureUnitHelper.formatCompactTemp(activity, weatherSnap.tempC)
                     val weatherBadge = SmartDockStateManager.formatCompactWeatherBadge(activity)
                     val statusChip = SmartDockStateManager.formatWidgetStatusChip(activity, charging)
 
@@ -367,7 +368,7 @@ object WidgetConfigUiBinder {
                     )
                     val bmpDeck = SmartDockBitmapRenderer.renderCyberDeckBackground(
                         accentArgb, secondaryArgb, batPct, charging, opacity, effGlass,
-                        "${prov.nameEn.take(9)} ${weatherSnap.tempC.toInt()}C PM${weatherSnap.pm25Ugm3.toInt()}"
+                        "${city.nameEn.take(9)} $tempStr PM${weatherSnap.pm25Ugm3.toInt()}"
                     )
                     previewBitmaps.add(bmpHalo)
                     previewBitmaps.add(bmpOrbit)
@@ -377,7 +378,7 @@ object WidgetConfigUiBinder {
                         WidgetPreviewSpec(
                             SmartDockStateManager.DOCK_HALO_CAPSULE,
                             "Halo Capsule Dock (4×1)",
-                            "แคปซูลกระจกฝ้าขอบเส้น 1dp + วงแหวนแบต & อากาศ + 4 แอปโปรด",
+                            activity.getString(R.string.widget_spec_halo_desc),
                             HaloCapsuleDockProvider::class.java,
                             "FREE CORE",
                             68,
@@ -386,7 +387,7 @@ object WidgetConfigUiBinder {
                         WidgetPreviewSpec(
                             SmartDockStateManager.DOCK_ORBIT_RING,
                             "Orbit Ring Pod (2×2)",
-                            "กรอบ Squircle R=24dp + วงแหวน LED แบต + ไอคอนอากาศ + สลับโหมดด่วน",
+                            activity.getString(R.string.widget_spec_orbit_desc),
                             OrbitRingPodProvider::class.java,
                             if (ThemeCatalog.INTERNAL_TESTING_PREVIEW_UNLOCK) "NIRA PASS • PREVIEW" else "NIRA PASS",
                             132,
@@ -395,7 +396,7 @@ object WidgetConfigUiBinder {
                         WidgetPreviewSpec(
                             SmartDockStateManager.DOCK_CYBER_DECK,
                             "Cyber Command Deck (4×2)",
-                            "กริด 2 คอลัมน์คมชัด (เส้นแบ่ง 12%) + นาฬิกา/แบต/PM2.5 + 6 แอป + NIRA AI",
+                            activity.getString(R.string.widget_spec_deck_desc),
                             CyberCommandDeckProvider::class.java,
                             if (ThemeCatalog.INTERNAL_TESTING_PREVIEW_UNLOCK) "NIRA PASS • PREVIEW" else "NIRA PASS",
                             118,
@@ -426,7 +427,7 @@ object WidgetConfigUiBinder {
                             ).apply { bottomMargin = dp(NiraUiTokens.SP_8) }
                         })
                         card.addView(Button(activity).apply {
-                            text = if (unlocked) "วางลงหน้าโฮม (1 แตะ • ไร้ลายน้ำ)" else "ปลดล็อกด้วย NIRA Pass"
+                            text = if (unlocked) activity.getString(R.string.widget_cfg_btn_pin) else activity.getString(R.string.widget_cfg_btn_unlock)
                             isAllCaps = false
                             textSize = 12f
                             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -440,17 +441,17 @@ object WidgetConfigUiBinder {
                             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44))
                             setOnClickListener {
                                 if (!unlocked) {
-                                    Toast.makeText(activity, "ปลดล็อกได้ผ่านร้านค้า NIRA Pass ในแท็บคลัง & ตั้งค่า", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(activity, activity.getString(R.string.widget_cfg_toast_unlock), Toast.LENGTH_SHORT).show()
                                     return@setOnClickListener
                                 }
                                 val pinned = SmartDockStateManager.requestPinWidget(activity, spec.providerCls)
                                 if (pinned) {
-                                    Toast.makeText(activity, "ส่งคำขอวาง ${spec.title} ลงหน้าโฮมแล้ว", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(activity, activity.getString(R.string.widget_cfg_toast_pinned, spec.title), Toast.LENGTH_SHORT).show()
                                 } else {
                                     AlertDialog.Builder(activity)
-                                        .setTitle("วิธีวาง ${spec.title} บน Launcher ของเครื่องนี้")
-                                        .setMessage("แตะค้างที่พื้นที่ว่างบนหน้าโฮม -> เลือก 'วิดเจ็ต (Widgets)' -> เลือก 'NIRA 01 Live Wallpaper' แล้วลาก ${spec.title} มาวางได้เลย")
-                                        .setPositiveButton("เข้าใจแล้ว", null)
+                                        .setTitle(activity.getString(R.string.widget_cfg_manual_title, spec.title))
+                                        .setMessage(activity.getString(R.string.widget_cfg_manual_msg, spec.title))
+                                        .setPositiveButton(activity.getString(R.string.common_got_it), null)
                                         .show()
                                 }
                             }

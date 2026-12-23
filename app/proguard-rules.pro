@@ -153,6 +153,15 @@
 -keep class com.nira.livewallpaper.BlackboxV2UiBinder { *; }
 -keep class com.nira.livewallpaper.BlackboxV2UiBinder$* { *; }
 
+# V3.5.6 (VC 27) Queue 3A Global Localization, 220+ Cities, °C/°F & Commercial Weather Proxy Adapter
+-keep class com.nira.livewallpaper.LocalePrefHelper { *; }
+-keep class com.nira.livewallpaper.TemperatureUnitHelper { *; }
+-keep class com.nira.livewallpaper.CityRegion { *; }
+-keep class com.nira.livewallpaper.GlobalCity { *; }
+-keep class com.nira.livewallpaper.GlobalCityRegistry { *; }
+-keep class com.nira.livewallpaper.CommercialWeatherProxyClient { *; }
+-keep class com.nira.livewallpaper.CommercialWeatherProxyClient$* { *; }
+
 # Keep all JSON / Firestore / Theme Bundle V3 / Stage / Character / Patch Manifest Data Models
 -keep class com.nira.livewallpaper.ThemeBundleManifest { *; }
 -keep class com.nira.livewallpaper.ThemeBundleManifest$* { *; }

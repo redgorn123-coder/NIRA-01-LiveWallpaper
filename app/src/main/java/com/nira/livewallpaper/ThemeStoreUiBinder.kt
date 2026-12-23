@@ -69,7 +69,7 @@ object ThemeStoreUiBinder {
             ).apply { bottomMargin = dp(10) }
         }
         val searchInput = EditText(activity).apply {
-            hint = "ค้นหาธีม วิดเจ็ต ไอคอน..."
+            hint = activity.getString(R.string.store_search_hint)
             setHintTextColor(0xFF6B85A4.toInt())
             setTextColor(NiraUiTokens.COLOR_TEXT_TITLE)
             textSize = 12f
@@ -118,7 +118,7 @@ object ThemeStoreUiBinder {
             NiraUiTokens.makeSectionHeader(
                 context = activity,
                 glyph = NiraGlyphView.GlyphType.THEME_LAYERS,
-                title = "ชุดธีมยอดนิยม (4-in-1 Cohesive Sets)",
+                title = activity.getString(R.string.store_popular_title),
                 accentArgb = NiraUiTokens.COLOR_ACCENT_CYAN
             )
         )
@@ -139,10 +139,10 @@ object ThemeStoreUiBinder {
                 // 1. Category Pills (5 Categories)
                 catRow.removeAllViews()
                 val cats = listOf(
-                    ThemeSetManifest.CAT_ALL to "ทั้งหมด",
-                    ThemeSetManifest.CAT_CHARACTER to "ตัวละคร",
+                    ThemeSetManifest.CAT_ALL to activity.getString(R.string.store_cat_all),
+                    ThemeSetManifest.CAT_CHARACTER to activity.getString(R.string.store_cat_character),
                     ThemeSetManifest.CAT_PACK_4IN1 to "4-in-1",
-                    ThemeSetManifest.CAT_MINIMAL to "มินิมอล",
+                    ThemeSetManifest.CAT_MINIMAL to activity.getString(R.string.store_cat_minimal),
                     ThemeSetManifest.CAT_LIVE to "Live"
                 )
                 for ((catKey, catLbl) in cats) {
@@ -215,7 +215,7 @@ object ThemeStoreUiBinder {
                     setPadding(0, 0, 0, dp(6))
                 })
                 heroInfo.addView(TextView(activity).apply {
-                    val activeTag = if (flagship.themeId == activeSetId) " • กำลังใช้งาน" else ""
+                    val activeTag = if (flagship.themeId == activeSetId) activity.getString(R.string.store_badge_active) else ""
                     text = "${flagship.tags.joinToString(" • ")} | ${ThemeStoreCatalog.priceBadgeLabel(flagship, latestEntitlements)}$activeTag"
                     setTextColor(flagship.sharedTokens.primaryArgb)
                     textSize = 10.5f
@@ -229,7 +229,7 @@ object ThemeStoreUiBinder {
                 val filtered = ThemeStoreCatalog.filterThemeSets(activity, selectedCategory, searchQuery)
                 if (filtered.isEmpty()) {
                     gridHost.addView(TextView(activity).apply {
-                        text = "ไม่พบชุดธีมที่ตรงกับคำค้นหา"
+                        text = activity.getString(R.string.store_empty_search)
                         NiraUiTokens.applyCaptionStyle(this, sizeSp = 12f)
                         gravity = Gravity.CENTER
                         setPadding(0, dp(16), 0, dp(16))

@@ -26,8 +26,8 @@ android {
         applicationId = "com.nira.livewallpaper"
         minSdk = 26
         targetSdk = 36
-        versionCode = 26
-        versionName = "3.5.5"
+        versionCode = 27
+        versionName = "3.5.6"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
