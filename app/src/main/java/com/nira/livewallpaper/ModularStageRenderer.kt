@@ -317,6 +317,7 @@ class ModularStageRenderer(
     private var localDepthClockEnabled: Boolean = true
     private var localDepthClockStyle: String = DepthClockRenderer.STYLE_FROST_GLASS
     private var localDepthClockScale: Float = 1.0f
+    private var localUseFahrenheit: Boolean = false
 
     private val powerManager: PowerManager? by lazy {
         context.applicationContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
@@ -1016,6 +1017,7 @@ class ModularStageRenderer(
         localHomeBlurEnabled = WallpaperPrefs.isHomeBlurEnabled(context)
         localLockClockMode = WallpaperPrefs.getLockClockMode(context)
         localDepthClockYPct = WallpaperPrefs.getDepthClockYPct(context)
+        localUseFahrenheit = TemperatureUnitHelper.isFahrenheit(context)
         activeWeatherSnapshot = WeatherStateStore.getCachedSnapshot(context)
         activeNightState = NightModeScheduler.evaluateNightState(context)
         lastNightEvalMs = SystemClock.uptimeMillis()
@@ -2611,7 +2613,8 @@ class ModularStageRenderer(
         if (progHud == 0 || texDepthClock == 0) return
 
         val compactWeather = if (motionState.weatherFxActive) {
-            "${motionState.weatherTempC.toInt()}C • PM${motionState.weatherPm25.toInt()}"
+            val tempLabel = TemperatureUnitHelper.formatCompactTemp(motionState.weatherTempC, localUseFahrenheit)
+            "$tempLabel • PM${motionState.weatherPm25.toInt()}"
         } else {
             motionState.dayTimePhase.shortCode
         }

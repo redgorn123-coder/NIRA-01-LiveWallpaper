@@ -38,12 +38,12 @@ object BlackboxV2UiBinder {
     private const val SEND_COOLDOWN_MS = 60_000L
     private const val MAX_USER_NOTE_CHARS = 300
 
-    private val CATEGORIES: List<Pair<String, String>> = listOf(
-        "auto_rescue" to "ระบบกู้คืนอัตโนมัติ / จอดำ (Emergency Medic)",
-        "codec_video_oes" to "วิดีโอพื้นหลัง / Hybrid GL (NIRA-CODEC-01)",
-        "smart_dock_widget" to "วิดเจ็ต Smart Dock / ทางลัดไอคอน",
-        "thermal_lag" to "เครื่องร้อน / กระตุก (NIRA-THM-04)",
-        "other" to "อื่นๆ"
+    private val CATEGORY_RES_IDS: List<Pair<String, Int>> = listOf(
+        "auto_rescue" to R.string.bbv2_cat_auto_rescue,
+        "codec_video_oes" to R.string.bbv2_cat_codec_video,
+        "smart_dock_widget" to R.string.bbv2_cat_smart_dock,
+        "thermal_lag" to R.string.bbv2_cat_thermal_lag,
+        "other" to R.string.bbv2_cat_other
     )
 
     @Volatile
@@ -70,14 +70,14 @@ object BlackboxV2UiBinder {
         bodyLayout.setPadding(pad16, pad10, pad16, pad8)
 
         val introLabel = TextView(activity)
-        introLabel.text = "Dual-Blackbox V2 (Zero-PII <= 16 KB): สรุป 3 ขั้นตอน (Before -> Incident -> After Heal) ไม่มีอีเมล ชื่อไฟล์สื่อ หรือข้อมูลส่วนตัว"
+        introLabel.text = activity.getString(R.string.bbv2_intro)
         introLabel.textSize = 12f
         introLabel.setPadding(0, 0, 0, pad8)
         bodyLayout.addView(introLabel)
 
         // --- Tier 2 User-Guided Quick Fix Section (Explicit User Tap Only) ---
         val quickFixTitle = TextView(activity)
-        quickFixTitle.text = "⚡ Tier 2 Quick Fix (แก้ด่วนด้วยตัวเอง — ข้อมูลบัญชี & คลังสื่ออยู่ครบ 100%):"
+        quickFixTitle.text = activity.getString(R.string.bbv2_quickfix_title)
         quickFixTitle.textSize = 12f
         quickFixTitle.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         quickFixTitle.setPadding(0, pad4, 0, pad4)
@@ -86,9 +86,9 @@ object BlackboxV2UiBinder {
         val btnVivoPerm = Button(activity)
         val isVivo = HomeShortcutPinHelper.isVivoDevice()
         btnVivoPerm.text = if (isVivo) {
-            "🔓 เปิดสิทธิ์ทางลัดหน้าจอ & พื้นหลัง (vivo OriginOS / FuntouchOS)"
+            activity.getString(R.string.bbv2_btn_vivo_perm)
         } else {
-            "🔓 เปิดสิทธิ์ทางลัดหน้าจอ & แบตเตอรี่ (App Settings)"
+            activity.getString(R.string.bbv2_btn_android_perm)
         }
         btnVivoPerm.isAllCaps = false
         btnVivoPerm.textSize = 11.5f
@@ -99,7 +99,7 @@ object BlackboxV2UiBinder {
         bodyLayout.addView(btnVivoPerm)
 
         val btnResetTierC = Button(activity)
-        btnResetTierC.text = "🛡️ รีเซ็ตเฉพาะโหมดแสดงผล Tier C -> 2.5D (ไม่ลบวิดีโอ/คลัง/บัญชี)"
+        btnResetTierC.text = activity.getString(R.string.bbv2_btn_reset_tierc)
         btnResetTierC.isAllCaps = false
         btnResetTierC.textSize = 11.5f
         btnResetTierC.setOnClickListener {
@@ -107,19 +107,19 @@ object BlackboxV2UiBinder {
             if (ok) {
                 Toast.makeText(
                     activity,
-                    "รีเซ็ตเฉพาะ Tier C กลับสู่ 2.5D CyberLab เรียบร้อย (บัญชี & nira_vault อยู่ครบ)",
+                    activity.getString(R.string.bbv2_toast_reset_ok),
                     Toast.LENGTH_LONG
                 ).show()
                 onTierCResetDone()
             } else {
-                Toast.makeText(activity, "ไม่สามารถรีเซ็ต Tier C ได้ในขณะนี้", Toast.LENGTH_SHORT).show()
+                Toast.makeText(activity, activity.getString(R.string.bbv2_toast_reset_err), Toast.LENGTH_SHORT).show()
             }
         }
         bodyLayout.addView(btnResetTierC)
 
         // --- Category Selection ---
         val catTitle = TextView(activity)
-        catTitle.text = "1) เลือกหมวดปัญหา:"
+        catTitle.text = activity.getString(R.string.bbv2_label_category)
         catTitle.textSize = 12.5f
         catTitle.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         catTitle.setPadding(0, pad8, 0, pad4)
@@ -128,13 +128,13 @@ object BlackboxV2UiBinder {
         val catGroup = RadioGroup(activity)
         catGroup.orientation = RadioGroup.VERTICAL
         var selectedKey = defaultCategoryKey
-        val hasMatch = CATEGORIES.any { pair -> pair.first == defaultCategoryKey }
-        for (idx in CATEGORIES.indices) {
-            val key = CATEGORIES[idx].first
-            val label = CATEGORIES[idx].second
+        val hasMatch = CATEGORY_RES_IDS.any { pair -> pair.first == defaultCategoryKey }
+        for (idx in CATEGORY_RES_IDS.indices) {
+            val key = CATEGORY_RES_IDS[idx].first
+            val labelRes = CATEGORY_RES_IDS[idx].second
             val rb = RadioButton(activity)
             rb.id = View.generateViewId()
-            rb.text = label
+            rb.text = activity.getString(labelRes)
             rb.textSize = 12f
             rb.isChecked = (key == defaultCategoryKey) || (idx == 0 && !hasMatch)
             rb.setOnClickListener { selectedKey = key }
@@ -144,14 +144,14 @@ object BlackboxV2UiBinder {
 
         // --- Optional Note ---
         val noteTitle = TextView(activity)
-        noteTitle.text = "2) รายละเอียดเพิ่มเติมสั้นๆ (ไม่บังคับ, <= 300 อักษร):"
+        noteTitle.text = activity.getString(R.string.bbv2_label_note)
         noteTitle.textSize = 12.5f
         noteTitle.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         noteTitle.setPadding(0, pad4, 0, pad4)
         bodyLayout.addView(noteTitle)
 
         val noteEdit = EditText(activity)
-        noteEdit.hint = "เช่น กดสลับโหมดวิดีโอแล้วเด้งกลับ 2.5D..."
+        noteEdit.hint = activity.getString(R.string.bbv2_note_hint)
         noteEdit.textSize = 12f
         noteEdit.minLines = 2
         noteEdit.maxLines = 4
@@ -173,7 +173,7 @@ object BlackboxV2UiBinder {
         previewBox.setBackgroundColor(0x22000000)
 
         val btnPreview = Button(activity)
-        btnPreview.text = "👁️ ดูตัวอย่าง 3-Stage AI Debug Brief (Zero-PII <= 16 KB)"
+        btnPreview.text = activity.getString(R.string.bbv2_btn_preview)
         btnPreview.isAllCaps = false
         btnPreview.textSize = 11.5f
         btnPreview.setOnClickListener {
@@ -200,9 +200,9 @@ object BlackboxV2UiBinder {
         val dlg = AlertDialog.Builder(activity)
             .setTitle("🛠️ Dual-Blackbox V2 & Emergency Medic")
             .setView(rootScroll)
-            .setNeutralButton("📋 คัดลอก / แชร์ (ออฟไลน์)", null)
-            .setNegativeButton("ปิด", null)
-            .setPositiveButton("📤 ส่งรายงาน (Opt-In)", null)
+            .setNeutralButton(activity.getString(R.string.bbv2_btn_copy_share), null)
+            .setNegativeButton(activity.getString(R.string.common_close), null)
+            .setPositiveButton(activity.getString(R.string.bbv2_btn_send_optin), null)
             .create()
 
         dlg.setOnShowListener {
@@ -216,7 +216,7 @@ object BlackboxV2UiBinder {
                     val waitSec = ((SEND_COOLDOWN_MS - elapsed) / 1000L).coerceAtLeast(1L)
                     Toast.makeText(
                         activity,
-                        "กรุณารออีก $waitSec วินาทีก่อนส่งรายงานรอบถัดไป (Cooldown 60 วิ)",
+                        activity.getString(R.string.bbv2_toast_cooldown, waitSec),
                         Toast.LENGTH_SHORT
                     ).show()
                     return@setOnClickListener
@@ -224,7 +224,7 @@ object BlackboxV2UiBinder {
                 if (!isNetworkAvailable(activity)) {
                     Toast.makeText(
                         activity,
-                        "ไม่มีอินเทอร์เน็ต — กรุณากด 'คัดลอก / แชร์ (ออฟไลน์)' แทนครับ",
+                        activity.getString(R.string.bbv2_toast_offline),
                         Toast.LENGTH_LONG
                     ).show()
                     return@setOnClickListener
@@ -253,14 +253,14 @@ object BlackboxV2UiBinder {
                     BlackboxV2Store.recordInfo(activity, "IssueV2", "OPT_IN_BRIEF_SENT", "cat=$selectedKey")
                     Toast.makeText(
                         activity,
-                        "ส่ง 3-Stage AI Debug Brief (Zero-PII) เรียบร้อยแล้ว ขอบคุณครับ",
+                        activity.getString(R.string.bbv2_toast_sent_ok),
                         Toast.LENGTH_LONG
                     ).show()
                     dlg.dismiss()
                 } else {
                     Toast.makeText(
                         activity,
-                        "Crashlytics ไม่พร้อมใช้งานในบิลด์นี้ — กรุณาใช้ 'คัดลอก / แชร์ (ออฟไลน์)' แทน",
+                        activity.getString(R.string.bbv2_toast_crashlytics_unavail),
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -289,7 +289,7 @@ object BlackboxV2UiBinder {
             detailsIntent.data = Uri.fromParts("package", activity.packageName, null)
             activity.startActivity(detailsIntent)
         } catch (_: Throwable) {
-            Toast.makeText(activity, "ไม่สามารถเปิดหน้าตั้งค่าสิทธิ์แอปได้", Toast.LENGTH_SHORT).show()
+            Toast.makeText(activity, activity.getString(R.string.bbv2_toast_perm_err), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -297,7 +297,7 @@ object BlackboxV2UiBinder {
         try {
             val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             cm?.setPrimaryClip(ClipData.newPlainText("NIRA Dual-Blackbox V2 Brief (Zero-PII)", reportText))
-            Toast.makeText(activity, "คัดลอก 3-Stage Debug Brief (Zero-PII) ลงคลิปบอร์ดแล้ว", Toast.LENGTH_SHORT).show()
+            Toast.makeText(activity, activity.getString(R.string.bbv2_toast_copied), Toast.LENGTH_SHORT).show()
         } catch (_: Throwable) {
         }
         try {
@@ -305,7 +305,7 @@ object BlackboxV2UiBinder {
             shareActionIntent.type = "text/plain"
             shareActionIntent.putExtra(Intent.EXTRA_SUBJECT, "NIRA Dual-Blackbox V2 Brief (V${BuildConfig.VERSION_NAME})")
             shareActionIntent.putExtra(Intent.EXTRA_TEXT, reportText)
-            activity.startActivity(Intent.createChooser(shareActionIntent, "แชร์รายงานปัญหา (Zero-PII)"))
+            activity.startActivity(Intent.createChooser(shareActionIntent, activity.getString(R.string.bbv2_share_chooser_title)))
         } catch (_: Throwable) {
         }
     }

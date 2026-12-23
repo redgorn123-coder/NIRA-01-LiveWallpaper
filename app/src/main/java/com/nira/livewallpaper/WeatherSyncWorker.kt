@@ -29,7 +29,7 @@ class WeatherSyncWorker(
             WeatherSyncScheduler.cancel(ctx)
             return Result.success()
         }
-        val outcome = LiveWeatherDataSource.syncCurrentProvinceNow(ctx, recordManualStamp = false)
+        val outcome = CommercialWeatherProxyClient.syncCurrentCityNow(ctx, recordManualStamp = false)
         if (outcome.success) {
             PatchManager.broadcastPatchUpdated(ctx, WallpaperPrefs.getActivePatchVersion(ctx))
             SmartDockStateManager.broadcastSync(ctx)

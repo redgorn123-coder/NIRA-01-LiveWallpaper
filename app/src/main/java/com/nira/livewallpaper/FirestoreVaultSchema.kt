@@ -118,7 +118,10 @@ data class Modular10SlotsConfig(
             WallpaperPrefs.KEY_LOCAL_VIDEO_WIDTH,
             WallpaperPrefs.KEY_LOCAL_VIDEO_HEIGHT,
             WallpaperPrefs.KEY_LOCAL_VIDEO_ROTATION,
-            WallpaperPrefs.KEY_LOCAL_VIDEO_FPS
+            WallpaperPrefs.KEY_LOCAL_VIDEO_FPS,
+            WallpaperPrefs.KEY_APP_LANGUAGE,
+            WallpaperPrefs.KEY_WEATHER_TEMP_UNIT,
+            WallpaperPrefs.KEY_WEATHER_PROVIDER_ATTR
         )
 
         val READ_ONLY_COLLECTIONS: Set<String> = setOf(

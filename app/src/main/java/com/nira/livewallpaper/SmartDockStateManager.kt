@@ -152,7 +152,8 @@ object SmartDockStateManager {
 
     fun formatCompactWeatherBadge(context: Context): String {
         val snap = WeatherStateStore.getCachedSnapshot(context)
-        return "${snap.tempC.toInt()}C • PM${snap.pm25Ugm3.toInt()}"
+        val tempStr = TemperatureUnitHelper.formatCompactTemp(context, snap.tempC)
+        return "$tempStr • PM${snap.pm25Ugm3.toInt()}"
     }
 
     fun formatWidgetStatusChip(context: Context, charging: Boolean): String {
@@ -335,8 +336,9 @@ object SmartDockStateManager {
             val opacity = WallpaperPrefs.getDockOpacity(context)
             val glassMode = resolveWidgetGlassModeEffective(context)
             val weatherSnap = WeatherStateStore.getCachedSnapshot(context)
-            val prov = ThailandProvinceDirectory.findByCode(weatherSnap.provinceCode)
-            val weatherSummary = "${prov.nameEn.take(9)} ${weatherSnap.tempC.toInt()}C PM${weatherSnap.pm25Ugm3.toInt()}"
+            val city = GlobalCityRegistry.findByCode(weatherSnap.provinceCode)
+            val tempStr = TemperatureUnitHelper.formatCompactTemp(context, weatherSnap.tempC)
+            val weatherSummary = "${city.nameEn.take(9)} $tempStr PM${weatherSnap.pm25Ugm3.toInt()}"
             val favs = resolveFavoritePackages(context, 6)
             val showPwa = WallpaperPrefs.isDockPwaBridgeEnabled(context)
             val bgBmp = SmartDockBitmapRenderer.renderCyberDeckBackground(

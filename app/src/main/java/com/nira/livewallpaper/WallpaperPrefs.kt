@@ -124,6 +124,11 @@ object WallpaperPrefs {
     const val KEY_LOCAL_VIDEO_ROTATION = "local_video_meta_rotation"
     const val KEY_LOCAL_VIDEO_FPS = "local_video_meta_fps"
 
+    // V3.5.6 Local-Only Global Language, °C/°F Unit & Commercial Weather Attribution (Never Synced to Firestore)
+    const val KEY_APP_LANGUAGE = "local_app_language"
+    const val KEY_WEATHER_TEMP_UNIT = "local_weather_temp_unit"
+    const val KEY_WEATHER_PROVIDER_ATTR = "local_weather_provider_attribution"
+
     const val WIDGET_GLASS_AMOLED = "amoled_solid"
     const val WIDGET_GLASS_FROST_65 = "frost_65"
     const val WIDGET_GLASS_CLEAR_30 = "clear_30"
@@ -145,7 +150,7 @@ object WallpaperPrefs {
     const val FALLBACK_CHARACTER_ID = "nira_01"
     const val DEFAULT_STAGE_ASSET = "stages/cyberlab_calm.png"
     const val DEFAULT_SHOW_CHARACTER = true
-    const val DEFAULT_PATCH_VERSION = "Bundled V3.5.4"
+    const val DEFAULT_PATCH_VERSION = "Bundled V3.5.6"
     const val DEFAULT_PATCH_MANIFEST_URL = "https://redgorn123-coder.github.io/NIRA-01-LiveWallpaper/patch_manifest.json"
 
     // Local-Only 3D Resolution Quality ("low" | "medium" | "high")
@@ -182,7 +187,9 @@ object WallpaperPrefs {
     fun migrateV311DefaultsIfNeeded(context: Context) {
         val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
         val curPatchVer = prefs.getString(KEY_ACTIVE_PATCH_VERSION, "").orEmpty()
-        if (curPatchVer.equals("Bundled V3.5.3", ignoreCase = true) ||
+        if (curPatchVer.equals("Bundled V3.5.5", ignoreCase = true) ||
+            curPatchVer.equals("Bundled V3.5.4", ignoreCase = true) ||
+            curPatchVer.equals("Bundled V3.5.3", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.5.2", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.5.1", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.5.0", ignoreCase = true) ||
@@ -1401,6 +1408,48 @@ object WallpaperPrefs {
             .putInt(KEY_LOCAL_VIDEO_HEIGHT, meta.height.coerceAtLeast(0))
             .putInt(KEY_LOCAL_VIDEO_ROTATION, VideoViewportTransform.normalizeRotation(meta.rotationDegrees))
             .putFloat(KEY_LOCAL_VIDEO_FPS, if (meta.fps in 12f..120f) meta.fps else 30f)
+            .apply()
+    }
+
+    // --- V3.5.6 Local-Only Global Language, °C/°F Temperature Unit & Provider Attribution ---
+
+    fun getAppLanguage(context: Context): String {
+        val raw = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_APP_LANGUAGE, LocalePrefHelper.LANG_SYSTEM)
+        return LocalePrefHelper.normalizeLanguageMode(raw)
+    }
+
+    fun setAppLanguage(context: Context, mode: String) {
+        val safe = LocalePrefHelper.normalizeLanguageMode(mode)
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_APP_LANGUAGE, safe)
+            .apply()
+    }
+
+    fun getWeatherTempUnit(context: Context): String {
+        val raw = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_WEATHER_TEMP_UNIT, TemperatureUnitHelper.UNIT_CELSIUS)
+        return TemperatureUnitHelper.normalizeUnit(raw)
+    }
+
+    fun setWeatherTempUnit(context: Context, unit: String) {
+        val safe = TemperatureUnitHelper.normalizeUnit(unit)
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_WEATHER_TEMP_UNIT, safe)
+            .apply()
+    }
+
+    fun getWeatherProviderAttribution(context: Context): String {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_WEATHER_PROVIDER_ATTR, "")?.trim().orEmpty()
+    }
+
+    fun setWeatherProviderAttribution(context: Context, attribution: String) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_WEATHER_PROVIDER_ATTR, attribution.trim().take(96))
             .apply()
     }
 

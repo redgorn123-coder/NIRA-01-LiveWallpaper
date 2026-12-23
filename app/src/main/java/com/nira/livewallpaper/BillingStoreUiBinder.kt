@@ -65,7 +65,7 @@ object BillingStoreUiBinder {
         }
 
         storeCard.addView(TextView(activity).apply {
-            text = "🛒 ร้านค้าแพ็กเกจ & NIRA Pass (Google Play Billing 8.3.0+)"
+            text = activity.getString(R.string.billing_card_title)
             setTextColor(0xFFB9E5FF.toInt())
             textSize = 12.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -73,7 +73,7 @@ object BillingStoreUiBinder {
         })
 
         val tierBadgeText = TextView(activity).apply {
-            text = "แพ็กเกจปัจจุบัน: Free Core"
+            text = activity.getString(R.string.billing_tier_default)
             setTextColor(COLOR_EMERALD)
             textSize = 12f
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
@@ -82,7 +82,7 @@ object BillingStoreUiBinder {
         storeCard.addView(tierBadgeText)
 
         val billingStatusText = TextView(activity).apply {
-            text = "กำลังเชื่อมต่อ Google Play Billing..."
+            text = activity.getString(R.string.billing_connecting)
             setTextColor(0xFF93B3D0.toInt())
             textSize = 10.5f
             setPadding(0, 0, 0, dp(8))
@@ -99,7 +99,7 @@ object BillingStoreUiBinder {
         storeCard.addView(skuListContainer)
 
         val btnRestore = Button(activity).apply {
-            text = "🔄 กู้คืนการซื้อ (Restore Purchases)"
+            text = activity.getString(R.string.billing_btn_restore)
             isAllCaps = false
             textSize = 12f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -120,21 +120,21 @@ object BillingStoreUiBinder {
                 val packCount = ownedSkus.count { s: String -> BillingCatalog.findSku(s)?.grantsNiraPass == false }
 
                 tierBadgeText.text = when {
-                    hasPass -> "✨ NIRA Pass Active (ปลดล็อกทุกธีม & Smart Dock 3 ทรง)"
-                    packCount > 0 -> "💎 Curated Pack Owned ($packCount แพ็กเกจ) + Free Core"
-                    else -> "🟢 Free Core (ฟรีตลอดชีพ • ไร้โฆษณา)"
+                    hasPass -> activity.getString(R.string.billing_tier_pass)
+                    packCount > 0 -> activity.getString(R.string.billing_tier_packs, packCount)
+                    else -> activity.getString(R.string.billing_tier_free)
                 }
                 tierBadgeText.setTextColor(if (hasPass) COLOR_ROYAL else COLOR_EMERALD)
 
                 val stateLabel = when (state) {
                     PlayBillingManager.BillingState.STORE_REQUIRED_SIDELOAD ->
-                        "Billing=StoreRequired (Sideload OK) • แสดงราคาจำลอง (ทดสอบสั่งซื้อจริงผ่าน Play Internal Testing)"
+                        activity.getString(R.string.billing_status_sideload)
                     PlayBillingManager.BillingState.PENDING_PURCHASE ->
-                        "⏳ มีคำสั่งซื้อสถานะ PENDING รอการยืนยันชำระเงินจาก Google Play"
+                        activity.getString(R.string.billing_status_pending)
                     PlayBillingManager.BillingState.READY ->
-                        "Google Play Billing 8.3.0+ พร้อมใช้งาน (${snap?.verifierTag ?: "OptionA_ClientAck"})"
+                        activity.getString(R.string.billing_status_ready, snap?.verifierTag ?: "OptionA_ClientAck")
                     else ->
-                        snap?.statusSummaryTh ?: "พร้อมตรวจสอบสิทธิ์จาก Google Play"
+                        snap?.statusSummaryTh ?: activity.getString(R.string.billing_status_check)
                 }
                 billingStatusText.text = stateLabel
 
@@ -180,8 +180,8 @@ object BillingStoreUiBinder {
 
                     row.addView(Button(activity).apply {
                         text = when {
-                            isOwned -> "ครอบครองแล้ว"
-                            snap?.hasPendingPurchase == true -> "รอชำระ"
+                            isOwned -> activity.getString(R.string.billing_btn_owned)
+                            snap?.hasPendingPurchase == true -> activity.getString(R.string.billing_btn_pending)
                             else -> displayPrice
                         }
                         isAllCaps = false

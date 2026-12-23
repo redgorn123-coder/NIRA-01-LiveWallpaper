@@ -1,11 +1,399 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Core App & Manifest Labels -->
     <string name="app_name">NIRA 01 Live Wallpaper</string>
-    <string name="wallpaper_label">NIRA 01 — Modular Platform (V3.5.2)</string>
-    <string name="wallpaper_description">NIRA 01 • V3.5.2 (VC 23): 4-in-1 Theme Store, Apply Hub, 4x2 Music Controls, 28 Outline White Icons &amp; Live FX Preview</string>
+    <string name="wallpaper_label">NIRA 01 — Global Edition (V3.5.6)</string>
+    <string name="wallpaper_description">NIRA 01 • V3.5.6 (VC 27): Bilingual EN/TH, 220+ Global Zero-GPS Cities, °C/°F, Commercial Weather Proxy, 4-in-1 Theme Store &amp; Smart Dock</string>
     <string name="qs_tile_label">NIRA 01</string>
     <string name="widget_halo_capsule_label">NIRA Halo Capsule (4x1)</string>
     <string name="widget_orbit_ring_label">NIRA Orbit Ring (2x2)</string>
     <string name="widget_cyber_deck_label">NIRA Cyber Command Deck (4x2)</string>
+    <string name="widget_cyber_deck_switch_theme">Theme</string>
+
+    <!-- Common Actions & Navigation -->
+    <string name="common_close">Close</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_save">Save</string>
+    <string name="common_back">← Back</string>
+    <string name="common_close_arrow">← Close</string>
+    <string name="common_got_it">Got It</string>
+    <string name="common_continue">Continue</string>
+    <string name="common_reset_short">↺ Reset</string>
+    <string name="common_never_run">Never</string>
+    <string name="common_not_synced">Not synced</string>
+    <string name="nav_store">🏪 Store</string>
+    <string name="nav_live">🎨 Live</string>
+    <string name="nav_library">📚 Library</string>
+    <string name="nav_profile">👤 Profile</string>
+
+    <!-- Language Selector (Local-Only) -->
+    <string name="lang_card_title">🌐 App Language (Local-Only)</string>
+    <string name="lang_card_subtitle">Stored locally on this device only (never synced to Cloud Firestore).</string>
+    <string name="lang_option_system">System</string>
+    <string name="lang_option_en">English</string>
+    <string name="lang_option_th">ไทย</string>
+    <string name="lang_switched_toast">Language updated: %1$s</string>
+
+    <!-- MainActivity Stage, Preview & Safe-Mode -->
+    <string name="stage_hint_swipe_tap">Swipe left/right to switch themes • Tap character to interact</string>
+    <string name="stage_tap_show_menu">Tap to show menu</string>
+    <string name="stage_hide_menu_cd">Hide menu</string>
+    <string name="safe_mode_banner_default">🛡️ Safe-Mode Rescue: Restored safe mode (your account &amp; video vault are intact)</string>
+    <string name="safe_mode_banner_report">Report</string>
+    <string name="safe_mode_banner_medic">🛡️ Emergency Medic recovered safely (account/vault intact) • %1$s</string>
+    <string name="dock_pick_video_free">🎬 Pick Local Video Free (.mp4 / .webm)</string>
+    <string name="dock_apply_theme_now">⚡ Apply This Theme</string>
+    <string name="dock_customize_short">🎛️ Edit</string>
+    <string name="carousel_user_video_title">Local Video</string>
+    <string name="carousel_user_video_import_hint">Import free .mp4/.webm</string>
+    <string name="toast_pick_video_first">Please select a local video (.mp4/.webm) before using Video mode</string>
+    <string name="toast_applied_preset">Applied preset: %1$s</string>
+    <string name="toast_selected_skin">Selected skin: %1$s</string>
+    <string name="toast_lab3d_only">3D .glb models are supported in the lab3d build only</string>
+    <string name="toast_no_wallpaper_picker">Live wallpaper picker is unavailable on this device</string>
+    <string name="toast_cannot_open_settings">Unable to open app settings</string>
+    <string name="toast_cannot_open_browser">Unable to open browser</string>
+    <string name="toast_no_file_picker">No system file picker found on this device</string>
+    <string name="toast_no_video_picker">No system video picker found on this device</string>
+    <string name="toast_importing_video">Importing video into nira_vault...</string>
+    <string name="toast_no_apps_found">No launchable apps found on this device</string>
+    <string name="toast_synced_real_battery">Synced back to live device battery (%1$d%%)</string>
+    <string name="battery_status_charging">Live: Charging (5s Sync)</string>
+    <string name="battery_status_ltpo">Live: LTPO Adaptive (%1$dHz)</string>
+    <string name="battery_source_sim">Sim Preview</string>
+    <string name="battery_source_real">Live Battery</string>
+
+    <!-- MainActivity Customize Sheet -->
+    <string name="sheet_title_advanced">🎛️ Advanced Customize (2.5D / Video / Schema V3)</string>
+    <string name="sheet_expand_86">Expand 86%%</string>
+    <string name="sheet_collapse_56">Collapse 56%%</string>
+    <string name="card_mixer_title">Layer Mixer &amp; Local Video (Direct Fast Path / Hybrid GL)</string>
+    <string name="btn_import_video_saf">🎬 Import Local Video Free (.mp4 / .webm via SAF)</string>
+    <string name="switch_show_character">Show Character + Aura Ring (Layer 3 — 2.5D over Stage/Video)</string>
+    <string name="switch_video_hud_overlay">Overlay Battery HUD on Video (OFF + no character = Video Fast Path)</string>
+    <string name="video_status_active">Active video: %1$s • Mode: %2$s</string>
+    <string name="video_status_empty">No personal video imported yet (import .mp4 / .webm free up to 50 MB via SAF)</string>
+    <string name="card_color_drive_title">Battery Color Drive • Audio Pulse • Theme Catalog V3</string>
+    <string name="label_color_drive_mode">Color drive mode (auto 3s Charging Burst when plugged in):</string>
+    <string name="color_drive_battery">🔋 Battery %%</string>
+    <string name="color_drive_theme">🎨 Theme Color</string>
+    <string name="color_drive_weather">☁️ Weather</string>
+    <string name="switch_audio_pulse">Audio Device Pulse (1.8s headset connect/disconnect • Zero Bluetooth permission)</string>
+    <string name="label_theme_catalog_v3">Schema V3 Theme Catalog (Free Core / Curated Pack / NIRA Pass):</string>
+    <string name="toast_theme_pack_play_billing">%1$s can be unlocked via Google Play Billing in Profile</string>
+    <string name="toast_applied_schema_v3">Applied Schema V3 theme: %1$s</string>
+    <string name="card_skins_title">NIRA 01 Skins (3 Built-in) &amp; Style Presets</string>
+    <string name="preset_amoled_eco_title">AMOLED Battery Saver</string>
+    <string name="preset_amoled_eco_sub">AMOLED Dim 88%% • 30fps</string>
+    <string name="label_gyro_strength">Gyroscope Parallax Depth: %1$d%% (default 75%%)</string>
+    <string name="switch_unlock_greeting">Unlock Screen Greeting (3-min cooldown)</string>
+    <string name="switch_home_parallax">Home Screen Swipe Parallax (Home Offset)</string>
+    <string name="label_stage_dimmer">Gunmetal Stage Dimmer: %1$d%% (default 0%% • 2.5D)</string>
+    <string name="label_ltpo_fps_120">LTPO Frame Rate Mode (Display max %1$dHz • Auto Thermal Guard):</string>
+    <string name="label_ltpo_fps_standard">Frame Rate Mode (Display max %1$dHz — 120fps hidden automatically):</string>
+    <string name="card_battery_sim_title">Battery Simulator &amp; Live FX Tester</string>
+    <string name="sim_batt_15">15%% Red</string>
+    <string name="sim_batt_45">45%% Gold</string>
+    <string name="sim_batt_72">72%% Green</string>
+    <string name="sim_batt_100">100%% Cyan</string>
+    <string name="btn_test_unlock_greeting">👋 Test Unlock Greeting</string>
+    <string name="toast_test_greeting">Live greeting triggered: %1$s</string>
+    <string name="switch_sim_charging">Simulate Plug/Unplug Charge (3.0s Cyan Burst)</string>
+    <string name="btn_reset_real_battery">Restore Live Device Battery</string>
+    <string name="card_lab3d_title">Experimental 3D Lab (R&amp;D Flavor — Off by Default)</string>
+    <string name="switch_enable_3d_filament">Enable Filament 1.56.0 3D Engine</string>
+    <string name="label_3d_res_scale">3D Resolution Scale:</string>
+
+    <!-- MainActivity Widgets / Smart Dock Legacy & Dialogs -->
+    <string name="widgets_header_title">🧩 Smart Dock Widgets (3 Forms • 1-Tap Pin, No Watermark)</string>
+    <string name="widgets_header_subtitle">Event-Driven Canvas -&gt; Bitmap gauges (0%% polling loop) synced with wallpaper &amp; Material You</string>
+    <string name="widgets_cfg_card_title">Smart Dock Settings (Opacity • Favorite Apps • NIRA AI Bridge)</string>
+    <string name="widgets_dock_opacity_label">Dock Glass Opacity: %1$d%%</string>
+    <string name="widgets_btn_pick_favorites">📱 Pick Favorite Apps (Max 6)</string>
+    <string name="widgets_btn_sync_dock">🔄 Sync Dock</string>
+    <string name="widgets_toast_synced">Updated colors &amp; data for all Smart Dock widgets</string>
+    <string name="widgets_switch_pwa_bridge">Show 1-Tap NIRA Executive AI (PWA) button on 4×2 Deck</string>
+    <string name="widgets_favorites_summary">Favorite Dock Apps (%1$d/6): %2$s</string>
+    <string name="widgets_halo_desc">Dark glass capsule + 4 favorite apps + circular battery ring</string>
+    <string name="widgets_orbit_desc">4-way energy ring + circular battery gauge + center quick mood switch</string>
+    <string name="widgets_orbit_preview">◉ %1$d%% • Tap center to switch mood + 4 favorite apps</string>
+    <string name="widgets_deck_desc">Live TextClock + Date + Battery bar + Theme switch + 6 Apps + 1-Tap NIRA AI PWA</string>
+    <string name="widgets_deck_preview">09:16 | %1$d%% [Theme] [NIRA AI] • 6 Apps</string>
+    <string name="widgets_btn_pin_home">📌 Pin to Home (1-Tap • No Watermark)</string>
+    <string name="widgets_btn_unlock_pass">🔒 Unlock with NIRA Pass</string>
+    <string name="widgets_toast_pass_ready">Unlock NIRA Pass in Profile -&gt; Store</string>
+    <string name="widgets_toast_pin_requested">Requested pinning %1$s to Home screen</string>
+    <string name="widgets_dialog_manual_title">How to place %1$s on this Launcher</string>
+    <string name="widgets_dialog_manual_msg">This launcher does not support auto-pinning: long-press empty space on Home -&gt; tap Widgets -&gt; pick NIRA 01 Live Wallpaper and drag %1$s onto your screen.</string>
+    <string name="widgets_dialog_fav_title">Select Favorite Smart Dock Apps (Max 6)</string>
+    <string name="widgets_toast_fav_max">Up to 6 favorite apps allowed (uncheck an existing app first)</string>
+    <string name="widgets_btn_save_sync_dock">Save &amp; Sync Dock</string>
+    <string name="widgets_toast_fav_updated">Updated Smart Dock favorite apps</string>
+
+    <!-- MainActivity Profile / Vault / OTA / Legal -->
+    <string name="vault_header_title">👤 Profile &amp; Vault (Account • Language • OTA • Blackbox)</string>
+    <string name="play_update_btn">Update</string>
+    <string name="play_update_available">A newer version is available on Google Play (Flexible)</string>
+    <string name="play_update_download">Download</string>
+    <string name="play_update_downloading">Downloading update in background...</string>
+    <string name="play_update_loading">Loading</string>
+    <string name="play_update_ready">Update downloaded — ready to install</string>
+    <string name="play_update_restart">Restart &amp; Install</string>
+    <string name="card_account_title">Account &amp; Cloud 10 Slots (Firebase)</string>
+    <string name="btn_google_sign_in">Sign in with Google</string>
+    <string name="btn_cloud_sync_now">Sync 10 Slots Now</string>
+    <string name="btn_google_sign_out">Sign Out</string>
+    <string name="btn_delete_account">🗑️ Delete Account &amp; All Cloud Data</string>
+    <string name="account_sub_format">%1$s • Last sync: %2$s</string>
+    <string name="toast_firebase_client_id_missing">Firebase Web Client ID is not configured in this build</string>
+    <string name="toast_signed_out">Signed out — switched back to Offline Guest Mode</string>
+    <string name="delete_step1_title">Delete account and all cloud data?</string>
+    <string name="delete_step1_msg">Step 1/2: This permanently deletes your user profile, Cloud Firestore 10 Slots, and all saved Loadouts. Your offline local wallpaper remains usable in Guest Mode.</string>
+    <string name="delete_step2_title">Confirm Permanent Deletion (Step 2/2)</string>
+    <string name="delete_step2_msg">Permanently delete %1$s from Firebase Authentication and Cloud Firestore? This action cannot be undone.</string>
+    <string name="delete_step2_confirm">Delete Permanently</string>
+    <string name="toast_account_deleted">Account and all cloud data deleted — returned to Guest Mode</string>
+    <string name="card_autoclean_title">Smart Auto-Clean (Piggyback • 0%% Screen-Off Wakeup)</string>
+    <string name="switch_autoclean_enable">Enable Auto-Clean (Piggyback on screen-off / exit)</string>
+    <string name="label_autoclean_tier1">Tier 1 — Temp Cache Cleanup Interval:</string>
+    <string name="label_autoclean_tier2">Tier 2 — nira_vault Cap (LRU Eviction • Active Theme 100%% Locked):</string>
+    <string name="autoclean_interval_off">Screen-Off</string>
+    <string name="autoclean_interval_10m">10m</string>
+    <string name="autoclean_interval_15m">15m</string>
+    <string name="autoclean_interval_20m">20m</string>
+    <string name="autoclean_stats_format">Temp Cache: %1$d KB | nira_vault: %2$.2f / %3$d MB | Last: %4$s</string>
+    <string name="btn_autoclean_now">🧹 Clean Temp Cache &amp; Check Vault Cap Now</string>
+    <string name="toast_autoclean_done">Cleanup complete (freed %1$d KB • evicted %2$d LRU modules)</string>
+    <string name="card_ota_title">OTA Patch Center (HTTPS) &amp; nira_vault Cache</string>
+    <string name="btn_check_ota">Check Online Updates (HTTPS)</string>
+    <string name="btn_import_zip">Import Patch (.zip)</string>
+    <string name="btn_rollback_factory">Factory Reset</string>
+    <string name="ota_status_ready">Status: Ready for 2.5D/Video &amp; themes/*/theme_bundle.json patches (SHA-256 Verified)</string>
+    <string name="ota_error_https_only">Please enter a valid HTTPS URL (starting with https://)</string>
+    <string name="toast_https_manifest_only">HTTPS Manifest URLs only are allowed</string>
+    <string name="vault_cache_header_format">Cached modules in nira_vault (%1$d modules | %2$d KB total):</string>
+    <string name="vault_cache_empty">• No extra cached modules (using bundled V3.5.6 factory assets)</string>
+    <string name="vault_cache_item_format">%1$s%2$s (%3$d files • %4$s)</string>
+    <string name="btn_clear_cache">Clear</string>
+    <string name="card_legal_title">Support • Issue Report (Opt-In) • Legal &amp; Privacy</string>
+    <string name="btn_open_blackbox_v2">🛠️ Report Issue / Send Zero-PII Blackbox (Opt-In)</string>
+    <string name="btn_privacy_policy">Privacy Policy</string>
+    <string name="btn_terms_of_use">Terms of Use</string>
+    <string name="btn_delete_account_web">Web Deletion</string>
+    <string name="btn_background_battery">Background &amp; Battery Permissions (vivo / OEM)</string>
+
+    <!-- WeatherFxUiBinder (Global 220+ Cities, °C/°F, Commercial Proxy, Night, Dual-Scene) -->
+    <string name="weather_card_title">🌦️ Global Weather FX (Zero-GPS • 220+ Cities • °C/°F)</string>
+    <string name="weather_switch_master">Enable GLSL Weather FX (Layer 3.5 • 0 Samplers)</string>
+    <string name="weather_label_unit">Temperature Unit (Local-Only • Syncs to Widgets &amp; Depth Clock):</string>
+    <string name="weather_unit_c">°C Celsius</string>
+    <string name="weather_unit_f">°F Fahrenheit</string>
+    <string name="weather_label_source_mode">Weather Data Source (Switch Simulation vs Commercial Live Proxy):</string>
+    <string name="weather_mode_sim">🧪 Simulation</string>
+    <string name="weather_mode_live">🌐 Live Proxy</string>
+    <string name="weather_label_sync_interval">Auto-Sync Interval (WorkManager • Connected &amp; Battery Not Low):</string>
+    <string name="weather_interval_hours">Every %1$dh</string>
+    <string name="weather_btn_sync_now">🔄 Update Weather Now</string>
+    <string name="weather_btn_syncing">⏳ Fetching Live Weather (Zero-GPS)...</string>
+    <string name="weather_toast_cooldown">Please wait %1$ds before refreshing again (5-min cooldown)</string>
+    <string name="weather_btn_proxy">⚙️ Proxy</string>
+    <string name="weather_proxy_hint">https://your-worker.workers.dev/weather (Commercial Worker)</string>
+    <string name="weather_proxy_dialog_title">Commercial Weather Proxy URL (HTTPS-Only)</string>
+    <string name="weather_proxy_dialog_msg">Enter your Cloudflare Worker HTTPS Proxy URL (WeatherAPI.com or OpenWeather). Leave empty to stay in Offline / Simulation mode. Open-Meteo free tier is disabled for commercial compliance.</string>
+    <string name="weather_proxy_invalid_toast">Valid HTTPS Commercial Proxy URL required (Open-Meteo is not permitted)</string>
+    <string name="weather_proxy_cleared_toast">Proxy cleared — using Offline / Simulation mode</string>
+    <string name="weather_proxy_saved_toast">Saved Commercial HTTPS Weather Proxy URL</string>
+    <string name="weather_proxy_unconfigured_banner">⚠️ Commercial Proxy URL not configured yet — running in Offline / Simulation mode. Tap Proxy to add your Cloudflare Worker URL.</string>
+    <string name="weather_attribution_format">Provider: %1$s</string>
+    <string name="weather_btn_city_picker">📍 Zero-GPS City: %1$s</string>
+    <string name="weather_city_dialog_title">Select City (Zero-GPS • %1$d+ Global Cities)</string>
+    <string name="weather_city_search_hint">Search city, country, or code (e.g. Tokyo, New York, Bangkok)...</string>
+    <string name="weather_city_no_match">No matching cities found</string>
+    <string name="weather_city_selected_toast">Zero-GPS city set: %1$s</string>
+    <string name="weather_status_line">Status: %1$s | %2$s | Src=%3$s | Sync=%4$s</string>
+    <string name="weather_label_intensity">FX Intensity (auto-disabled when Thermal &gt;= MODERATE / Eco):</string>
+    <string name="weather_intensity_off">Off</string>
+    <string name="weather_intensity_subtle">Subtle</string>
+    <string name="weather_intensity_vivid">Vivid</string>
+    <string name="weather_switch_storm_flash">Soft Top-Edge Storm Lightning (stormFlashEnabled)</string>
+    <string name="weather_label_sim_presets">1-Tap Weather FX Simulation (5 Presets • EGL Hot-Swap):</string>
+    <string name="weather_sim_sun">☀️ Clear Sun</string>
+    <string name="weather_sim_rain">🌧️ Rain</string>
+    <string name="weather_sim_storm">⛈️ Storm</string>
+    <string name="weather_sim_pm25">🌫️ High PM2.5 (95)</string>
+    <string name="weather_sim_off">✨ Normal / Off</string>
+    <string name="night_card_title">🌙 Auto Day/Night AMOLED &amp; Quick Settings Tile</string>
+    <string name="night_switch_auto">🌙 Auto Night AMOLED Schedule (Event-Driven • 0%% Wakeup)</string>
+    <string name="night_label_schedule">Night Window (True #000000 backdrop + Aura -40%% + FPS &lt;= 30):</string>
+    <string name="night_btn_override_on">☀️ Disable Night Mode Now (Manual Override: ON)</string>
+    <string name="night_btn_override_off">🌙 Toggle Night AMOLED Now (Manual Override)</string>
+    <string name="night_toast_override_on">Night AMOLED enabled immediately (Manual Override)</string>
+    <string name="night_toast_override_off">Night Manual Override turned off</string>
+    <string name="night_label_qs_tile">Quick Settings Tile Action (NIRA 01 in Notification Shade):</string>
+    <string name="qs_mode_night">🌙 Night</string>
+    <string name="qs_mode_loadout">🔄 Cycle Theme</string>
+    <string name="qs_mode_eco">🍃 Eco 20fps</string>
+    <string name="qs_toast_set">Quick Settings Tile set to: %1$s</string>
+    <string name="dual_card_title">🔒 Lock vs Home Dual-Scene (Android 16+ &amp; API 26–35 Fallback)</string>
+    <string name="dual_switch_enable">🔒 Separate Lock / Home Scenes (Dual-Scene EGL Hot-Swap)</string>
+    <string name="dual_label_preset">Lock Screen Preset:</string>
+    <string name="dual_btn_static_lock">🖼️ 1-Tap Static Lock Companion (FLAG_LOCK • 0%% Idle Power)</string>
+    <string name="dual_btn_static_lock_working">⏳ Generating Static Lock Companion (FLAG_LOCK)...</string>
+
+    <!-- ApplyHubUiBinder (Unlocked) -->
+    <string name="apply_hub_step1_title">Step 1 • Set Live Wallpaper (Lock -&gt; Home 350ms)</string>
+    <string name="apply_hub_step1_btn">⚡ Set Live Wallpaper Now</string>
+    <string name="apply_hub_step2_title">Step 2 • Pin Smart Dock 4×2 Widget (with Music Controls)</string>
+    <string name="apply_hub_step2_btn">🧩 Pin Smart Dock 4×2 (1-Tap)</string>
+    <string name="apply_hub_step3_title">Step 3 • Pin Outline White Icons (6 Quick Apps / 28 Full Catalog)</string>
+    <string name="apply_hub_step3_browse">✨ Browse &amp; Pin All Outline White Icons (%1$d Apps)</string>
+    <string name="apply_hub_vivo_detected">vivo / iQOO device detected — %1$s</string>
+    <string name="apply_hub_android_hint">Android / vivo hint — %1$s</string>
+    <string name="apply_hub_btn_app_perm">⚙ Open App Permissions (Home Screen Shortcuts)</string>
+    <string name="apply_hub_progress">4-in-1 Progress: %1$d/3 steps • %2$s (%3$s)</string>
+    <string name="apply_hub_step1_done">✓ Synced Dual-Scene (Crisp Lock -&gt; Home Blur %1$dpx / %2$dms)</string>
+    <string name="apply_hub_step1_tip">Tip: Pick \'Home screen and lock screen\' to activate Dual-Scene Lock -&gt; Home %1$dms</string>
+    <string name="apply_hub_step2_done">✓ Requested pinning Smart Dock 4×2 with Music Controls ⏮ ⏯ ⏭ (Zero NotificationListener)</string>
+    <string name="apply_hub_step2_tip">4×2 Widget includes Clock + Battery + PM2.5 + Standard AudioManager Music Controls + 6 Favorite Apps</string>
+    <string name="apply_hub_step3_done">✓ Pinned Outline White icons (%1$d pinned this session) — tap anytime to add more</string>
+    <string name="apply_hub_step3_tip">Tap any icon below to pin 4–6 popular apps to Home (pure vectors, 0 MB PNG bloat)</string>
+    <string name="apply_hub_catalog_title">Outline White Icon Set (%1$d Apps)</string>
+    <string name="apply_hub_btn_pin_short">+ Pin</string>
+    <string name="apply_hub_toast_widget_requested">Requested pinning Smart Dock 4×2 (with Music Controls) to Home</string>
+    <string name="apply_hub_toast_widget_manual">If your launcher did not prompt, long-press Home -&gt; Widgets -&gt; NIRA Cyber Command Deck (4x2)</string>
+    <string name="apply_hub_btn_finish">✓ Finish Apply Hub</string>
+
+    <!-- BlackboxV2UiBinder (Unlocked) -->
+    <string name="bbv2_cat_auto_rescue">Auto-Rescue / Black Screen (Emergency Medic)</string>
+    <string name="bbv2_cat_codec_video">Background Video / Hybrid GL (NIRA-CODEC-01)</string>
+    <string name="bbv2_cat_smart_dock">Smart Dock Widgets / Icon Shortcuts</string>
+    <string name="bbv2_cat_thermal_lag">Overheating / Lag (NIRA-THM-04)</string>
+    <string name="bbv2_cat_other">Other</string>
+    <string name="bbv2_intro">Dual-Blackbox V2 (Zero-PII &lt;= 16 KB): 3-Stage summary (Before -&gt; Incident -&gt; After Heal). Zero emails, media filenames, or personal data.</string>
+    <string name="bbv2_quickfix_title">⚡ Tier 2 Quick Fix (Self-Service — Account &amp; Media Vault Stay 100%% Safe):</string>
+    <string name="bbv2_btn_vivo_perm">🔓 Open Home Shortcut &amp; Background Permissions (vivo OriginOS / FuntouchOS)</string>
+    <string name="bbv2_btn_android_perm">🔓 Open Home Shortcut &amp; Battery Permissions (App Settings)</string>
+    <string name="bbv2_btn_reset_tierc">🛡️ Reset Tier C Render State Only -&gt; 2.5D (Keeps Video / Vault / Account)</string>
+    <string name="bbv2_toast_reset_ok">Reset Tier C back to 2.5D CyberLab (Account &amp; nira_vault intact)</string>
+    <string name="bbv2_toast_reset_err">Unable to reset Tier C right now</string>
+    <string name="bbv2_label_category">1) Select issue category:</string>
+    <string name="bbv2_label_note">2) Optional short note (&lt;= 300 chars):</string>
+    <string name="bbv2_note_hint">e.g. Switching to video mode fell back to 2.5D...</string>
+    <string name="bbv2_btn_preview">👁️ Preview 3-Stage AI Debug Brief (Zero-PII &lt;= 16 KB)</string>
+    <string name="bbv2_btn_copy_share">📋 Copy / Share (Offline)</string>
+    <string name="bbv2_btn_send_optin">📤 Send Report (Opt-In)</string>
+    <string name="bbv2_toast_cooldown">Please wait %1$ds before sending another report (60s cooldown)</string>
+    <string name="bbv2_toast_offline">No internet connection — please use \'Copy / Share (Offline)\' instead</string>
+    <string name="bbv2_toast_sent_ok">3-Stage AI Debug Brief (Zero-PII) submitted. Thank you!</string>
+    <string name="bbv2_toast_crashlytics_unavail">Crashlytics is unavailable in this build — please use \'Copy / Share (Offline)\'</string>
+    <string name="bbv2_toast_perm_err">Unable to open app permission settings</string>
+    <string name="bbv2_toast_copied">Copied 3-Stage Debug Brief (Zero-PII) to clipboard</string>
+    <string name="bbv2_share_chooser_title">Share Issue Report (Zero-PII)</string>
+
+    <!-- Tier 2 Locked UI Binders (String-Only Extraction under NIRA-OVR-2026-V356-GLOBAL3A-01) -->
+    <!-- ThemeStoreUiBinder -->
+    <string name="store_search_hint">Search themes, widgets, icons...</string>
+    <string name="store_popular_title">Popular Theme Sets (4-in-1 Cohesive Sets)</string>
+    <string name="store_cat_all">All</string>
+    <string name="store_cat_character">Character</string>
+    <string name="store_cat_minimal">Minimal</string>
+    <string name="store_badge_active"> • Active</string>
+    <string name="store_empty_search">No matching theme sets found</string>
+
+    <!-- ThemePreviewUiBinder -->
+    <string name="preview_lock_caption_default">Lock Scene: Crisp 100%% • Subject 1.0x • Smart Fit Clock</string>
+    <string name="preview_home_caption_format">Home Scene: Pre-Blur %1$dpx (Dim 0%%) • Subject %2$sx • Widgets &amp; Icons</string>
+    <string name="preview_lock_caption_format">Lock Scene: Crisp 100%% • Subject 1.0x • Clock Mode %1$s</string>
+    <string name="preview_fx_title">Live FX Preview Simulation</string>
+    <string name="preview_fx_status_default">Sim State: DEFAULT (Tap below to test Charging Surge / Rain / Night AMOLED)</string>
+    <string name="preview_fx_status_format">Sim State: %1$s</string>
+    <string name="preview_clock_mode_title">Lock Screen Clock Mode (Smart Fit vs Depth Clock)</string>
+    <string name="preview_clock_smart_fit">Smart Fit (Recommended)</string>
+    <string name="preview_clock_depth">Depth Clock (Behind Subject)</string>
+    <string name="preview_clock_y_format">Depth Clock Height: %1$d%% from top</string>
+    <string name="preview_clock_vivo_guide">Tip for Depth Clock without overlapping system lock clock (2 steps):\n1) Long-press Lock Screen -&gt; minimize or hide system clock\n2) Adjust height slider above so digits sit neatly behind NIRA (auto-hidden on Home)</string>
+    <string name="preview_btn_apply_now">⚡ Apply Theme</string>
+    <string name="preview_btn_unlock_thb">🔓 Unlock %1$d THB</string>
+
+    <!-- WidgetConfigUiBinder -->
+    <string name="widget_cfg_tab_dock">3 Smart Docks</string>
+    <string name="widget_cfg_tab_icons">Home Icon Studio</string>
+    <string name="widget_cfg_header_title">Smart Dock Widgets (3 Forms • Cyber Glass Frost)</string>
+    <string name="widget_cfg_header_desc">Event-Driven updates (0%% polling loop), Bitmap &lt; 650 KB, fits 4×6 &amp; 5×6 home grids without clipping</string>
+    <string name="widget_cfg_style_title">Glass Style, Border Accent &amp; Shortcuts</string>
+    <string name="widget_cfg_label_glass">Glass Opacity (Auto-switches to Solid AMOLED at night):</string>
+    <string name="widget_cfg_label_accent">Border &amp; Battery Ring Accent Sync:</string>
+    <string name="widget_cfg_btn_favorites">Pick Favorites (Max 6)</string>
+    <string name="widget_cfg_btn_sync">Sync Widgets</string>
+    <string name="widget_cfg_toast_synced">Synced all Smart Dock widget styles</string>
+    <string name="widget_cfg_switch_pwa">Show NIRA AI (PWA) shortcut on Cyber Command Deck 4×2</string>
+    <string name="widget_cfg_fav_summary">Dock Favorites (%1$d/6): %2$s</string>
+    <string name="widget_glass_amoled">AMOLED Solid</string>
+    <string name="widget_glass_frost65">Frost 65%%</string>
+    <string name="widget_glass_clear30">Clear 30%%</string>
+    <string name="widget_accent_theme">Theme</string>
+    <string name="widget_accent_battery">Battery</string>
+    <string name="widget_accent_weather">Weather</string>
+    <string name="widget_spec_halo_desc">1dp frost glass capsule + battery &amp; weather ring + 4 favorite apps</string>
+    <string name="widget_spec_orbit_desc">Squircle R=24dp frame + LED battery orbit + weather glyph + quick mood switch</string>
+    <string name="widget_spec_deck_desc">Crisp 2-column grid (12%% divider) + clock/battery/PM2.5 + 6 apps + NIRA AI</string>
+    <string name="widget_cfg_btn_pin">Pin to Home (1-Tap • No Watermark)</string>
+    <string name="widget_cfg_btn_unlock">Unlock with NIRA Pass</string>
+    <string name="widget_cfg_toast_unlock">Unlock via NIRA Pass Store in the Profile tab</string>
+    <string name="widget_cfg_toast_pinned">Requested pinning %1$s to Home</string>
+    <string name="widget_cfg_manual_title">How to add %1$s on this Launcher</string>
+    <string name="widget_cfg_manual_msg">Long-press empty Home screen space -&gt; tap Widgets -&gt; pick NIRA 01 Live Wallpaper and drag %1$s to your Home screen.</string>
+
+    <!-- CustomizeSheetUiBinder -->
+    <string name="customize_tab_visual">Visual &amp; Rig</string>
+    <string name="customize_tab_weather">Weather &amp; Time</string>
+    <string name="customize_tab_lock">Lock Screen</string>
+    <string name="customize_tab_power">Power &amp; System</string>
+    <string name="customize_depth_card_title">Depth-Effect Clock (Layer 1.5 Behind Subject) &amp; App Theme</string>
+    <string name="customize_depth_switch">Show Depth-Effect Clock behind character head (updates only on minute change)</string>
+    <string name="customize_depth_style_label">Depth Clock Numeral Style:</string>
+    <string name="customize_depth_scale_format">Depth Clock Scale: %1$d%%</string>
+    <string name="customize_design_label">App Design System:</string>
+    <string name="customize_diag_collapsed">Tap to open Diagnostics / Blackbox / Issue Report</string>
+    <string name="customize_diag_expanded">Tap to collapse advanced diagnostics</string>
+    <string name="customize_diag_header">Advanced &amp; Support (Diagnostics • Watchdog • Blackbox)</string>
+
+    <!-- BillingStoreUiBinder -->
+    <string name="billing_card_title">🛒 Packs &amp; NIRA Pass Store (Google Play Billing 8.3.0+)</string>
+    <string name="billing_tier_default">Current Plan: Free Core</string>
+    <string name="billing_connecting">Connecting to Google Play Billing...</string>
+    <string name="billing_btn_restore">🔄 Restore Purchases</string>
+    <string name="billing_tier_pass">✨ NIRA Pass Active (All Themes &amp; 3 Smart Dock Forms Unlocked)</string>
+    <string name="billing_tier_packs">💎 Curated Pack Owned (%1$d Pack) + Free Core</string>
+    <string name="billing_tier_free">🟢 Free Core (Free Forever • Zero Ads)</string>
+    <string name="billing_status_sideload">Billing=StoreRequired (Sideload OK) • Showing catalog fallback prices (real billing via Google Play)</string>
+    <string name="billing_status_pending">⏳ Pending purchase awaiting Google Play payment confirmation</string>
+    <string name="billing_status_ready">Google Play Billing 8.3.0+ Ready (%1$s)</string>
+    <string name="billing_status_check">Ready to verify Google Play entitlements</string>
+    <string name="billing_btn_owned">Owned</string>
+    <string name="billing_btn_pending">Pending</string>
+
+    <!-- IconPackUiBinder -->
+    <string name="icon_adaptive_title">NIRA 01 App Icon (3-Layer Adaptive • 66dp Safe Zone)</string>
+    <string name="icon_adaptive_desc">Supports Android 8–16+ and Material You Themed Icons (Monochrome) without edge clipping</string>
+    <string name="icon_control_title">Customize Home Icon Pack (Pure Vector • 0 MB PNG Bloat)</string>
+    <string name="icon_label_style">Icon Style (2 Core Styles):</string>
+    <string name="icon_label_shape">Icon Frame Shape (4 Shapes):</string>
+    <string name="icon_label_accent">Border &amp; Accent Sync Mode (4 Modes):</string>
+    <string name="icon_grid_title">20 Core Vector App Icons (Tap for 1-Tap Home Shortcut Pin)</string>
+    <string name="icon_grid_desc">Automatically syncs with Smart Dock Widgets • Compatible with alternative launchers via appfilter.xml</string>
+    <string name="icon_vivo_note">vivo / Android Note: %1$s</string>
+    <string name="icon_pin_ready">Ready to pin shortcut \'%1$s\' (%2$s) to Home in 1 tap</string>
+    <string name="icon_not_installed">App \'%1$s\' is not installed on this device</string>
+    <string name="icon_dialog_title">Pin Icon: %1$s</string>
+    <string name="icon_btn_test_launch">Test Launch</string>
+    <string name="icon_btn_pin_1tap">Pin to Home (1-Tap)</string>
+    <string name="icon_shape_rounded">Rounded</string>
+    <string name="icon_shape_circle">Circle</string>
+    <string name="icon_shape_hex">Hex</string>
+    <string name="icon_accent_theme">Theme</string>
+    <string name="icon_accent_battery">Battery</string>
+    <string name="icon_accent_weather">Weather</string>
+    <string name="icon_accent_gold">Gold</string>
 </resources>
 <!-- EOF_VERIFIED: strings.xml -->

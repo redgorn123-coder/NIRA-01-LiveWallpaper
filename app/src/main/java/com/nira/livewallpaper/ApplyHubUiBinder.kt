@@ -94,7 +94,7 @@ object ApplyHubUiBinder {
             ).apply { bottomMargin = dp(10) }
         }
         topBar.addView(Button(activity).apply {
-            text = "← ปิด"
+            text = activity.getString(R.string.common_close_arrow)
             isAllCaps = false
             textSize = 11.5f
             setTextColor(NiraUiTokens.COLOR_TEXT_TITLE)
@@ -131,7 +131,7 @@ object ApplyHubUiBinder {
         val step1Card = NiraUiTokens.makeFrostCardContainer(
             context = activity,
             glyph = NiraGlyphView.GlyphType.THEME_LAYERS,
-            title = "ขั้นที่ 1 • ตั้งค่า Live Wallpaper (Lock -> Home 350ms)",
+            title = activity.getString(R.string.apply_hub_step1_title),
             accentArgb = primaryArgb
         )
         val step1Status = TextView(activity).apply {
@@ -139,7 +139,7 @@ object ApplyHubUiBinder {
             setPadding(0, 0, 0, dp(8))
         }
         val btnStep1 = Button(activity).apply {
-            text = "⚡ ตั้งค่า Live Wallpaper ตอนนี้"
+            text = activity.getString(R.string.apply_hub_step1_btn)
             isAllCaps = false
             textSize = 12.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -155,9 +155,12 @@ object ApplyHubUiBinder {
         val step2Card = NiraUiTokens.makeFrostCardContainer(
             context = activity,
             glyph = NiraGlyphView.GlyphType.WIDGET_GRID,
-            title = "ขั้นที่ 2 • ปักหมุดวิดเจ็ต Smart Dock 4×2 (พร้อมปุ่มเพลง)",
+            title = activity.getString(R.string.apply_hub_step2_title),
             accentArgb = NiraUiTokens.COLOR_ACCENT_EMERALD
         )
+        val activeSnap = WeatherStateStore.getCachedSnapshot(activity)
+        val activeCity = GlobalCityRegistry.findByCode(activeSnap.provinceCode)
+        val tempCompact = TemperatureUnitHelper.formatCompactTemp(activity, activeSnap.tempC)
         val deckPreviewBmp = SmartDockBitmapRenderer.renderCyberDeckBackground(
             accentArgb = primaryArgb,
             secondaryArgb = accentArgb,
@@ -165,7 +168,7 @@ object ApplyHubUiBinder {
             charging = false,
             glassOpacity = 0.65f,
             glassMode = WallpaperPrefs.WIDGET_GLASS_FROST_65,
-            weatherSummaryLabel = "Bangkok 30C PM18"
+            weatherSummaryLabel = "${activeCity.nameEn.take(9)} $tempCompact PM${activeSnap.pm25Ugm3.toInt()}"
         )
         previewBitmaps.add(deckPreviewBmp)
         step2Card.addView(ImageView(activity).apply {
@@ -181,7 +184,7 @@ object ApplyHubUiBinder {
             setPadding(0, 0, 0, dp(8))
         }
         val btnStep2 = Button(activity).apply {
-            text = "🧩 ปักหมุด Smart Dock 4×2 (1 แตะ)"
+            text = activity.getString(R.string.apply_hub_step2_btn)
             isAllCaps = false
             textSize = 12f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -202,7 +205,7 @@ object ApplyHubUiBinder {
         val step3Card = NiraUiTokens.makeFrostCardContainer(
             context = activity,
             glyph = NiraGlyphView.GlyphType.SPARK_ICON_PORT,
-            title = "ขั้นที่ 3 • ปักหมุดไอคอน Outline White (6 แอปด่วน / ทั้งหมด 28 แอป)",
+            title = activity.getString(R.string.apply_hub_step3_title),
             accentArgb = accentArgb
         )
         val step3Status = TextView(activity).apply {
@@ -221,7 +224,7 @@ object ApplyHubUiBinder {
         step3Card.addView(quickGrid)
 
         val btnBrowseAll28 = Button(activity).apply {
-            text = "✨ ดูและปักหมุดไอคอน Outline White ทั้งหมด (${OutlineWhiteIconSet.EXPANDED_28_APPS.size} แอป)"
+            text = activity.getString(R.string.apply_hub_step3_browse, OutlineWhiteIconSet.EXPANDED_28_APPS.size)
             isAllCaps = false
             textSize = 11.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -244,18 +247,18 @@ object ApplyHubUiBinder {
             )
             setPadding(dp(10), dp(8), dp(10), dp(8))
         }
-        val vivoPrefix = if (HomeShortcutPinHelper.isVivoDevice()) {
-            "ตรวจพบเครื่อง vivo / iQOO — "
+        val vivoMsg = if (HomeShortcutPinHelper.isVivoDevice()) {
+            activity.getString(R.string.apply_hub_vivo_detected, HomeShortcutPinHelper.VIVO_PIN_GUARD_HINT_TH)
         } else {
-            "คำแนะนำ vivo / Android — "
+            activity.getString(R.string.apply_hub_android_hint, HomeShortcutPinHelper.VIVO_PIN_GUARD_HINT_TH)
         }
         vivoHelperBox.addView(TextView(activity).apply {
-            text = "$vivoPrefix${HomeShortcutPinHelper.VIVO_PIN_GUARD_HINT_TH}"
+            text = vivoMsg
             NiraUiTokens.applyCaptionStyle(this, sizeSp = 10f, color = 0xFFF5D487.toInt())
             setPadding(0, 0, 0, dp(6))
         })
         vivoHelperBox.addView(Button(activity).apply {
-            text = "⚙ เปิดหน้าตั้งค่าสิทธิ์แอป (ทางลัดหน้าจอหลัก)"
+            text = activity.getString(R.string.apply_hub_btn_app_perm)
             isAllCaps = false
             textSize = 10.5f
             setTextColor(NiraUiTokens.COLOR_TEXT_TITLE)
@@ -266,32 +269,43 @@ object ApplyHubUiBinder {
         step3Card.addView(vivoHelperBox)
         body.addView(step3Card)
 
+        val preferThai = LocalePrefHelper.isThaiEffective(activity)
+
         // Named local functions declared BEFORE callers (Kotlin 2.2.10 K2 safe)
         fun refreshChecklistUi() {
             val done1 = (stepsMask and STEP_BIT_WALLPAPER) != 0
             val done2 = (stepsMask and STEP_BIT_WIDGET) != 0
             val done3 = (stepsMask and STEP_BIT_ICONS) != 0
             val totalDone = (if (done1) 1 else 0) + (if (done2) 1 else 0) + (if (done3) 1 else 0)
-            progressBadge.text = "ความคืบหน้าชุด 4-in-1: $totalDone/3 ขั้นตอน • ${themeSet.iconSet.glyphStyle} (${themeSet.iconSet.shape})"
+            progressBadge.text = activity.getString(
+                R.string.apply_hub_progress,
+                totalDone,
+                themeSet.iconSet.glyphStyle,
+                themeSet.iconSet.shape
+            )
 
             step1Status.text = if (done1) {
-                "✓ ตั้งค่าซิงก์ Dual-Scene (Lock คมชัด -> Home เบลอ ${themeSet.homeScreen.blurRadius}px / ${themeSet.homeScreen.transitionMs}ms) แล้ว"
+                activity.getString(
+                    R.string.apply_hub_step1_done,
+                    themeSet.homeScreen.blurRadius,
+                    themeSet.homeScreen.transitionMs
+                )
             } else {
-                "แนะนำ: เลือก 'หน้าจอหลักและหน้าจอล็อก' เพื่อใช้งาน Dual-Scene Lock -> Home ${themeSet.homeScreen.transitionMs}ms"
+                activity.getString(R.string.apply_hub_step1_tip, themeSet.homeScreen.transitionMs)
             }
             step1Status.setTextColor(if (done1) NiraUiTokens.COLOR_ACCENT_EMERALD else NiraUiTokens.COLOR_TEXT_CAPTION)
 
             step2Status.text = if (done2) {
-                "✓ ส่งคำขอปักหมุด Smart Dock 4×2 พร้อมปุ่มเพลง ⏮ ⏯ ⏭ แล้ว (Zero NotificationListener)"
+                activity.getString(R.string.apply_hub_step2_done)
             } else {
-                "วิดเจ็ต 4×2 แสดงนาฬิกา + แบต + PM2.5 + ปุ่มคุมเพลงมาตรฐาน AudioManager + 6 แอปโปรด"
+                activity.getString(R.string.apply_hub_step2_tip)
             }
             step2Status.setTextColor(if (done2) NiraUiTokens.COLOR_ACCENT_EMERALD else NiraUiTokens.COLOR_TEXT_CAPTION)
 
             step3Status.text = if (done3) {
-                "✓ ปักหมุดไอคอน Outline White แล้ว ($pinnedIconsCount ไอคอนในรอบนี้) — แตะเพิ่มได้ตลอด"
+                activity.getString(R.string.apply_hub_step3_done, pinnedIconsCount)
             } else {
-                "แตะไอคอนด้านล่างเพื่อปักหมุด 4–6 แอปยอดนิยมลงหน้าโฮม (เวกเตอร์ล้วน 0 MB PNG Bloat)"
+                activity.getString(R.string.apply_hub_step3_tip)
             }
             step3Status.setTextColor(if (done3) NiraUiTokens.COLOR_ACCENT_EMERALD else NiraUiTokens.COLOR_TEXT_CAPTION)
         }
@@ -340,16 +354,17 @@ object ApplyHubUiBinder {
                             sizePx = 120
                         )
                         modalBitmaps.add(iconBmp)
+                        val itemLbl = if (preferThai) item.labelTh else item.labelEn
                         cell.addView(ImageView(activity).apply {
                             setImageBitmap(iconBmp)
                             scaleType = ImageView.ScaleType.FIT_CENTER
-                            contentDescription = item.labelTh
+                            contentDescription = itemLbl
                             layoutParams = LinearLayout.LayoutParams(dp(46), dp(46)).apply {
                                 bottomMargin = dp(3)
                             }
                         })
                         cell.addView(TextView(activity).apply {
-                            text = item.labelTh
+                            text = itemLbl
                             textSize = 9.5f
                             gravity = Gravity.CENTER
                             isSingleLine = true
@@ -363,9 +378,9 @@ object ApplyHubUiBinder {
             }
             dlgScroll.addView(dlgGrid)
             val allDlg = AlertDialog.Builder(activity)
-                .setTitle("ชุดไอคอน Outline White (${allApps.size} แอป)")
+                .setTitle(activity.getString(R.string.apply_hub_catalog_title, allApps.size))
                 .setView(dlgScroll)
-                .setNegativeButton("ปิด", null)
+                .setNegativeButton(activity.getString(R.string.common_close), null)
                 .create()
             allDlg.setOnDismissListener {
                 for (bmp in modalBitmaps) {
@@ -414,22 +429,23 @@ object ApplyHubUiBinder {
                         sizePx = 128
                     )
                     previewBitmaps.add(iconBmp)
+                    val itemLbl = if (preferThai) item.labelTh else item.labelEn
                     cell.addView(ImageView(activity).apply {
                         setImageBitmap(iconBmp)
                         scaleType = ImageView.ScaleType.FIT_CENTER
-                        contentDescription = item.labelTh
+                        contentDescription = itemLbl
                         layoutParams = LinearLayout.LayoutParams(dp(46), dp(46)).apply {
                             bottomMargin = dp(4)
                         }
                     })
                     cell.addView(TextView(activity).apply {
-                        text = item.labelTh
+                        text = itemLbl
                         NiraUiTokens.applyCaptionStyle(this, sizeSp = 10f, color = NiraUiTokens.COLOR_TEXT_TITLE)
                         gravity = Gravity.CENTER
                         isSingleLine = true
                     })
                     cell.addView(TextView(activity).apply {
-                        text = "+ ปักหมุด"
+                        text = activity.getString(R.string.apply_hub_btn_pin_short)
                         NiraUiTokens.applyCaptionStyle(this, sizeSp = 9f, color = primaryArgb)
                         gravity = Gravity.CENTER
                     })
@@ -453,7 +469,7 @@ object ApplyHubUiBinder {
             refreshChecklistUi()
             Toast.makeText(
                 activity,
-                "แนะนำ: เลือก 'หน้าจอหลักและหน้าจอล็อก' เพื่อใช้งาน Dual-Scene Lock -> Home ${themeSet.homeScreen.transitionMs}ms",
+                activity.getString(R.string.apply_hub_step1_tip, themeSet.homeScreen.transitionMs),
                 Toast.LENGTH_LONG
             ).show()
             onApplyWallpaperClick(themeSet)
@@ -469,13 +485,13 @@ object ApplyHubUiBinder {
                 refreshChecklistUi()
                 Toast.makeText(
                     activity,
-                    "ส่งคำขอวาง Smart Dock 4×2 (พร้อมปุ่มเพลง) ลงหน้าโฮมแล้ว",
+                    activity.getString(R.string.apply_hub_toast_widget_requested),
                     Toast.LENGTH_LONG
                 ).show()
             } else {
                 Toast.makeText(
                     activity,
-                    "หาก Launcher ไม่เด้งหน้าต่างปักหมุด ให้แตะค้างหน้าโฮม -> วิดเจ็ต -> เลือก NIRA Cyber Command Deck (4x2)",
+                    activity.getString(R.string.apply_hub_toast_widget_manual),
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -498,7 +514,7 @@ object ApplyHubUiBinder {
             ).apply { topMargin = dp(10) }
         }
         doneBar.addView(Button(activity).apply {
-            text = "✓ เสร็จสิ้น Apply Hub"
+            text = activity.getString(R.string.apply_hub_btn_finish)
             isAllCaps = false
             textSize = 13f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)

@@ -109,7 +109,7 @@ object ThemePreviewUiBinder {
             ).apply { bottomMargin = dp(10) }
         }
         topRow.addView(Button(activity).apply {
-            text = "← กลับ"
+            text = activity.getString(R.string.common_back)
             isAllCaps = false
             textSize = 11.5f
             setTextColor(NiraUiTokens.COLOR_TEXT_TITLE)
@@ -212,7 +212,7 @@ object ThemePreviewUiBinder {
         stageFrame.addView(pillSwitcher)
 
         val previewModeCaption = TextView(activity).apply {
-            text = "Lock Scene: คมชัด 100% • ตัวละคร 1.0x • Smart Fit Clock"
+            text = activity.getString(R.string.preview_lock_caption_default)
             setTextColor(0xFFEAF7FF.toInt())
             textSize = 10.5f
             gravity = Gravity.CENTER
@@ -247,9 +247,16 @@ object ThemePreviewUiBinder {
                 16
             )
             previewModeCaption.text = if (targetHome) {
-                "Home Scene: Pre-Blur ${themeSet.homeScreen.blurRadius}px (Dim 0%) • ตัวละคร ${themeSet.homeScreen.subjectScale}x • วิดเจ็ต & ไอคอน"
+                activity.getString(
+                    R.string.preview_home_caption_format,
+                    themeSet.homeScreen.blurRadius,
+                    themeSet.homeScreen.subjectScale.toString()
+                )
             } else {
-                "Lock Scene: คมชัด 100% • ตัวละคร 1.0x • โหมดนาฬิกา ${WallpaperPrefs.getLockClockMode(activity)}"
+                activity.getString(
+                    R.string.preview_lock_caption_format,
+                    WallpaperPrefs.getLockClockMode(activity)
+                )
             }
             homeAnimator?.cancel()
             val targetAlpha = if (targetHome) 1.0f else 0.0f
@@ -274,11 +281,11 @@ object ThemePreviewUiBinder {
         val fxSimCard = NiraUiTokens.makeFrostCardContainer(
             context = activity,
             glyph = NiraGlyphView.GlyphType.SPARK_ICON_PORT,
-            title = "ทดสอบเอฟเฟกต์สดก่อนใช้งาน (Live FX Preview Simulation)",
+            title = activity.getString(R.string.preview_fx_title),
             accentArgb = themeSet.sharedTokens.accentArgb
         )
         val fxStatusLabel = TextView(activity).apply {
-            text = "สถานะจำลอง: DEFAULT (แตะปุ่มด้านล่างเพื่อทดสอบ Charging Surge / Rain / Night AMOLED)"
+            text = activity.getString(R.string.preview_fx_status_default)
             NiraUiTokens.applyCaptionStyle(this, sizeSp = 10f, color = 0xFFB9E5FF.toInt())
             typeface = Typeface.MONOSPACE
             setPadding(0, 0, 0, dp(6))
@@ -325,7 +332,7 @@ object ThemePreviewUiBinder {
             setPadding(dp(4), 0, dp(4), 0)
         }
         val btnSimReset = Button(activity).apply {
-            text = "↺ รีเซ็ต"
+            text = activity.getString(R.string.common_reset_short)
             isAllCaps = false
             textSize = 10.5f
             setTextColor(NiraUiTokens.COLOR_TEXT_LABEL)
@@ -379,7 +386,7 @@ object ThemePreviewUiBinder {
                 if (fxState.nightAmoled) NiraUiTokens.COLOR_ACCENT_ROYAL else NiraUiTokens.COLOR_BORDER_SUBTLE,
                 10
             )
-            fxStatusLabel.text = "สถานะจำลอง: ${fxState.badgeLabel()}"
+            fxStatusLabel.text = activity.getString(R.string.preview_fx_status_format, fxState.badgeLabel())
 
             fxPulseAnimator?.cancel()
             if (animatePulse && fxState.hasAnyFx) {
@@ -413,7 +420,7 @@ object ThemePreviewUiBinder {
         val clockCard = NiraUiTokens.makeFrostCardContainer(
             context = activity,
             glyph = NiraGlyphView.GlyphType.WEATHER_CLOCK,
-            title = "โหมดนาฬิกาหน้าจอล็อก (Smart Fit vs Depth Clock)",
+            title = activity.getString(R.string.preview_clock_mode_title),
             accentArgb = themeSet.sharedTokens.primaryArgb
         )
         val clockBtnRow = LinearLayout(activity).apply {
@@ -424,13 +431,13 @@ object ThemePreviewUiBinder {
             ).apply { bottomMargin = dp(8) }
         }
         val btnSmartFit = Button(activity).apply {
-            text = "Smart Fit (แนะนำ)"
+            text = activity.getString(R.string.preview_clock_smart_fit)
             isAllCaps = false
             textSize = 11f
             layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(6) }
         }
         val btnDepthClock = Button(activity).apply {
-            text = "Depth Clock (หลังตัวละคร)"
+            text = activity.getString(R.string.preview_clock_depth)
             isAllCaps = false
             textSize = 11f
             layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f)
@@ -452,7 +459,7 @@ object ThemePreviewUiBinder {
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                     val pct = 10 + progress
-                    yPctLabel.text = "ตำแหน่งความสูง Depth Clock: $pct% จากขอบบน"
+                    yPctLabel.text = activity.getString(R.string.preview_clock_y_format, pct)
                     if (fromUser) {
                         WallpaperPrefs.setDepthClockYPct(activity, (pct / 100f).coerceIn(0.10f, 0.28f))
                     }
@@ -462,7 +469,7 @@ object ThemePreviewUiBinder {
             })
         }
         val depthClockTip = TextView(activity).apply {
-            text = "วิธีใช้ Depth Clock บน vivo ไม่ให้ซ้อนนาฬิกาเครื่อง (2 ขั้นตอน):\n1) แตะค้างที่หน้าจอล็อก -> เลือกปรับแต่งนาฬิกาเป็นขนาดเล็กสุดหรือซ่อน\n2) เลื่อนแถบความสูงด้านบนให้ตัวเลขอยู่หลังศีรษะ NIRA พอดี (หน้าโฮมซ่อนอัตโนมัติ)"
+            text = activity.getString(R.string.preview_clock_vivo_guide)
             NiraUiTokens.applyCaptionStyle(this, sizeSp = 10f, color = 0xFFF5D487.toInt())
             setPadding(0, dp(4), 0, 0)
         }
@@ -493,9 +500,9 @@ object ThemePreviewUiBinder {
             )
             clockSliderBox.visibility = if (isSmart) View.GONE else View.VISIBLE
             val pct = (WallpaperPrefs.getDepthClockYPct(activity) * 100f).roundToInt()
-            yPctLabel.text = "ตำแหน่งความสูง Depth Clock: $pct% จากขอบบน"
+            yPctLabel.text = activity.getString(R.string.preview_clock_y_format, pct)
             if (!showingHome) {
-                previewModeCaption.text = "Lock Scene: คมชัด 100% • ตัวละคร 1.0x • โหมดนาฬิกา $curMode"
+                previewModeCaption.text = activity.getString(R.string.preview_lock_caption_format, curMode)
             }
         }
         btnSmartFit.setOnClickListener {
@@ -535,7 +542,11 @@ object ThemePreviewUiBinder {
             }
         })
         bottomBar.addView(Button(activity).apply {
-            text = if (owned) "⚡ ใช้ธีมนี้เลย" else "🔓 ปลดล็อก ${themeSet.pricing.priceThb} ฿"
+            text = if (owned) {
+                activity.getString(R.string.preview_btn_apply_now)
+            } else {
+                activity.getString(R.string.preview_btn_unlock_thb, themeSet.pricing.priceThb)
+            }
             isAllCaps = false
             textSize = 13f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)

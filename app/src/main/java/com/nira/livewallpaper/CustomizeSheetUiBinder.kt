@@ -60,10 +60,10 @@ object CustomizeSheetUiBinder {
             ).apply { bottomMargin = dp(NiraUiTokens.SP_8) }
         }
         val tabLabels = listOf(
-            "ภาพ & ตัวละคร",
-            "อากาศ & เวลา",
-            "หน้าจอล็อก",
-            "ระบบ & พลังงาน"
+            activity.getString(R.string.customize_tab_visual),
+            activity.getString(R.string.customize_tab_weather),
+            activity.getString(R.string.customize_tab_lock),
+            activity.getString(R.string.customize_tab_power)
         )
         val tabButtons = ArrayList<Button>(4)
 
@@ -86,7 +86,7 @@ object CustomizeSheetUiBinder {
         val depthClockCard = NiraUiTokens.makeFrostCardContainer(
             context = activity,
             glyph = NiraGlyphView.GlyphType.WEATHER_CLOCK,
-            title = "นาฬิกา Depth Effect (Layer 1.5 ซ้อนหลังตัวละคร) & ธีมแอป",
+            title = activity.getString(R.string.customize_depth_card_title),
             accentArgb = NiraUiTokens.COLOR_ACCENT_CYAN
         )
         val depthStatusText = TextView(activity).apply {
@@ -105,7 +105,7 @@ object CustomizeSheetUiBinder {
             ).apply { bottomMargin = dp(NiraUiTokens.SP_8) }
         }
         clockToggleRow.addView(TextView(activity).apply {
-            text = "แสดงนาฬิกา Depth Effect ซ้อนหลังศีรษะตัวละคร (อัปเดตเฉพาะตอนนาทีเปลี่ยน)"
+            text = activity.getString(R.string.customize_depth_switch)
             NiraUiTokens.applyLabelStyle(this, sizeSp = 11.5f)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginEnd = dp(NiraUiTokens.SP_8)
@@ -124,7 +124,7 @@ object CustomizeSheetUiBinder {
         depthClockCard.addView(clockToggleRow)
 
         depthClockCard.addView(TextView(activity).apply {
-            text = "สไตล์ตัวเลขนาฬิกา (Depth Clock Style):"
+            text = activity.getString(R.string.customize_depth_style_label)
             NiraUiTokens.applyCaptionStyle(this, sizeSp = 11f)
             setPadding(0, 0, 0, dp(NiraUiTokens.SP_4))
         })
@@ -148,7 +148,7 @@ object CustomizeSheetUiBinder {
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                     val pct = 75 + progress
-                    clockScaleLabel.text = "ขนาดนาฬิกา Depth Effect: $pct%"
+                    clockScaleLabel.text = activity.getString(R.string.customize_depth_scale_format, pct)
                     if (fromUser && !isBinding) {
                         WallpaperPrefs.setDepthClockScale(activity, (pct / 100f).coerceIn(0.75f, 1.25f))
                     }
@@ -162,7 +162,7 @@ object CustomizeSheetUiBinder {
         depthClockCard.addView(clockScaleSeekBar)
 
         depthClockCard.addView(TextView(activity).apply {
-            text = "โทนหน้าตาแอป (Design System):"
+            text = activity.getString(R.string.customize_design_label)
             NiraUiTokens.applyCaptionStyle(this, sizeSp = 11f)
             setPadding(0, dp(NiraUiTokens.SP_8), 0, dp(NiraUiTokens.SP_4))
         })
@@ -241,7 +241,7 @@ object CustomizeSheetUiBinder {
                     val designPreset = WallpaperPrefs.getUiDesignPreset(activity)
 
                     NiraUiTokens.setSwitchCheckedSilently(depthClockSwitch, clkOn) { flag: Boolean -> isBinding = flag }
-                    clockScaleLabel.text = "ขนาดนาฬิกา Depth Effect: $clkScalePct%"
+                    clockScaleLabel.text = activity.getString(R.string.customize_depth_scale_format, clkScalePct)
                     val seekTarget = (clkScalePct - 75).coerceIn(0, 50)
                     if (clockScaleSeekBar.progress != seekTarget) clockScaleSeekBar.progress = seekTarget
                     depthStatusText.text = "DepthClock=${if (clkOn) "ON($clkStyle/${clkScalePct}%)" else "OFF"} | Theme=${NiraUiTokens.getDesignDiagTag(activity)}"
@@ -348,7 +348,7 @@ object CustomizeSheetUiBinder {
             layoutParams = LinearLayout.LayoutParams(dp(18), dp(18))
         }
         val subtitleBadge = TextView(activity).apply {
-            text = "แตะเพื่อดู Diagnostics / กล่องดำ / แจ้งปัญหา"
+            text = activity.getString(R.string.customize_diag_collapsed)
             NiraUiTokens.applyCaptionStyle(this, sizeSp = 10.5f)
         }
 
@@ -371,7 +371,7 @@ object CustomizeSheetUiBinder {
             }
         }
         titleCol.addView(TextView(activity).apply {
-            text = "ขั้นสูง & แจ้งปัญหา (Diagnostics • Watchdog • Blackbox)"
+            text = activity.getString(R.string.customize_diag_header)
             NiraUiTokens.applyTitleStyle(this, sizeSp = 12.5f)
         })
         titleCol.addView(subtitleBadge)
@@ -392,7 +392,11 @@ object CustomizeSheetUiBinder {
             expanded = !expanded
             contentBox.visibility = if (expanded) View.VISIBLE else View.GONE
             chevronView.setGlyphType(if (expanded) NiraGlyphView.GlyphType.CHEVRON_UP else NiraGlyphView.GlyphType.CHEVRON_DOWN)
-            subtitleBadge.text = if (expanded) "แตะเพื่อพับเก็บข้อมูลขั้นสูง" else "แตะเพื่อดู Diagnostics / กล่องดำ / แจ้งปัญหา"
+            subtitleBadge.text = if (expanded) {
+                activity.getString(R.string.customize_diag_expanded)
+            } else {
+                activity.getString(R.string.customize_diag_collapsed)
+            }
         }
 
         accordionCard.addView(headerRow)

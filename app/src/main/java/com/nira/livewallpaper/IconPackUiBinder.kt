@@ -60,11 +60,11 @@ object IconPackUiBinder {
         val adaptiveCard = NiraUiTokens.makeFrostCardContainer(
             context = activity,
             glyph = NiraGlyphView.GlyphType.SPARK_ICON_PORT,
-            title = "ไอคอนแอป NIRA 01 (Adaptive 3 ชั้น • Safe Zone 66dp)",
+            title = activity.getString(R.string.icon_adaptive_title),
             accentArgb = NiraUiTokens.COLOR_ACCENT_CYAN
         )
         adaptiveCard.addView(TextView(activity).apply {
-            text = "รองรับ Android 8–16+ และ Material You Themed Icons (Monochrome) โดยไม่ถูกครอบตัดขอบ"
+            text = activity.getString(R.string.icon_adaptive_desc)
             NiraUiTokens.applyCaptionStyle(this, sizeSp = 11f)
             setPadding(0, 0, 0, dp(NiraUiTokens.SP_8))
         })
@@ -83,12 +83,12 @@ object IconPackUiBinder {
         val controlCard = NiraUiTokens.makeFrostCardContainer(
             context = activity,
             glyph = NiraGlyphView.GlyphType.THEME_LAYERS,
-            title = "ปรับแต่งชุดไอคอนหน้าโฮม (เวกเตอร์ล้วน • 0 MB PNG Bloat)",
+            title = activity.getString(R.string.icon_control_title),
             accentArgb = NiraUiTokens.COLOR_ACCENT_EMERALD
         )
 
         controlCard.addView(TextView(activity).apply {
-            text = "สไตล์ไอคอน (2 สไตล์หลัก):"
+            text = activity.getString(R.string.icon_label_style)
             NiraUiTokens.applyCaptionStyle(this, sizeSp = 11f)
             setPadding(0, 0, 0, dp(NiraUiTokens.SP_4))
         })
@@ -102,7 +102,7 @@ object IconPackUiBinder {
         controlCard.addView(styleRow)
 
         controlCard.addView(TextView(activity).apply {
-            text = "ทรงกรอบไอคอน (4 ทรง):"
+            text = activity.getString(R.string.icon_label_shape)
             NiraUiTokens.applyCaptionStyle(this, sizeSp = 11f)
             setPadding(0, 0, 0, dp(NiraUiTokens.SP_4))
         })
@@ -116,7 +116,7 @@ object IconPackUiBinder {
         controlCard.addView(shapeRow)
 
         controlCard.addView(TextView(activity).apply {
-            text = "โหมดสีเส้นขอบ & แสง Accent (4 โหมด):"
+            text = activity.getString(R.string.icon_label_accent)
             NiraUiTokens.applyCaptionStyle(this, sizeSp = 11f)
             setPadding(0, 0, 0, dp(NiraUiTokens.SP_4))
         })
@@ -141,11 +141,11 @@ object IconPackUiBinder {
         val gridCard = NiraUiTokens.makeFrostCardContainer(
             context = activity,
             glyph = NiraGlyphView.GlyphType.WIDGET_GRID,
-            title = "ชุดไอคอนเวกเตอร์ 20 แอปหลัก (แตะเพื่อปักหมุด 1 แตะลงหน้าโฮม)",
+            title = activity.getString(R.string.icon_grid_title),
             accentArgb = NiraUiTokens.COLOR_ACCENT_CYAN
         )
         gridCard.addView(TextView(activity).apply {
-            text = "ซิงก์สไตล์เดียวกันเข้า Smart Dock Widgets อัตโนมัติ • รองรับ Launcher ทางเลือกผ่าน appfilter.xml"
+            text = activity.getString(R.string.icon_grid_desc)
             NiraUiTokens.applyCaptionStyle(this, sizeSp = 10.5f)
             setPadding(0, 0, 0, dp(NiraUiTokens.SP_8))
         })
@@ -158,7 +158,7 @@ object IconPackUiBinder {
         }
         gridCard.addView(iconGridContainer)
         gridCard.addView(TextView(activity).apply {
-            text = "หมายเหตุ vivo / Android: ${HomeShortcutPinHelper.VIVO_PIN_GUARD_HINT_TH}"
+            text = activity.getString(R.string.icon_vivo_note, HomeShortcutPinHelper.VIVO_PIN_GUARD_HINT_TH)
             NiraUiTokens.applyCaptionStyle(this, sizeSp = 10f, color = 0xFFF5D487.toInt())
             setPadding(0, dp(NiraUiTokens.SP_8), 0, 0)
         })
@@ -194,9 +194,9 @@ object IconPackUiBinder {
             })
             dlgRoot.addView(TextView(activity).apply {
                 text = if (available) {
-                    "พร้อมปักหมุดทางลัด '${item.labelTh}' (${item.labelEn}) ลงหน้าโฮมใน 1 แตะ"
+                    activity.getString(R.string.icon_pin_ready, item.labelTh, item.labelEn)
                 } else {
-                    "ไม่พบแอป '${item.labelTh}' ติดตั้งอยู่ในเครื่องนี้"
+                    activity.getString(R.string.icon_not_installed, item.labelTh)
                 }
                 textSize = 12.5f
                 gravity = Gravity.CENTER
@@ -209,14 +209,14 @@ object IconPackUiBinder {
             })
 
             val dlg = AlertDialog.Builder(activity)
-                .setTitle("ปักหมุดไอคอน: ${item.labelTh}")
+                .setTitle(activity.getString(R.string.icon_dialog_title, item.labelTh))
                 .setView(dlgRoot)
-                .setNegativeButton("ปิด", null)
-                .setNeutralButton("ทดสอบเปิดแอป") { _, _ ->
+                .setNegativeButton(activity.getString(R.string.common_close), null)
+                .setNeutralButton(activity.getString(R.string.icon_btn_test_launch)) { _, _ ->
                     val res = HomeShortcutPinHelper.launchTargetAppSafely(activity, item)
                     Toast.makeText(activity, res.messageTh, Toast.LENGTH_SHORT).show()
                 }
-                .setPositiveButton("ปักหมุดลงหน้าโฮม (1 แตะ)") { _, _ ->
+                .setPositiveButton(activity.getString(R.string.icon_btn_pin_1tap)) { _, _ ->
                     val res = HomeShortcutPinHelper.requestPinVectorShortcut(
                         context = activity,
                         item = item,
@@ -289,9 +289,9 @@ object IconPackUiBinder {
                 shapeRow.removeAllViews()
                 val shapeSpecs = listOf(
                     IconPackVectorRenderer.SHAPE_SQUIRCLE to "Squircle",
-                    IconPackVectorRenderer.SHAPE_ROUNDED_SQUARE to "มน",
-                    IconPackVectorRenderer.SHAPE_CIRCLE to "วงกลม",
-                    IconPackVectorRenderer.SHAPE_HEX_CYBER to "หกเหลี่ยม"
+                    IconPackVectorRenderer.SHAPE_ROUNDED_SQUARE to activity.getString(R.string.icon_shape_rounded),
+                    IconPackVectorRenderer.SHAPE_CIRCLE to activity.getString(R.string.icon_shape_circle),
+                    IconPackVectorRenderer.SHAPE_HEX_CYBER to activity.getString(R.string.icon_shape_hex)
                 )
                 for ((key, lbl) in shapeSpecs) {
                     val sel = key == curShape
@@ -319,10 +319,10 @@ object IconPackUiBinder {
                 // 3. Accent Sync Selector (4 Modes)
                 accentRow.removeAllViews()
                 val accentSpecs = listOf(
-                    IconPackVectorRenderer.ACCENT_THEME to "ธีม",
-                    IconPackVectorRenderer.ACCENT_BATTERY to "แบต",
-                    IconPackVectorRenderer.ACCENT_WEATHER to "อากาศ",
-                    IconPackVectorRenderer.ACCENT_ROYAL_GOLD to "ทอง"
+                    IconPackVectorRenderer.ACCENT_THEME to activity.getString(R.string.icon_accent_theme),
+                    IconPackVectorRenderer.ACCENT_BATTERY to activity.getString(R.string.icon_accent_battery),
+                    IconPackVectorRenderer.ACCENT_WEATHER to activity.getString(R.string.icon_accent_weather),
+                    IconPackVectorRenderer.ACCENT_ROYAL_GOLD to activity.getString(R.string.icon_accent_gold)
                 )
                 for ((key, lbl) in accentSpecs) {
                     val sel = key == curAccentMode

@@ -87,7 +87,7 @@
                         android:gravity="center"
                         android:paddingStart="7dp"
                         android:paddingEnd="7dp"
-                        android:text="สลับธีม"
+                        android:text="@string/widget_cyber_deck_switch_theme"
                         android:textColor="#EAF7FF"
                         android:textSize="9.5sp"
                         android:textStyle="bold" />

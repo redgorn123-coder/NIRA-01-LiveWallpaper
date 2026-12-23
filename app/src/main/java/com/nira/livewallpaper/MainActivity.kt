@@ -69,13 +69,14 @@ import kotlin.math.roundToInt
 class MainActivity : Activity(), SurfaceHolder.Callback {
 
     companion object {
-        private const val APP_VERSION_DISPLAY = "V3.5.5 (VC 26)"
+        private const val APP_VERSION_DISPLAY = "V3.5.6 (VC 27)"
         private const val REQ_IMPORT_PATCH_ZIP = 2101
         private const val REQ_IMPORT_LOCAL_VIDEO = 2102
         private const val REQ_GOOGLE_SIGN_IN = 2301
         private const val REQ_GOOGLE_REAUTH_DELETE = 2302
 
         private const val URL_PRIVACY_POLICY = "https://redgorn123-coder.github.io/NIRA-01-LiveWallpaper/privacy.html"
+        private const val URL_TERMS_OF_USE = "https://redgorn123-coder.github.io/NIRA-01-LiveWallpaper/terms.html"
         private const val URL_DELETE_ACCOUNT = "https://redgorn123-coder.github.io/NIRA-01-LiveWallpaper/delete-account.html"
 
         private const val NAV_THEMES = 0
@@ -275,6 +276,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         }
     }
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocalePrefHelper.wrapContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Edge-to-Edge compliance for Android 15/16 (API 35/36)
@@ -291,7 +296,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         }
 
         touchSlopPx = ViewConfiguration.get(this).scaledTouchSlop.toFloat().coerceAtLeast(10f)
-        LiveWeatherDataSource.registerWithRegistry()
+        CommercialWeatherProxyClient.registerWithRegistry()
         WeatherSyncScheduler.reconcileSchedule(applicationContext)
         firebaseAuthProvider = FirebaseAuthProvider(applicationContext)
         playUpdateCoordinator = PlayUpdateCoordinator(applicationContext)
@@ -778,7 +783,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         root.addView(topBarContainer)
 
         stageHintPill = TextView(this).apply {
-            text = "ปัดซ้าย-ขวาเปลี่ยนธีม • แตะตัวละครเพื่อโต้ตอบ"
+            text = getString(R.string.stage_hint_swipe_tap)
             setTextColor(0xFFD6EEFF.toInt())
             textSize = 11f
             gravity = Gravity.CENTER
@@ -808,7 +813,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         root.addView(bottomNavBar)
 
         restoreUiPillBtn = Button(this).apply {
-            text = "แตะเพื่อแสดงเมนู"
+            text = getString(R.string.stage_tap_show_menu)
             isAllCaps = false
             textSize = 12f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -1044,7 +1049,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         bar.addView(accountPillBtn)
 
         bar.addView(EyeIconButtonView(this).apply {
-            contentDescription = "ซ่อนเมนู"
+            contentDescription = getString(R.string.stage_hide_menu_cd)
             background = makeGlassDrawable(0xAA0A1628.toInt(), COLOR_BORDER, 12)
             layoutParams = LinearLayout.LayoutParams(dp(38), dp(34))
             setOnClickListener { setUiHiddenMode(true) }
@@ -1064,7 +1069,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             ).apply { topMargin = dp(6) }
         }
         safeModeBannerText = TextView(this).apply {
-            text = "🛡️ Safe-Mode Rescue: กู้คืนโหมดปลอดภัยให้แล้ว (ข้อมูลและคลังวิดีโออยู่ครบ)"
+            text = getString(R.string.safe_mode_banner_default)
             setTextColor(0xFFFFF1D0.toInt())
             textSize = 10.5f
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
@@ -1073,7 +1078,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         }
         safeModeBannerRow.addView(safeModeBannerText)
         safeModeBannerRow.addView(Button(this).apply {
-            text = "รายงาน"
+            text = getString(R.string.safe_mode_banner_report)
             isAllCaps = false
             textSize = 10.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -1132,11 +1137,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 EmergencyMedicV2.markPostRescueBannerShown()
             }
             val reason = EmergencyMedicV2.getPostRescueBannerReason(this).take(48)
-            safeModeBannerText.text = "🛡️ Emergency Medic กู้คืนสำเร็จ (บัญชี/คลังอยู่ครบ) • $reason"
+            safeModeBannerText.text = getString(R.string.safe_mode_banner_medic, reason)
         }
     }
 
-    // --- Tab 1 (🏠 ธีม): Zero-Friction 2-Tap Dock ---
+    // --- Tab 1 (Live): Zero-Friction 2-Tap Dock ---
     private fun buildTheme2TapDock(): LinearLayout {
         val dock = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1168,7 +1173,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             ).apply { bottomMargin = dp(8) }
         }
         themeVideoActionRow.addView(Button(this).apply {
-            text = "🎬 เลือกวิดีโอจากเครื่องฟรี (.mp4 / .webm)"
+            text = getString(R.string.dock_pick_video_free)
             isAllCaps = false
             textSize = 11.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -1188,7 +1193,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             )
         }
         btnUseThemeNow = Button(this).apply {
-            text = "⚡ ใช้ธีมนี้เลย"
+            text = getString(R.string.dock_apply_theme_now)
             isAllCaps = false
             textSize = 14.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -1198,7 +1203,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             setOnClickListener { applySelectedThemeAndOpenPicker() }
         }
         btnOpenCustomize = Button(this).apply {
-            text = "🎛️ แต่ง"
+            text = getString(R.string.dock_customize_short)
             isAllCaps = false
             textSize = 13f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -1224,10 +1229,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 Gravity.BOTTOM
             )
         }
-        navBtnStore = makeNavTabButton("🏪 Store", NAV_STORE)
-        navBtnThemes = makeNavTabButton("🎨 Live", NAV_THEMES)
-        navBtnWidgets = makeNavTabButton("📚 Library", NAV_WIDGETS)
-        navBtnVault = makeNavTabButton("👤 Profile", NAV_VAULT)
+        navBtnStore = makeNavTabButton(getString(R.string.nav_store), NAV_STORE)
+        navBtnThemes = makeNavTabButton(getString(R.string.nav_live), NAV_THEMES)
+        navBtnWidgets = makeNavTabButton(getString(R.string.nav_library), NAV_WIDGETS)
+        navBtnVault = makeNavTabButton(getString(R.string.nav_profile), NAV_VAULT)
         nav.addView(navBtnStore)
         nav.addView(navBtnThemes)
         nav.addView(navBtnWidgets)
@@ -1344,20 +1349,20 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
         body.addView(TextView(this).apply {
-            text = "🧩 Smart Dock Widgets (3 ทรง • วาง 1 แตะ ไร้ลายน้ำ)"
+            text = getString(R.string.widgets_header_title)
             setTextColor(0xFFEAF7FF.toInt())
             textSize = 16.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             setPadding(0, 0, 0, dp(4))
         })
         body.addView(TextView(this).apply {
-            text = "วาดขอบแสงและเกจแบตด้วย Canvas -> Bitmap แบบ Event-Driven (0% polling loop) ซิงก์สีเดียวกับวอลเปเปอร์และ Material You"
+            text = getString(R.string.widgets_header_subtitle)
             setTextColor(0xFF93B3D0.toInt())
             textSize = 11.5f
             setPadding(0, 0, 0, dp(10))
         })
 
-        val cfgCard = makeCard("ตั้งค่า Smart Dock (ความโปร่งใส • แอปโปรด • NIRA AI Bridge)")
+        val cfgCard = makeCard(getString(R.string.widgets_cfg_card_title))
         dockOpacityLabel = TextView(this).apply {
             setTextColor(0xFFB9E5FF.toInt())
             textSize = 11.5f
@@ -1369,7 +1374,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             progress = (WallpaperPrefs.getDockOpacity(this@MainActivity) * 100f).roundToInt()
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                    dockOpacityLabel.text = "ความโปร่งใสกระจก Dock: $progress%"
+                    dockOpacityLabel.text = getString(R.string.widgets_dock_opacity_label, progress)
                     if (fromUser) {
                         WallpaperPrefs.setDockOpacity(this@MainActivity, (progress / 100f).coerceIn(0.05f, 1.0f))
                     }
@@ -1397,7 +1402,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             ).apply { bottomMargin = dp(8) }
         }
         btnRow.addView(Button(this).apply {
-            text = "📱 เลือกแอปโปรดใน Dock (สูงสุด 6)"
+            text = getString(R.string.widgets_btn_pick_favorites)
             isAllCaps = false
             textSize = 11.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -1407,7 +1412,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             setOnClickListener { openDockFavoriteAppsPicker() }
         })
         btnRow.addView(Button(this).apply {
-            text = "🔄 ซิงก์ Dock"
+            text = getString(R.string.widgets_btn_sync_dock)
             isAllCaps = false
             textSize = 11.5f
             setTextColor(0xFFEAF7FF.toInt())
@@ -1416,13 +1421,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             setOnClickListener {
                 SmartDockStateManager.broadcastSync(this@MainActivity)
                 refreshWidgetsTabUi()
-                Toast.makeText(this@MainActivity, "อัปเดตสีและข้อมูล Smart Dock ทั้งหมดแล้ว", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, getString(R.string.widgets_toast_synced), Toast.LENGTH_SHORT).show()
             }
         })
         cfgCard.addView(btnRow)
 
         val pwaRow = makeSwitchRow(
-            "แสดงปุ่ม 1-Tap เปิด NIRA Executive AI (PWA) บน Deck 4×2",
+            getString(R.string.widgets_switch_pwa_bridge),
             WallpaperPrefs.isDockPwaBridgeEnabled(this)
         ) { isChecked: Boolean ->
             WallpaperPrefs.setDockPwaBridgeEnabled(this@MainActivity, isChecked)
@@ -1470,7 +1475,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
         body.addView(TextView(this).apply {
-            text = "👤 คลัง & แพ็กเกจ (บัญชี • OTA • Auto-Clean • กล่องดำ)"
+            text = getString(R.string.vault_header_title)
             setTextColor(0xFFEAF7FF.toInt())
             textSize = 16f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -1503,7 +1508,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             }
         }
         playUpdateActionBtn = Button(this).apply {
-            text = "อัปเดต"
+            text = getString(R.string.play_update_btn)
             isAllCaps = false
             textSize = 11f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -1524,7 +1529,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         body.addView(playUpdateBannerRow)
 
         // Card 1: Firebase Identity, Cloud 10 Slots & Google Play Delete Account
-        val accCard = makeCard("บัญชีผู้ใช้ & Cloud 10 Slots (Firebase)")
+        val accCard = makeCard(getString(R.string.card_account_title))
         accountStatusText = TextView(this).apply {
             setTextColor(0xFFE6F6FF.toInt())
             textSize = 13.5f
@@ -1544,7 +1549,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             setPadding(0, 0, 0, dp(8))
         }
         btnGoogleSignIn = Button(this).apply {
-            text = "เข้าสู่ระบบด้วย Google"
+            text = getString(R.string.btn_google_sign_in)
             isAllCaps = false
             textSize = 12.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -1562,7 +1567,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             ).apply { bottomMargin = dp(8) }
         }
         btnCloudSyncNow = Button(this).apply {
-            text = "ซิงก์ 10 Slots ตอนนี้"
+            text = getString(R.string.btn_cloud_sync_now)
             isAllCaps = false
             textSize = 11.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -1575,7 +1580,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             }
         }
         btnGoogleSignOut = Button(this).apply {
-            text = "ออกจากระบบ"
+            text = getString(R.string.btn_google_sign_out)
             isAllCaps = false
             textSize = 11f
             setTextColor(0xFFFFD8DC.toInt())
@@ -1587,7 +1592,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         onlineActionsRow.addView(btnGoogleSignOut)
 
         btnDeleteAccount = Button(this).apply {
-            text = "🗑️ ลบบัญชีและข้อมูลทั้งหมด (Delete Account)"
+            text = getString(R.string.btn_delete_account)
             isAllCaps = false
             textSize = 11.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -1606,6 +1611,54 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         accCard.addView(btnDeleteAccount)
         body.addView(accCard)
 
+        // Card 1A: V3.5.6 In-App Language Selector (System / English / ไทย — Strictly Local-Only)
+        val langCard = makeCard(getString(R.string.lang_card_title))
+        langCard.addView(makeSmallLabel(getString(R.string.lang_card_subtitle)))
+        val langRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+        val currentLangMode = LocalePrefHelper.getSelectedLanguage(this)
+        val langChoices = listOf(
+            LocalePrefHelper.LANG_SYSTEM to getString(R.string.lang_option_system),
+            LocalePrefHelper.LANG_EN to getString(R.string.lang_option_en),
+            LocalePrefHelper.LANG_TH to getString(R.string.lang_option_th)
+        )
+        for ((langKey, langLabel) in langChoices) {
+            val isSelected = (langKey == currentLangMode)
+            langRow.addView(Button(this).apply {
+                text = langLabel
+                isAllCaps = false
+                textSize = 11.5f
+                typeface = Typeface.create(Typeface.SANS_SERIF, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
+                setTextColor(if (isSelected) 0xFF04101C.toInt() else 0xFFDCEFFF.toInt())
+                background = makeGlassDrawable(
+                    if (isSelected) COLOR_CYBER else 0xFF102038.toInt(),
+                    if (isSelected) COLOR_CYBER else 0xFF285582.toInt(),
+                    10
+                )
+                layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply { marginEnd = dp(4) }
+                setPadding(dp(4), 0, dp(4), 0)
+                setOnClickListener {
+                    if (LocalePrefHelper.getSelectedLanguage(this@MainActivity) != langKey) {
+                        LocalePrefHelper.setSelectedLanguage(this@MainActivity, langKey)
+                        SmartDockStateManager.broadcastSync(applicationContext)
+                        Toast.makeText(
+                            this@MainActivity,
+                            getString(R.string.lang_switched_toast, langLabel),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        recreate()
+                    }
+                }
+            })
+        }
+        langCard.addView(langRow)
+        body.addView(langCard)
+
         // Card 1B: V3.4.1 Google Play Billing 8.3.0+ Storefront & Restore Purchases (Option A)
         billingStoreUiHandles = BillingStoreUiBinder.attachStorefrontCard(
             activity = this,
@@ -1615,7 +1668,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         )
 
         // Card 2: Smart Auto-Clean
-        val cleanCard = makeCard("Smart Auto-Clean (Piggyback • ไม่ปลุก CPU ตอนจอดับ)")
+        val cleanCard = makeCard(getString(R.string.card_autoclean_title))
         val cleanToggleRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -1625,7 +1678,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             ).apply { bottomMargin = dp(6) }
         }
         cleanToggleRow.addView(TextView(this).apply {
-            text = "เปิดล้างแคชอัตโนมัติ (Piggyback ตอนปิดจอ/ออกแอป)"
+            text = getString(R.string.switch_autoclean_enable)
             setTextColor(0xFFD6ECFF.toInt())
             textSize = 12f
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
@@ -1641,7 +1694,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         cleanToggleRow.addView(autoCleanSwitch)
         cleanCard.addView(cleanToggleRow)
 
-        cleanCard.addView(makeSmallLabel("ชั้นที่ 1 — รอบล้างแคชชั่วคราว (Temp Cache):"))
+        cleanCard.addView(makeSmallLabel(getString(R.string.label_autoclean_tier1)))
         autoCleanIntervalRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
@@ -1651,7 +1704,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         }
         cleanCard.addView(autoCleanIntervalRow)
 
-        cleanCard.addView(makeSmallLabel("ชั้นที่ 2 — เพดานคลัง nira_vault (LRU Eviction • ล็อกธีมที่ใช้อยู่ 100%):"))
+        cleanCard.addView(makeSmallLabel(getString(R.string.label_autoclean_tier2)))
         vaultCapRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
@@ -1670,7 +1723,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         cleanCard.addView(autoCleanStatsText)
 
         cleanCard.addView(Button(this).apply {
-            text = "🧹 ล้างแคชชั่วคราว & ตรวจเพดานคลังทันที"
+            text = getString(R.string.btn_autoclean_now)
             isAllCaps = false
             textSize = 12f
             setTextColor(0xFFEAF7FF.toInt())
@@ -1683,7 +1736,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 refreshAutoCleanControls()
                 Toast.makeText(
                     this@MainActivity,
-                    "ล้างแคชเรียบร้อย (คืนพื้นที่ ${freedKb} KB • ลบโมดูล LRU ${rep.evictedModulesCount} รายการ)",
+                    getString(R.string.toast_autoclean_done, freedKb, rep.evictedModulesCount),
                     Toast.LENGTH_SHORT
                 ).show()
             }
@@ -1691,7 +1744,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         body.addView(cleanCard)
 
         // Card 3: OTA Patch Center & nira_vault Per-Module Cache
-        val otaCard = makeCard("ศูนย์อัปเดต OTA (HTTPS) & คลัง nira_vault")
+        val otaCard = makeCard(getString(R.string.card_ota_title))
         patchUrlInput = EditText(this).apply {
             setText(WallpaperPrefs.getPatchManifestUrl(this@MainActivity))
             hint = WallpaperPrefs.DEFAULT_PATCH_MANIFEST_URL
@@ -1710,7 +1763,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         otaCard.addView(patchUrlInput)
 
         btnCloudPatch = Button(this).apply {
-            text = "ตรวจสอบอัปเดตออนไลน์ (HTTPS)"
+            text = getString(R.string.btn_check_ota)
             isAllCaps = false
             textSize = 13f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -1732,7 +1785,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             ).apply { bottomMargin = dp(8) }
         }
         btnImportZip = Button(this).apply {
-            text = "นำเข้าแพตช์ (.zip)"
+            text = getString(R.string.btn_import_zip)
             isAllCaps = false
             textSize = 12f
             setTextColor(0xFFE4F4FF.toInt())
@@ -1741,7 +1794,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             setOnClickListener { openOfflineZipPicker() }
         }
         btnRollback = Button(this).apply {
-            text = "คืนค่าโรงงาน"
+            text = getString(R.string.btn_rollback_factory)
             isAllCaps = false
             textSize = 12f
             setTextColor(0xFFFFD8DC.toInt())
@@ -1765,7 +1818,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         otaCard.addView(patchProgressBar)
 
         patchStatusText = TextView(this).apply {
-            text = "สถานะ: พร้อมรับแพตช์ 2.5D/Video & themes/*/theme_bundle.json (SHA-256 Verified)"
+            text = getString(R.string.ota_status_ready)
             setTextColor(0xFF8AB4D8.toInt())
             textSize = 11f
             setPadding(0, 0, 0, dp(8))
@@ -1783,10 +1836,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         otaCard.addView(vaultCacheContainer)
         body.addView(otaCard)
 
-        // Card 4: Legal Links, Opt-In Manual Issue Reporter & vivo Background Shortcut
-        val legalCard = makeCard("ช่วยเหลือ • รายงานปัญหา (Opt-In) • ความเป็นส่วนตัว")
+        // Card 4: Legal Links (Privacy, Terms of Use, Delete Account), Opt-In Issue Reporter & Background Shortcut
+        val legalCard = makeCard(getString(R.string.card_legal_title))
         legalCard.addView(Button(this).apply {
-            text = "🛠️ รายงานปัญหาการใช้งาน / ส่งกล่องดำ Zero-PII (Opt-In)"
+            text = getString(R.string.btn_open_blackbox_v2)
             isAllCaps = false
             textSize = 12f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -1826,27 +1879,39 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             ).apply { bottomMargin = dp(8) }
         }
         legalRow.addView(Button(this).apply {
-            text = "นโยบายความเป็นส่วนตัว"
+            text = getString(R.string.btn_privacy_policy)
             isAllCaps = false
-            textSize = 11.5f
+            textSize = 10.5f
             setTextColor(0xFFD8EEFF.toInt())
             background = makeGlassDrawable(0xFF102038.toInt(), 0xFF28537E.toInt(), 10)
-            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(6) }
+            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(4) }
+            setPadding(dp(4), 0, dp(4), 0)
             setOnClickListener { openExternalHttpsUrl(URL_PRIVACY_POLICY) }
         })
         legalRow.addView(Button(this).apply {
-            text = "ขอลบบัญชีผ่านเว็บ"
+            text = getString(R.string.btn_terms_of_use)
             isAllCaps = false
-            textSize = 11.5f
+            textSize = 10.5f
+            setTextColor(0xFFD8EEFF.toInt())
+            background = makeGlassDrawable(0xFF102038.toInt(), 0xFF28537E.toInt(), 10)
+            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(4) }
+            setPadding(dp(4), 0, dp(4), 0)
+            setOnClickListener { openExternalHttpsUrl(URL_TERMS_OF_USE) }
+        })
+        legalRow.addView(Button(this).apply {
+            text = getString(R.string.btn_delete_account_web)
+            isAllCaps = false
+            textSize = 10.5f
             setTextColor(0xFFFFD8DC.toInt())
             background = makeGlassDrawable(0xFF26121A.toInt(), 0xFF6B3242.toInt(), 10)
             layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f)
+            setPadding(dp(4), 0, dp(4), 0)
             setOnClickListener { openExternalHttpsUrl(URL_DELETE_ACCOUNT) }
         })
         legalCard.addView(legalRow)
 
         legalCard.addView(Button(this).apply {
-            text = "อนุญาตทำงานเบื้องหลัง (vivo / แบตเตอรี่)"
+            text = getString(R.string.btn_background_battery)
             isAllCaps = false
             textSize = 12f
             setTextColor(0xFFD8EEFF.toInt())
@@ -1905,14 +1970,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             ).apply { bottomMargin = dp(8) }
         }
         headerRow.addView(TextView(this).apply {
-            text = "🎛️ ปรับแต่งขั้นสูง (2.5D / Video / Schema V3)"
+            text = getString(R.string.sheet_title_advanced)
             setTextColor(0xFFEAF7FF.toInt())
             textSize = 14f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
         btnSheetSnapToggle = Button(this).apply {
-            text = "ขยาย 86%"
+            text = getString(R.string.sheet_expand_86)
             isAllCaps = false
             textSize = 11f
             setTextColor(0xFFB9E5FF.toInt())
@@ -1946,7 +2011,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
         // A. Layer Mixer & Free SAF Video Import (LKG Two-Phase Commit Armed!)
-        val mixerCard = makeCard("Layer Mixer & วิดีโอจากเครื่อง (Direct Fast Path / Hybrid GL)")
+        val mixerCard = makeCard(getString(R.string.card_mixer_title))
         localVideoStatusText = TextView(this).apply {
             setTextColor(0xFF9AC5E8.toInt())
             textSize = 11f
@@ -1955,7 +2020,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         mixerCard.addView(localVideoStatusText)
 
         mixerCard.addView(Button(this).apply {
-            text = "🎬 นำเข้าวิดีโอจากเครื่องฟรี (.mp4 / .webm ผ่าน SAF)"
+            text = getString(R.string.btn_import_video_saf)
             isAllCaps = false
             textSize = 12f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -1969,7 +2034,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         })
 
         val charRow = makeSwitchRow(
-            "แสดงชั้นตัวละคร + วงแสง (Layer 3 — ซ้อน 2.5D ทับพื้นหลัง/วิดีโอ)",
+            getString(R.string.switch_show_character),
             draftShowChar
         ) { isChecked: Boolean ->
             MediaCodecLeaseGuard.resetCircuitBreaker()
@@ -1994,7 +2059,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         mixerCard.addView(charRow.first)
 
         val hudRow = makeSwitchRow(
-            "ซ้อน HUD แบตบนวิดีโอ (ปิดพร้อมตัวละคร = Video Fast Path)",
+            getString(R.string.switch_video_hud_overlay),
             draftVideoHud
         ) { isChecked: Boolean ->
             MediaCodecLeaseGuard.resetCircuitBreaker()
@@ -2015,8 +2080,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         body.addView(mixerCard)
 
         // A2. Battery Color Drive, Audio Device Pulse & Theme Schema V3 Catalog
-        val colorCard = makeCard("Battery Color Drive • Audio Pulse • แคตตาล็อกธีม V3")
-        colorCard.addView(makeSmallLabel("โหมดขับเคลื่อนสี (Charging Burst 3 วิอัตโนมัติเมื่อเสียบชาร์จ):"))
+        val colorCard = makeCard(getString(R.string.card_color_drive_title))
+        colorCard.addView(makeSmallLabel(getString(R.string.label_color_drive_mode)))
         colorDriveRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
@@ -2027,7 +2092,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         colorCard.addView(colorDriveRow)
 
         val audioR = makeSwitchRow(
-            "Audio Device Pulse (ตรวจหูฟังเข้า/ออก 1.8 วิ • ไม่ขอสิทธิ์ Bluetooth)",
+            getString(R.string.switch_audio_pulse),
             WallpaperPrefs.isAudioTriggerEnabled(this)
         ) { isChecked: Boolean ->
             WallpaperPrefs.setAudioTriggerEnabled(this@MainActivity, isChecked)
@@ -2037,7 +2102,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         audioTriggerSwitch = audioR.second
         colorCard.addView(audioR.first)
 
-        colorCard.addView(makeSmallLabel("แคตตาล็อกธีม Schema V3 (Free Core / Curated Pack / NIRA Pass):"))
+        colorCard.addView(makeSmallLabel(getString(R.string.label_theme_catalog_v3)))
         themeCatalogContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         colorCard.addView(themeCatalogContainer)
         body.addView(colorCard)
@@ -2055,7 +2120,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         v340StagingCol.removeAllViews()
 
         // B. 3 Standard Skins & Style Presets
-        val styleCard = makeCard("สกิน NIRA 01 (3 ชุดมาตรฐาน) & ชุดแต่งสำเร็จรูป")
+        val styleCard = makeCard(getString(R.string.card_skins_title))
         standardSkinsContainer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
@@ -2119,7 +2184,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                     val s = (progress / 100f).coerceIn(0f, 1f)
-                    gyroStrengthLabel.text = "ความแรงมิติ Gyroscope: $progress% (ตั้งต้น 75%)"
+                    gyroStrengthLabel.text = getString(R.string.label_gyro_strength, progress)
                     if (fromUser) {
                         WallpaperPrefs.setGyroStrength(this@MainActivity, s)
                         previewStageRenderer?.setGyroStrengthLive(s)
@@ -2132,7 +2197,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         perfCard.addView(gyroStrengthSeekBar)
 
         val greetR = makeSwitchRow(
-            "ทักทายตอนปลดล็อกจอ (คูลดาวน์ 3 นาที)",
+            getString(R.string.switch_unlock_greeting),
             WallpaperPrefs.isUnlockGreetingEnabled(this)
         ) { isChecked: Boolean ->
             WallpaperPrefs.setUnlockGreetingEnabled(this@MainActivity, isChecked)
@@ -2143,7 +2208,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         perfCard.addView(greetR.first)
 
         val parR = makeSwitchRow(
-            "พารัลแลกซ์การปัดหน้าโฮม (Home Offset)",
+            getString(R.string.switch_home_parallax),
             WallpaperPrefs.isParallaxEnabled(this)
         ) { isChecked: Boolean ->
             WallpaperPrefs.setParallaxEnabled(this@MainActivity, isChecked)
@@ -2165,7 +2230,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                     val dimF = (progress / 100f).coerceIn(0f, 1f)
-                    dimmerLabelText.text = "Gunmetal Stage Dimmer: $progress% (ตั้งต้น 0% • 2.5D)"
+                    dimmerLabelText.text = getString(R.string.label_stage_dimmer, progress)
                     if (fromUser) {
                         WallpaperPrefs.setStageRingDim(this@MainActivity, dimF)
                         previewStageRenderer?.setStageRingDimLive(dimF)
@@ -2179,7 +2244,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         body.addView(perfCard)
 
         // D. Battery Live Simulator & Test Unlock Greeting
-        val batCard = makeCard("จำลองแบต & ทดสอบเอฟเฟกต์สด")
+        val batCard = makeCard(getString(R.string.card_battery_sim_title))
         val realRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -2236,7 +2301,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(6), 0, dp(6))
         }
-        for ((pct, label) in listOf(15 to "15% แดง", 45 to "45% ทอง", 72 to "72% เขียว", 100 to "100% ฟ้า")) {
+        for ((pct, label) in listOf(
+            15 to getString(R.string.sim_batt_15),
+            45 to getString(R.string.sim_batt_45),
+            72 to getString(R.string.sim_batt_72),
+            100 to getString(R.string.sim_batt_100)
+        )) {
             batChips.addView(Button(this).apply {
                 text = label
                 isAllCaps = false
@@ -2256,7 +2326,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         batCard.addView(batChips)
 
         batCard.addView(Button(this).apply {
-            text = "👋 ทดสอบทักทายปลดล็อกจอ (Unlock Greeting)"
+            text = getString(R.string.btn_test_unlock_greeting)
             isAllCaps = false
             textSize = 12f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -2269,12 +2339,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             setOnClickListener {
                 previewStageRenderer?.triggerUnlockGreetingNow()
                 sendBroadcast(Intent(WallpaperPrefs.ACTION_TEST_UNLOCK_GREETING).apply { setPackage(packageName) })
-                Toast.makeText(this@MainActivity, "แสดงท่าทักทายสด: ${ApproachAAnimator.resolveTimeOfDayGreeting()}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    this@MainActivity,
+                    getString(R.string.toast_test_greeting, ApproachAAnimator.resolveTimeOfDayGreeting()),
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         })
 
         val chgR = makeSwitchRow(
-            "จำลองเสียบ/ถอดชาร์จ (3.0s Cyan Burst)",
+            getString(R.string.switch_sim_charging),
             simCharging
         ) { isChecked: Boolean ->
             isSimulatingBattery = true
@@ -2285,7 +2359,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         batCard.addView(chgR.first)
 
         batCard.addView(Button(this).apply {
-            text = "คืนค่าตามแบตเตอรี่จริงของเครื่อง"
+            text = getString(R.string.btn_reset_real_battery)
             isAllCaps = false
             textSize = 11.5f
             setTextColor(0xFFB9E5FF.toInt())
@@ -2296,10 +2370,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         body.addView(batCard)
 
         // E. Dormant 3D Lab Card (Visible ONLY in lab3d flavor)
-        lab3dCard = makeCard("โหมดทดลอง 3D Lab (R&D Flavor — ปิดเริ่มต้น)")
+        lab3dCard = makeCard(getString(R.string.card_lab3d_title))
         lab3dCard.visibility = if (FilamentCharacterRenderer.IS_AVAILABLE_IN_BUILD) View.VISIBLE else View.GONE
         val expR = makeSwitchRow(
-            "เปิดเอนจิน 3D Filament 1.56.0",
+            getString(R.string.switch_enable_3d_filament),
             WallpaperPrefs.is3dExperimentalEnabled(this)
         ) { isChecked: Boolean ->
             WallpaperPrefs.set3dExperimentalEnabled(this@MainActivity, isChecked)
@@ -2318,7 +2392,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             orientation = LinearLayout.VERTICAL
             visibility = if (WallpaperPrefs.is3dExperimentalEnabled(this@MainActivity)) View.VISIBLE else View.GONE
         }
-        exp3dScaleSection.addView(makeSmallLabel("ความละเอียด 3D Resolution Scale:"))
+        exp3dScaleSection.addView(makeSmallLabel(getString(R.string.label_3d_res_scale)))
         qualityButtonsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         exp3dScaleSection.addView(qualityButtonsRow)
         lab3dCard.addView(exp3dScaleSection)
@@ -2501,7 +2575,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val mode = carouselIndexToThemeMode(activeCarouselIndex)
         draftThemeMode = mode
         if (mode == WallpaperPrefs.THEME_USER_VIDEO && resolvePreviewVideoFile() == null) {
-            Toast.makeText(this, "กรุณาเลือกไฟล์วิดีโอจากเครื่อง (.mp4/.webm) ก่อนใช้งานโหมดวิดีโอ", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.toast_pick_video_first), Toast.LENGTH_SHORT).show()
             UiBreadcrumbTracker.record(UiBreadcrumbTracker.UiAction.PICK_VIDEO)
             openLocalVideoPickerSaf()
             return
@@ -2572,7 +2646,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val targetH = (resources.displayMetrics.heightPixels * ratio).toInt()
         (customizeSheetPanel.layoutParams as FrameLayout.LayoutParams).height = targetH
         customizeSheetPanel.requestLayout()
-        btnSheetSnapToggle.text = if (customizeSheetExpanded) "ย่อ 56%" else "ขยาย 86%"
+        btnSheetSnapToggle.text = if (customizeSheetExpanded) getString(R.string.sheet_collapse_56) else getString(R.string.sheet_expand_86)
     }
 
     // =========================================================================
@@ -2605,20 +2679,20 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         when (playUpdateState) {
             PlayUpdateCoordinator.UpdateUiState.AVAILABLE -> {
                 playUpdateBannerRow.visibility = View.VISIBLE
-                playUpdateBannerText.text = customMsg.ifEmpty { "มีอัปเดตเวอร์ชันใหม่บน Google Play (Flexible)" }
-                playUpdateActionBtn.text = "โหลดอัปเดต"
+                playUpdateBannerText.text = customMsg.ifEmpty { getString(R.string.play_update_available) }
+                playUpdateActionBtn.text = getString(R.string.play_update_download)
                 playUpdateActionBtn.isEnabled = true
             }
             PlayUpdateCoordinator.UpdateUiState.DOWNLOADING -> {
                 playUpdateBannerRow.visibility = View.VISIBLE
-                playUpdateBannerText.text = customMsg.ifEmpty { "กำลังดาวน์โหลดอัปเดตเบื้องหลัง..." }
-                playUpdateActionBtn.text = "กำลังโหลด"
+                playUpdateBannerText.text = customMsg.ifEmpty { getString(R.string.play_update_downloading) }
+                playUpdateActionBtn.text = getString(R.string.play_update_loading)
                 playUpdateActionBtn.isEnabled = false
             }
             PlayUpdateCoordinator.UpdateUiState.READY_TO_INSTALL -> {
                 playUpdateBannerRow.visibility = View.VISIBLE
-                playUpdateBannerText.text = customMsg.ifEmpty { "โหลดอัปเดตเสร็จแล้ว — พร้อมติดตั้ง" }
-                playUpdateActionBtn.text = "รีสตาร์ตติดตั้ง"
+                playUpdateBannerText.text = customMsg.ifEmpty { getString(R.string.play_update_ready) }
+                playUpdateActionBtn.text = getString(R.string.play_update_restart)
                 playUpdateActionBtn.isEnabled = true
             }
             else -> {
@@ -2633,12 +2707,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         ) return
         widgetConfigUiHandles?.refresh(realBatteryPct, realCharging, currentEntitlements)
         val opPct = (WallpaperPrefs.getDockOpacity(this) * 100f).roundToInt()
-        dockOpacityLabel.text = "ความโปร่งใสกระจก Dock: $opPct%"
+        dockOpacityLabel.text = getString(R.string.widgets_dock_opacity_label, opPct)
         if (dockOpacitySeekBar.progress != opPct) dockOpacitySeekBar.progress = opPct
         val favPkgs = SmartDockStateManager.resolveFavoritePackages(this, 6)
-        dockFavoritesSummaryText.text = "แอปโปรดใน Dock (${favPkgs.size}/6): " +
-            favPkgs.take(4).joinToString(", ") { pkg: String -> pkg.substringAfterLast('.') } +
+        val favList = favPkgs.take(4).joinToString(", ") { pkg: String -> pkg.substringAfterLast('.') } +
             if (favPkgs.size > 4) " +${favPkgs.size - 4}" else ""
+        dockFavoritesSummaryText.text = getString(R.string.widgets_favorites_summary, favPkgs.size, favList)
 
         dockCardsContainer.removeAllViews()
         val (accent, _) = SmartDockStateManager.resolveEffectiveColors(this, realBatteryPct, realCharging)
@@ -2654,7 +2728,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             DockSpec(
                 SmartDockStateManager.DOCK_HALO_CAPSULE,
                 "Halo Capsule Dock (4×1)",
-                "แคปซูลกระจกดำขอบแสง + 4 แอปโปรด + เกจแบตวงกลมด้านขวา",
+                getString(R.string.widgets_halo_desc),
                 "[ App1 App2 App3 App4 | ⚡${realBatteryPct}% ]",
                 HaloCapsuleDockProvider::class.java,
                 "FREE CORE"
@@ -2662,16 +2736,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             DockSpec(
                 SmartDockStateManager.DOCK_ORBIT_RING,
                 "Orbit Ring Pod (2×2)",
-                "วงแหวนพลังงาน 4 ทิศ + เกจแบตโค้งรอบวง + แตะกลางสลับธีมด่วน",
-                "◉ ${realBatteryPct}% • แตะกลางสลับธีมด่วน + 4 แอปโปรด",
+                getString(R.string.widgets_orbit_desc),
+                getString(R.string.widgets_orbit_preview, realBatteryPct),
                 OrbitRingPodProvider::class.java,
                 if (ThemeCatalog.INTERNAL_TESTING_PREVIEW_UNLOCK) "NIRA PASS • PREVIEW" else "NIRA PASS"
             ),
             DockSpec(
                 SmartDockStateManager.DOCK_CYBER_DECK,
                 "Cyber Command Deck (4×2)",
-                "นาฬิกา TextClock แท้ + วันที่ + แถบแบต + สลับธีม + 6 แอป + 1-Tap NIRA AI PWA",
-                "09:16 | ${realBatteryPct}% [สลับธีม] [NIRA AI] • 6 Apps",
+                getString(R.string.widgets_deck_desc),
+                getString(R.string.widgets_deck_preview, realBatteryPct),
                 CyberCommandDeckProvider::class.java,
                 if (ThemeCatalog.INTERNAL_TESTING_PREVIEW_UNLOCK) "NIRA PASS • PREVIEW" else "NIRA PASS"
             )
@@ -2699,7 +2773,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 ).apply { bottomMargin = dp(8) }
             })
             card.addView(Button(this).apply {
-                text = if (unlocked) "📌 วางลงหน้าโฮม (1 แตะ • ไร้ลายน้ำ)" else "🔒 ปลดล็อกด้วย NIRA Pass"
+                text = if (unlocked) getString(R.string.widgets_btn_pin_home) else getString(R.string.widgets_btn_unlock_pass)
                 isAllCaps = false
                 textSize = 12.5f
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -2708,17 +2782,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40))
                 setOnClickListener {
                     if (!unlocked) {
-                        Toast.makeText(this@MainActivity, "พร้อมเปิดสมัคร NIRA Pass ในรุ่น V3.4.0", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this@MainActivity, getString(R.string.widgets_toast_pass_ready), Toast.LENGTH_SHORT).show()
                         return@setOnClickListener
                     }
                     val pinned = SmartDockStateManager.requestPinWidget(this@MainActivity, spec.providerCls)
                     if (pinned) {
-                        Toast.makeText(this@MainActivity, "ส่งคำขอวาง ${spec.title} ลงหน้าโฮมแล้ว", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this@MainActivity, getString(R.string.widgets_toast_pin_requested, spec.title), Toast.LENGTH_SHORT).show()
                     } else {
                         AlertDialog.Builder(this@MainActivity)
-                            .setTitle("วิธีวาง ${spec.title} บน Launcher ของเครื่องนี้")
-                            .setMessage("Launcher เครื่องนี้ไม่รองรับการปักหมุดอัตโนมัติ: กรุณาแตะค้างที่พื้นที่ว่างบนหน้าโฮม -> เลือก 'วิดเจ็ต (Widgets)' -> เลือก 'NIRA 01 Live Wallpaper' แล้วลาก ${spec.title} มาวางได้เลย")
-                            .setPositiveButton("เข้าใจแล้ว", null)
+                            .setTitle(getString(R.string.widgets_dialog_manual_title, spec.title))
+                            .setMessage(getString(R.string.widgets_dialog_manual_msg, spec.title))
+                            .setPositiveButton(getString(R.string.common_got_it), null)
                             .show()
                     }
                 }
@@ -2730,19 +2804,19 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private fun openDockFavoriteAppsPicker() {
         val apps = SmartDockStateManager.discoverLaunchableApps(this)
         if (apps.isEmpty()) {
-            Toast.makeText(this, "ไม่พบรายชื่อแอปในเครื่อง", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.toast_no_apps_found), Toast.LENGTH_SHORT).show()
             return
         }
         val currentFavs = SmartDockStateManager.resolveFavoritePackages(this, 6).toMutableSet()
         val labels = apps.map { entry: SmartDockStateManager.LaunchableAppEntry -> entry.label }.toTypedArray()
         val checked = BooleanArray(apps.size) { idx: Int -> apps[idx].packageName in currentFavs }
         AlertDialog.Builder(this)
-            .setTitle("เลือกแอปโปรดใน Smart Dock (สูงสุด 6 แอป)")
+            .setTitle(getString(R.string.widgets_dialog_fav_title))
             .setMultiChoiceItems(labels, checked) { _, which: Int, isChecked: Boolean ->
                 val pkg = apps[which].packageName
                 if (isChecked) {
                     if (currentFavs.size >= 6) {
-                        Toast.makeText(this@MainActivity, "เลือกได้สูงสุด 6 แอป (กรุณาเอาแอปเก่าออกก่อน)", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this@MainActivity, getString(R.string.widgets_toast_fav_max), Toast.LENGTH_SHORT).show()
                     } else {
                         currentFavs.add(pkg)
                     }
@@ -2750,12 +2824,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     currentFavs.remove(pkg)
                 }
             }
-            .setNegativeButton("ยกเลิก", null)
-            .setPositiveButton("บันทึก & ซิงก์ Dock") { _, _ ->
+            .setNegativeButton(getString(R.string.common_cancel), null)
+            .setPositiveButton(getString(R.string.widgets_btn_save_sync_dock)) { _, _ ->
                 WallpaperPrefs.setDockFavoriteApps(this@MainActivity, currentFavs.toList())
                 SmartDockStateManager.broadcastSync(this@MainActivity)
                 refreshWidgetsTabUi()
-                Toast.makeText(this@MainActivity, "อัปเดตแอปโปรดใน Smart Dock แล้ว", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, getString(R.string.widgets_toast_fav_updated), Toast.LENGTH_SHORT).show()
             }
             .show()
     }
@@ -2765,9 +2839,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val activeDrive = WallpaperPrefs.getColorDriveMode(this)
         colorDriveRow.removeAllViews()
         val modes = listOf(
-            Triple(WallpaperPrefs.COLOR_DRIVE_BATTERY, "🔋 ตาม % แบต", true),
-            Triple(WallpaperPrefs.COLOR_DRIVE_THEME, "🎨 ตามสีธีม", true),
-            Triple(WallpaperPrefs.COLOR_DRIVE_WEATHER, "☁️ ตามอากาศ", true)
+            Triple(WallpaperPrefs.COLOR_DRIVE_BATTERY, getString(R.string.color_drive_battery), true),
+            Triple(WallpaperPrefs.COLOR_DRIVE_THEME, getString(R.string.color_drive_theme), true),
+            Triple(WallpaperPrefs.COLOR_DRIVE_WEATHER, getString(R.string.color_drive_weather), true)
         )
         for ((key, label, enabled) in modes) {
             val sel = key == activeDrive && enabled
@@ -2814,7 +2888,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 ).apply { bottomMargin = dp(5) }
                 setOnClickListener {
                     if (!unlocked) {
-                        Toast.makeText(this@MainActivity, "แพ็กเกจ ${item.displayName} พร้อมเปิดใช้งานผ่าน Play Billing ใน V3.4.0", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this@MainActivity, getString(R.string.toast_theme_pack_play_billing, item.displayName), Toast.LENGTH_SHORT).show()
                         return@setOnClickListener
                     }
                     MediaCodecLeaseGuard.resetCircuitBreaker()
@@ -2847,7 +2921,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     reconcilePreviewEngine(forceRestart = false)
                     notifyWallpaperLocalReload()
                     refreshAllUi()
-                    Toast.makeText(this@MainActivity, "ใช้ธีม Schema V3: ${item.displayName}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, getString(R.string.toast_applied_schema_v3, item.displayName), Toast.LENGTH_SHORT).show()
                 }
             }
             row.addView(TextView(this).apply {
@@ -2878,7 +2952,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val cards = listOf(
             Triple(0, "NIRA 2.5D", "Stage-Locked • 60 Ticks"),
             Triple(1, "Live Shader", "Obsidian Recess • AO"),
-            Triple(2, "วิดีโอจากเครื่อง", if (hasVideo) (if (isDirectPath) "Video Fast Path" else "Hybrid GL 3-Layer") else "นำเข้าฟรี .mp4/.webm")
+            Triple(
+                2,
+                getString(R.string.carousel_user_video_title),
+                if (hasVideo) (if (isDirectPath) "Video Fast Path" else "Hybrid GL 3-Layer") else getString(R.string.carousel_user_video_import_hint)
+            )
         )
         val accent = activeAccentColor()
         btnUseThemeNow.background = makeGlassDrawable(accent, accent, 14)
@@ -2918,9 +2996,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val videoRel = WallpaperPrefs.getLocalVideoPath(this)
         localVideoStatusText.text = if (hasVideo) {
             val modeTag = if (isDirectPath) "Video Fast Path (Frame-Driven OES)" else "Hybrid GL 3-Layer (LKG Protected)"
-            "วิดีโอปัจจุบัน: $videoRel • โหมด: $modeTag"
+            getString(R.string.video_status_active, videoRel, modeTag)
         } else {
-            "ยังไม่ได้นำเข้าวิดีโอส่วนตัว (นำเข้า .mp4 / .webm ฟรีสูงสุด 50 MB ผ่าน SAF)"
+            getString(R.string.video_status_empty)
         }
     }
 
@@ -2931,7 +3009,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val presets = listOf(
             Triple("cyber_lab_25d", "Cyber Lab (2.5D)", "Cyan #00E5FF • Auto LTPO • Dim 0%"),
             Triple("royal_gold_25d", "Royal Gold (2.5D)", "Royal #F5B82E • Dim 0%"),
-            Triple("amoled_eco", "AMOLED ประหยัดไฟ", "AMOLED Dim 88% • 30fps"),
+            Triple("amoled_eco", getString(R.string.preset_amoled_eco_title), getString(R.string.preset_amoled_eco_sub)),
             Triple("calm_greeting", "Calm Greeting", "Unlock Greeting + Gyro 65%")
         )
         for (rowIdx in 0..1) {
@@ -3024,7 +3102,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val sess = currentSession ?: firebaseAuthProvider.currentState()
         if (sess.mode == AuthMode.ONLINE) CloudVaultRepository.pushCurrentSlotsIfSignedIn(this, sess)
         refreshAllUi()
-        Toast.makeText(this, "ใช้ชุดแต่ง: $label", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, getString(R.string.toast_applied_preset, label), Toast.LENGTH_SHORT).show()
     }
 
     private fun refreshLocalPerfControls() {
@@ -3037,17 +3115,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val dimPct = (WallpaperPrefs.getStageRingDim(this) * 100f).roundToInt()
         val gyroPct = (WallpaperPrefs.getGyroStrength(this) * 100f).roundToInt()
 
-        gyroStrengthLabel.text = "ความแรงมิติ Gyroscope: $gyroPct% (ตั้งต้น 75%)"
+        gyroStrengthLabel.text = getString(R.string.label_gyro_strength, gyroPct)
         if (gyroStrengthSeekBar.progress != gyroPct) gyroStrengthSeekBar.progress = gyroPct
 
-        dimmerLabelText.text = "Gunmetal Stage Dimmer: $dimPct% (ตั้งต้น 0% • 2.5D)"
+        dimmerLabelText.text = getString(R.string.label_stage_dimmer, dimPct)
         if (dimmerSeekBar.progress != dimPct) dimmerSeekBar.progress = dimPct
 
         val maxHzInt = deviceMaxHz.roundToInt()
         fpsHardwareNoteText.text = if (deviceSupports120Hz) {
-            "โหมดเฟรมเรต LTPO (จอบนเครื่องรองรับสูงสุด ${maxHzInt}Hz • คุมความร้อนอัตโนมัติ):"
+            getString(R.string.label_ltpo_fps_120, maxHzInt)
         } else {
-            "โหมดเฟรมเรต (จอบนเครื่องสูงสุด ${maxHzInt}Hz — ซ่อนตัวเลือก 120fps อัตโนมัติ):"
+            getString(R.string.label_ltpo_fps_standard, maxHzInt)
         }
 
         fpsButtonsRow.removeAllViews()
@@ -3125,7 +3203,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val curCapMb = WallpaperPrefs.getVaultCapMb(this)
 
         autoCleanIntervalRow.removeAllViews()
-        for ((mins, label) in listOf(0 to "พักจอ", 10 to "10น.", 15 to "15น.", 20 to "20น.")) {
+        for ((mins, label) in listOf(
+            0 to getString(R.string.autoclean_interval_off),
+            10 to getString(R.string.autoclean_interval_10m),
+            15 to getString(R.string.autoclean_interval_15m),
+            20 to getString(R.string.autoclean_interval_20m)
+        )) {
             val sel = mins == curInterval
             autoCleanIntervalRow.addView(Button(this).apply {
                 text = label
@@ -3174,11 +3257,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val cacheKb = SmartCacheCleaner.measureDirBytes(cacheDir) / 1024L
         val vaultMb = PatchAssetResolver.getTotalVaultBytes(this) / (1024.0 * 1024.0)
         val lastClean = formatSyncTime(WallpaperPrefs.getLastAutoCleanAtMs(this))
-        autoCleanStatsText.text = String.format(
-            Locale.US,
-            "Temp Cache: %d KB | nira_vault: %.2f / %d MB | ล่าสุด: %s",
-            cacheKb, vaultMb, curCapMb, lastClean
-        )
+        autoCleanStatsText.text = getString(R.string.autoclean_stats_format, cacheKb, vaultMb, curCapMb, lastClean)
     }
 
     private fun refreshCharacterCards() {
@@ -3251,7 +3330,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     val sess = currentSession ?: firebaseAuthProvider.currentState()
                     if (sess.mode == AuthMode.ONLINE) CloudVaultRepository.pushCurrentSlotsIfSignedIn(this@MainActivity, sess)
                     refreshAllUi()
-                    Toast.makeText(this@MainActivity, "เลือกสกิน: ${skin.displayName}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, getString(R.string.toast_selected_skin, skin.displayName), Toast.LENGTH_SHORT).show()
                 }
             }
             card.addView(TextView(this).apply {
@@ -3288,7 +3367,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 ).apply { bottomMargin = dp(4) }
                 setOnClickListener {
                     if (is3D && (!FilamentCharacterRenderer.IS_AVAILABLE_IN_BUILD || !WallpaperPrefs.is3dExperimentalEnabled(this@MainActivity))) {
-                        Toast.makeText(this@MainActivity, "โมเดล 3D .glb รองรับเฉพาะบิลด์ lab3d", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this@MainActivity, getString(R.string.toast_lab3d_only), Toast.LENGTH_SHORT).show()
                         return@setOnClickListener
                     }
                     WallpaperPrefs.setSelectedCharacterId(this@MainActivity, item.id)
@@ -3322,7 +3401,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
 
         val idLabel = if (sess.mode == AuthMode.ONLINE) "UID:${sess.uidShort}" else sess.localGuestId
         accountStatusText.text = "${sess.displayName} [$idLabel]"
-        accountSubText.text = "${sess.accountBadge} • ซิงก์ล่าสุด: ${formatSyncTime(sess.lastCloudSyncAtMs)}"
+        accountSubText.text = getString(R.string.account_sub_format, sess.accountBadge, formatSyncTime(sess.lastCloudSyncAtMs))
 
         val slots = WallpaperPrefs.getModularSlots(this)
         val entCount = currentEntitlements.ownedCharacters.size + currentEntitlements.ownedStages.size + currentEntitlements.ownedItems.size
@@ -3350,10 +3429,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val sess = currentSession ?: firebaseAuthProvider.currentState()
         if (sess.mode != AuthMode.ONLINE || sess.uid.isNullOrBlank()) return
         AlertDialog.Builder(this)
-            .setTitle("ลบบัญชีและข้อมูลคลาวด์ทั้งหมด?")
-            .setMessage("ขั้นตอนที่ 1/2: การดำเนินการนี้จะลบโปรไฟล์ผู้ใช้, ข้อมูล Cloud Firestore 10 Slots และ Loadouts ทั้งหมดของคุณอย่างถาวร (วอลเปเปอร์ออฟไลน์ในเครื่องยังคงใช้งานในโหมด Guest ได้)")
-            .setNegativeButton("ยกเลิก", null)
-            .setPositiveButton("ดำเนินการต่อ") { _, _ ->
+            .setTitle(getString(R.string.delete_step1_title))
+            .setMessage(getString(R.string.delete_step1_msg))
+            .setNegativeButton(getString(R.string.common_cancel), null)
+            .setPositiveButton(getString(R.string.common_continue)) { _, _ ->
                 showDeleteAccountStep2ConfirmDialog(sess)
             }
             .show()
@@ -3361,10 +3440,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
 
     private fun showDeleteAccountStep2ConfirmDialog(session: AuthSession) {
         AlertDialog.Builder(this)
-            .setTitle("ยืนยันการลบบัญชีถาวร (ขั้นตอนที่ 2/2)")
-            .setMessage("ยืนยันลบบัญชี ${session.displayName} ออกจาก Firebase Authentication และ Cloud Firestore อย่างถาวรหรือไม่? ไม่สามารถกู้คืนได้")
-            .setNegativeButton("ยกเลิก", null)
-            .setPositiveButton("ยืนยันลบบัญชีถาวร") { _, _ ->
+            .setTitle(getString(R.string.delete_step2_title))
+            .setMessage(getString(R.string.delete_step2_msg, session.displayName))
+            .setNegativeButton(getString(R.string.common_cancel), null)
+            .setPositiveButton(getString(R.string.delete_step2_confirm)) { _, _ ->
                 executeInAppAccountDeletion(session)
             }
             .show()
@@ -3386,7 +3465,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                         refreshAllUi()
                         Toast.makeText(
                             this@MainActivity,
-                            "ลบบัญชีและข้อมูลทั้งหมดเรียบร้อยแล้ว — สลับกลับสู่ Guest Mode",
+                            getString(R.string.toast_account_deleted),
                             Toast.LENGTH_LONG
                         ).show()
                     }
@@ -3436,8 +3515,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         if (patchBusy) return
         val url = patchUrlInput.text?.toString()?.trim().orEmpty()
         if (!PatchSecurityValidator.isValidHttpsUrl(url)) {
-            patchStatusText.text = "กรุณากรอก HTTPS URL ที่ถูกต้อง (ขึ้นต้นด้วย https://)"
-            Toast.makeText(this, "ต้องเป็น HTTPS Manifest URL เท่านั้น", Toast.LENGTH_SHORT).show()
+            patchStatusText.text = getString(R.string.ota_error_https_only)
+            Toast.makeText(this, getString(R.string.toast_https_manifest_only), Toast.LENGTH_SHORT).show()
             return
         }
         WallpaperPrefs.setPatchManifestUrl(this, url)
@@ -3470,7 +3549,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             @Suppress("DEPRECATION")
             startActivityForResult(intent, REQ_IMPORT_PATCH_ZIP)
         } catch (_: Exception) {
-            Toast.makeText(this, "ไม่พบตัวเลือกไฟล์ระบบบนอุปกรณ์นี้", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.toast_no_file_picker), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -3486,7 +3565,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             @Suppress("DEPRECATION")
             startActivityForResult(intent, REQ_IMPORT_LOCAL_VIDEO)
         } catch (_: Exception) {
-            Toast.makeText(this, "ไม่พบตัวเลือกวิดีโอบนอุปกรณ์นี้", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.toast_no_video_picker), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -3511,7 +3590,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private fun runLocalVideoImport(uri: Uri) {
         if (patchBusy) return
         patchBusy = true
-        Toast.makeText(this, "กำลังนำเข้าวิดีโอลง nira_vault...", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, getString(R.string.toast_importing_video), Toast.LENGTH_SHORT).show()
         ioExecutor.execute {
             val result = PatchManager.importLocalVideoSaf(this, uri)
             runOnUiThread {
@@ -3576,10 +3655,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         vaultCacheContainer.removeAllViews()
         val modules = PatchAssetResolver.listVaultModules(this)
         val totalKb = PatchAssetResolver.getTotalVaultBytes(this) / 1024L
-        vaultCacheHeaderText.text = "แคชโมดูลใน nira_vault (${modules.size} โมดูล | รวม ${totalKb} KB):"
+        vaultCacheHeaderText.text = getString(R.string.vault_cache_header_format, modules.size, totalKb)
         if (modules.isEmpty()) {
             vaultCacheContainer.addView(TextView(this).apply {
-                text = "• ยังไม่มีแคชโมดูลเสริม (กำลังใช้สินทรัพย์โรงงาน Bundled V3.5.4)"
+                text = getString(R.string.vault_cache_empty)
                 setTextColor(0xFF728CA8.toInt())
                 textSize = 11f
             })
@@ -3605,7 +3684,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             }
             val lockTag = if (isLocked) " [ACTIVE LOCK]" else ""
             row.addView(TextView(this).apply {
-                text = "${mod.relativeKey}$lockTag (${mod.fileCount} ไฟล์ • $sizeLabel)"
+                text = getString(R.string.vault_cache_item_format, mod.relativeKey, lockTag, mod.fileCount, sizeLabel)
                 setTextColor(if (isLocked) COLOR_EMERALD else 0xFFD8EEFF.toInt())
                 textSize = 10.5f
                 typeface = Typeface.MONOSPACE
@@ -3614,7 +3693,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 }
             })
             row.addView(Button(this).apply {
-                text = "ลบแคช"
+                text = getString(R.string.btn_clear_cache)
                 isAllCaps = false
                 textSize = 10.5f
                 setTextColor(0xFFFFD8DC.toInt())
@@ -3688,6 +3767,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val verifierDiag = PurchaseVerifierRegistry.getActiveVerifier().verifierTag
         val weatherSrcDiag = WeatherStateStore.getWeatherSourceDiagLabel(this, weatherSnap)
         val lastSyncAge = WeatherStateStore.formatLastSyncAgeLabel(this, weatherSnap)
+        val langDiag = LocalePrefHelper.getSelectedLanguage(this)
+        val unitDiag = TemperatureUnitHelper.getSelectedUnit(this)
+        val proxyConfigured = CommercialWeatherProxyClient.isValidCommercialProxyUrl(WallpaperPrefs.getWeatherCustomProxyUrl(this))
 
         val sb = StringBuilder()
         val designDiag = NiraUiTokens.getDesignDiagTag(this)
@@ -3704,6 +3786,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val clockModeDiag = "${WallpaperPrefs.getLockClockMode(this)}(Y=${(WallpaperPrefs.getDepthClockYPct(this) * 100f).roundToInt()}%)"
         val homeBlurDiag = if (WallpaperPrefs.isHomeBlurEnabled(this)) "ON(${activeSet.homeScreen.blurRadius}px/Dim=${(activeSet.homeScreen.dimOverlayAlpha * 100f).roundToInt()}%/${activeSet.homeScreen.transitionMs}ms)" else "OFF"
         sb.appendLine("Version   : $APP_VERSION_DISPLAY | ${BuildConfig.ENGINE_FLAVOR.uppercase(Locale.US)}/${BuildConfig.BUILD_TYPE.uppercase(Locale.US)} | SIG:$signingShaShort")
+        sb.appendLine("V3.5.6    : Lang=$langDiag | Unit=$unitDiag | Cities=${GlobalCityRegistry.ALL_CITIES.size} | CommercialProxy=${if (proxyConfigured) "CONFIGURED" else "OFFLINE_SIM"}")
         sb.appendLine("V3.5.5    : BBv2=${bbV2Stats.infoLines}i/${bbV2Stats.incidentLines}inc (${bbV2Stats.totalBytes}B/64KB) | sid=${BlackboxV2Store.processSessionId} | RamShed=$ramShedDiag")
         sb.appendLine("ExitV2    : $exitV2Summary | FramePcg=${BlackboxV2Store.getLastFrameHistogramSummary()}")
         sb.appendLine("V3.5.0    : ThemeSet=${activeSet.themeId} | ClockMode=$clockModeDiag | HomeBlur=$homeBlurDiag | Subj=${activeSet.homeScreen.subjectScale}x")
@@ -3733,7 +3816,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         if (cloudBusy) return
         val signInIntent = firebaseAuthProvider.getSignInIntent()
         if (signInIntent == null) {
-            Toast.makeText(this, "ไม่พบค่า Firebase Web Client ID ในบิลด์นี้", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.toast_firebase_client_id_missing), Toast.LENGTH_LONG).show()
             return
         }
         cloudBusy = true
@@ -3752,7 +3835,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         currentSession = firebaseAuthProvider.signOut()
         updateMergedEntitlements(UserEntitlements.defaultFree())
         refreshAllUi()
-        Toast.makeText(this, "ออกจากระบบแล้ว — กลับสู่โหมด Guest", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, getString(R.string.toast_signed_out), Toast.LENGTH_SHORT).show()
     }
 
     private fun runCloudVaultSync(session: AuthSession, silent: Boolean) {
@@ -3768,7 +3851,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     }
 
     private fun formatSyncTime(tsMs: Long): String {
-        if (tsMs <= 0L) return "ยังไม่เคยรัน"
+        if (tsMs <= 0L) return getString(R.string.common_never_run)
         return try {
             SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(tsMs))
         } catch (_: Exception) {
@@ -3802,7 +3885,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             setPackage(packageName)
             putExtra("pct", -1)
         })
-        Toast.makeText(this, "ซิงก์กลับสู่แบตเตอรี่จริง ($realBatteryPct%)", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, getString(R.string.toast_synced_real_battery, realBatteryPct), Toast.LENGTH_SHORT).show()
     }
 
     private fun updateRealBatteryUi() {
@@ -3818,7 +3901,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         }
         realStatusText.text = "$realBatteryPct% • $zone"
         realStatusText.setTextColor(color)
-        realSubText.text = if (realCharging) "สถานะจริง: กำลังชาร์จ (5s Sync)" else "สถานะจริง: LTPO Adaptive (${deviceMaxHz.roundToInt()}Hz)"
+        realSubText.text = if (realCharging) {
+            getString(R.string.battery_status_charging)
+        } else {
+            getString(R.string.battery_status_ltpo, deviceMaxHz.roundToInt())
+        }
         if (!isSimulatingBattery) {
             simBatteryPct = realBatteryPct
             simCharging = realCharging
@@ -3835,7 +3922,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val chg = if (isSimulatingBattery) simCharging else realCharging
         val color = BatteryAuraPalette.evaluateArgb(pct)
         val zone = BatteryAuraPalette.zoneLabel(pct)
-        val srcTag = if (isSimulatingBattery) "พรีวิวจำลอง" else "ค่าแบตจริง"
+        val srcTag = if (isSimulatingBattery) {
+            getString(R.string.battery_source_sim)
+        } else {
+            getString(R.string.battery_source_real)
+        }
         simReadoutText.text = "$srcTag: $pct% • $zone [${if (chg) "CHARGING" else "IDLE"}]"
         simReadoutText.setTextColor(color)
     }
@@ -3853,7 +3944,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             try {
                 startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))
             } catch (_: Exception) {
-                Toast.makeText(this, "ไม่พบหน้าเลือกวอลเปเปอร์บนอุปกรณ์นี้", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.toast_no_wallpaper_picker), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -3864,7 +3955,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 data = Uri.fromParts("package", packageName, null)
             })
         } catch (_: Exception) {
-            Toast.makeText(this, "ไม่สามารถเปิดหน้าตั้งค่าแอปได้", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.toast_cannot_open_settings), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -3873,7 +3964,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         } catch (_: Exception) {
-            Toast.makeText(this, "ไม่สามารถเปิดเบราว์เซอร์ได้", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.toast_cannot_open_browser), Toast.LENGTH_SHORT).show()
         }
     }
 
