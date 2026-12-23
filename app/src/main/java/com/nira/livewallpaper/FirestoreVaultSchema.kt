@@ -109,7 +109,10 @@ data class Modular10SlotsConfig(
             WallpaperPrefs.KEY_ACTIVE_THEME_SET_ID,
             WallpaperPrefs.KEY_LOCK_CLOCK_MODE,
             WallpaperPrefs.KEY_DEPTH_CLOCK_Y_PCT,
-            WallpaperPrefs.KEY_HOME_BLUR_ENABLED
+            WallpaperPrefs.KEY_HOME_BLUR_ENABLED,
+            WallpaperPrefs.KEY_APPLY_HUB_LAST_THEME_ID,
+            WallpaperPrefs.KEY_APPLY_HUB_STEPS_MASK,
+            WallpaperPrefs.KEY_DOCK_MUSIC_CONTROLS_ENABLED
         )
 
         val READ_ONLY_COLLECTIONS: Set<String> = setOf(

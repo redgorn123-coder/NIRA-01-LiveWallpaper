@@ -123,6 +123,17 @@
 -keep class com.nira.livewallpaper.ThemePreviewUiBinder { *; }
 -keep class com.nira.livewallpaper.ThemePreviewUiBinder$* { *; }
 
+# V3.5.2 (VC 23) 4-in-1 Theme Store Phase 2/3: Apply Hub, 4x2 Music Controls, Expanded Outline White Icons & FX Preview
+-keep class com.nira.livewallpaper.PreviewFxSimState { *; }
+-keep class com.nira.livewallpaper.ApplyHubUiBinder { *; }
+-keep class com.nira.livewallpaper.ApplyHubUiBinder$* { *; }
+-keep class com.nira.livewallpaper.MusicControlBridge { *; }
+-keep class com.nira.livewallpaper.MusicControlBridge$* { *; }
+-keep class com.nira.livewallpaper.OutlineWhiteGlyph { *; }
+-keep class com.nira.livewallpaper.OutlineWhiteAppItem { *; }
+-keep class com.nira.livewallpaper.OutlineWhiteIconSet { *; }
+-keep class com.nira.livewallpaper.OutlineWhiteIconSet$* { *; }
+
 # Keep all JSON / Firestore / Theme Bundle V3 / Stage / Character / Patch Manifest Data Models
 -keep class com.nira.livewallpaper.ThemeBundleManifest { *; }
 -keep class com.nira.livewallpaper.ThemeBundleManifest$* { *; }

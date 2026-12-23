@@ -10,6 +10,7 @@ import android.content.Context
 class CyberCommandDeckProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         SmartDockStateManager.updateCyberDeckWidgets(context, appWidgetManager, appWidgetIds)
+        MusicControlBridge.bindCyberDeckMusicControls(context, appWidgetManager, appWidgetIds)
     }
 }
 // EOF_VERIFIED: CyberCommandDeckProvider.kt

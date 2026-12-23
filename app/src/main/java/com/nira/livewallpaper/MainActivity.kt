@@ -69,7 +69,7 @@ import kotlin.math.roundToInt
 class MainActivity : Activity(), SurfaceHolder.Callback {
 
     companion object {
-        private const val APP_VERSION_DISPLAY = "V3.5.0 (VC 22)"
+        private const val APP_VERSION_DISPLAY = "V3.5.2 (VC 23)"
         private const val REQ_IMPORT_PATCH_ZIP = 2101
         private const val REQ_IMPORT_LOCAL_VIDEO = 2102
         private const val REQ_GOOGLE_SIGN_IN = 2301
@@ -1234,9 +1234,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     },
                     onApplyThemeClick = { chosen: ThemeSetManifest ->
                         chosen.applySharedTokensToLocalPrefs(this@MainActivity)
+                        WallpaperPrefs.setDualSceneEnabled(this@MainActivity, true)
                         activeCarouselIndex = themeModeToCarouselIndex(chosen.linkedEngineMode)
                         reconcilePreviewEngine(forceRestart = false)
                         notifyWallpaperLocalReload(immediate = true)
+                        MusicControlBridge.bindAllCyberDeckMusicControls(this@MainActivity)
                         refreshAllUi()
                         openLiveWallpaperPicker()
                     },

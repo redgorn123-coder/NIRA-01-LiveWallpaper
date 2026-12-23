@@ -111,6 +111,11 @@ object WallpaperPrefs {
     const val KEY_DEPTH_CLOCK_Y_PCT = "depth_clock_y_pct"
     const val KEY_HOME_BLUR_ENABLED = "home_blur_enabled"
 
+    // V3.5.2 Local-Only Apply Hub & 4x2 Smart Dock Music Control Keys (Never Synced to Cloud Firestore)
+    const val KEY_APPLY_HUB_LAST_THEME_ID = "local_apply_hub_last_theme_id"
+    const val KEY_APPLY_HUB_STEPS_MASK = "local_apply_hub_steps_mask"
+    const val KEY_DOCK_MUSIC_CONTROLS_ENABLED = "local_dock_music_controls_enabled"
+
     const val WIDGET_GLASS_AMOLED = "amoled_solid"
     const val WIDGET_GLASS_FROST_65 = "frost_65"
     const val WIDGET_GLASS_CLEAR_30 = "clear_30"
@@ -132,7 +137,7 @@ object WallpaperPrefs {
     const val FALLBACK_CHARACTER_ID = "nira_01"
     const val DEFAULT_STAGE_ASSET = "stages/cyberlab_calm.png"
     const val DEFAULT_SHOW_CHARACTER = true
-    const val DEFAULT_PATCH_VERSION = "Bundled V3.5.0"
+    const val DEFAULT_PATCH_VERSION = "Bundled V3.5.2"
     const val DEFAULT_PATCH_MANIFEST_URL = "https://redgorn123-coder.github.io/NIRA-01-LiveWallpaper/patch_manifest.json"
 
     // Local-Only 3D Resolution Quality ("low" | "medium" | "high")
@@ -169,7 +174,9 @@ object WallpaperPrefs {
     fun migrateV311DefaultsIfNeeded(context: Context) {
         val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
         val curPatchVer = prefs.getString(KEY_ACTIVE_PATCH_VERSION, "").orEmpty()
-        if (curPatchVer.equals("Bundled V3.4.5", ignoreCase = true) ||
+        if (curPatchVer.equals("Bundled V3.5.1", ignoreCase = true) ||
+            curPatchVer.equals("Bundled V3.5.0", ignoreCase = true) ||
+            curPatchVer.equals("Bundled V3.4.5", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.4.4", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.4.1", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.4.2", ignoreCase = true) ||
@@ -1263,6 +1270,38 @@ object WallpaperPrefs {
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_HOME_BLUR_ENABLED, enabled)
+            .apply()
+    }
+
+    // --- V3.5.2 Local-Only Apply Hub & 4x2 Smart Dock Music Control Accessors ---
+
+    fun getApplyHubLastThemeId(context: Context): String {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_APPLY_HUB_LAST_THEME_ID, "")?.trim().orEmpty()
+    }
+
+    fun getApplyHubStepsMask(context: Context): Int {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getInt(KEY_APPLY_HUB_STEPS_MASK, 0).coerceIn(0, 7)
+    }
+
+    fun setApplyHubProgress(context: Context, themeId: String, stepsMask: Int) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_APPLY_HUB_LAST_THEME_ID, themeId.trim())
+            .putInt(KEY_APPLY_HUB_STEPS_MASK, stepsMask.coerceIn(0, 7))
+            .apply()
+    }
+
+    fun isDockMusicControlsEnabled(context: Context): Boolean {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_DOCK_MUSIC_CONTROLS_ENABLED, true)
+    }
+
+    fun setDockMusicControlsEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_DOCK_MUSIC_CONTROLS_ENABLED, enabled)
             .apply()
     }
 
