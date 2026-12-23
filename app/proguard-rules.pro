@@ -134,6 +134,15 @@
 -keep class com.nira.livewallpaper.OutlineWhiteIconSet { *; }
 -keep class com.nira.livewallpaper.OutlineWhiteIconSet$* { *; }
 
+# V3.5.3-V3.5.4 Process Boot Rescue Gate & Universal Video Viewport Transform / Layer Decoupling
+-keep class com.nira.livewallpaper.ProcessBootRescueGate { *; }
+-keep class com.nira.livewallpaper.VideoMetadataSnapshot { *; }
+-keep class com.nira.livewallpaper.CenterCropUv { *; }
+-keep class com.nira.livewallpaper.CharacterStageFxSpec { *; }
+-keep class com.nira.livewallpaper.PreviewRenderOverrides { *; }
+-keep class com.nira.livewallpaper.VideoViewportTransform { *; }
+-keep class com.nira.livewallpaper.VideoViewportTransform$* { *; }
+
 # Keep all JSON / Firestore / Theme Bundle V3 / Stage / Character / Patch Manifest Data Models
 -keep class com.nira.livewallpaper.ThemeBundleManifest { *; }
 -keep class com.nira.livewallpaper.ThemeBundleManifest$* { *; }

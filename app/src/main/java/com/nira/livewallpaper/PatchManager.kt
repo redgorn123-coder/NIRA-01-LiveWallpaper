@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import java.io.BufferedInputStream
@@ -437,14 +436,15 @@ object PatchManager {
                 tmpFile.delete()
             }
 
-            // Generate Poster WebP thumbnail for Video -> Poster WebP -> GLSL Shader Auto-Fallback Chain
+            // Probe video dimensions, rotation metadata, and native FPS for universal Center-Crop
+            val videoMeta = VideoViewportTransform.probeVideoMetadata(targetFile)
+
+            // Generate upright, non-black Poster WebP thumbnail for Video -> Poster WebP -> GLSL Shader Auto-Fallback Chain
             var savedPosterRel = ""
             if (posterFile != null) {
                 onProgress?.invoke("กำลังสร้างภาพปก Poster WebP สำหรับ Auto-Fallback")
-                val mmr = MediaMetadataRetriever()
                 try {
-                    mmr.setDataSource(targetFile.absolutePath)
-                    val frame = mmr.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    val frame = VideoViewportTransform.extractSmartPosterBitmap(targetFile, videoMeta)
                     if (frame != null) {
                         val fmt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                             Bitmap.CompressFormat.WEBP_LOSSY
@@ -462,22 +462,25 @@ object PatchManager {
                         }
                     }
                 } catch (_: Throwable) {
-                } finally {
-                    try { mmr.release() } catch (_: Throwable) { }
                 }
             }
 
             CharacterBitmapLoader.clearBitmapCache()
             WallpaperPrefs.setLocalVideoPath(appCtx, relVideoPath, savedPosterRel)
-            WallpaperPrefs.setActiveThemeMode(appCtx, WallpaperPrefs.THEME_USER_VIDEO)
-            broadcastPatchUpdated(appCtx, WallpaperPrefs.getActivePatchVersion(appCtx))
+            WallpaperPrefs.setLocalVideoMetadata(appCtx, videoMeta)
+            // Only reload live Home wallpaper immediately if Home is ALREADY running User Video mode;
+            // otherwise keep Home untouched until user taps Apply!
+            if (WallpaperPrefs.getActiveThemeMode(appCtx) == WallpaperPrefs.THEME_USER_VIDEO) {
+                broadcastPatchUpdated(appCtx, WallpaperPrefs.getActivePatchVersion(appCtx))
+            }
 
             val sizeMb = String.format(java.util.Locale.US, "%.2f MB", totalBytes / (1024.0 * 1024.0))
+            val dimTag = if (videoMeta.isValid) "${videoMeta.displayWidth()}x${videoMeta.displayHeight()}" else "Auto"
             PatchOperationResult(
                 success = true,
                 patchVersion = WallpaperPrefs.getActivePatchVersion(appCtx),
                 filesInstalled = if (savedPosterRel.isNotEmpty()) 2 else 1,
-                message = "นำเข้าวิดีโอสำเร็จ ($sizeMb • Direct Fast Path พร้อมใช้งาน)"
+                message = "นำเข้าวิดีโอสำเร็จ ($sizeMb • $dimTag • พร้อมพรีวิว)"
             )
         } catch (e: Exception) {
             val err = e.message ?: e.javaClass.simpleName

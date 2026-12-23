@@ -116,6 +116,14 @@ object WallpaperPrefs {
     const val KEY_APPLY_HUB_STEPS_MASK = "local_apply_hub_steps_mask"
     const val KEY_DOCK_MUSIC_CONTROLS_ENABLED = "local_dock_music_controls_enabled"
 
+    // V3.5.4 Local-Only Per-Mode Character Visibility & Cached Video Metadata Keys (Never Synced to Cloud Firestore)
+    const val KEY_VIDEO_SHOW_CHARACTER = "local_video_show_character"
+    const val KEY_STAGE25D_SHOW_CHARACTER = "local_stage25d_show_character"
+    const val KEY_LOCAL_VIDEO_WIDTH = "local_video_meta_width"
+    const val KEY_LOCAL_VIDEO_HEIGHT = "local_video_meta_height"
+    const val KEY_LOCAL_VIDEO_ROTATION = "local_video_meta_rotation"
+    const val KEY_LOCAL_VIDEO_FPS = "local_video_meta_fps"
+
     const val WIDGET_GLASS_AMOLED = "amoled_solid"
     const val WIDGET_GLASS_FROST_65 = "frost_65"
     const val WIDGET_GLASS_CLEAR_30 = "clear_30"
@@ -137,7 +145,7 @@ object WallpaperPrefs {
     const val FALLBACK_CHARACTER_ID = "nira_01"
     const val DEFAULT_STAGE_ASSET = "stages/cyberlab_calm.png"
     const val DEFAULT_SHOW_CHARACTER = true
-    const val DEFAULT_PATCH_VERSION = "Bundled V3.5.2"
+    const val DEFAULT_PATCH_VERSION = "Bundled V3.5.4"
     const val DEFAULT_PATCH_MANIFEST_URL = "https://redgorn123-coder.github.io/NIRA-01-LiveWallpaper/patch_manifest.json"
 
     // Local-Only 3D Resolution Quality ("low" | "medium" | "high")
@@ -174,7 +182,9 @@ object WallpaperPrefs {
     fun migrateV311DefaultsIfNeeded(context: Context) {
         val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
         val curPatchVer = prefs.getString(KEY_ACTIVE_PATCH_VERSION, "").orEmpty()
-        if (curPatchVer.equals("Bundled V3.5.1", ignoreCase = true) ||
+        if (curPatchVer.equals("Bundled V3.5.3", ignoreCase = true) ||
+            curPatchVer.equals("Bundled V3.5.2", ignoreCase = true) ||
+            curPatchVer.equals("Bundled V3.5.1", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.5.0", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.4.5", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.4.4", ignoreCase = true) ||
@@ -1302,6 +1312,95 @@ object WallpaperPrefs {
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_DOCK_MUSIC_CONTROLS_ENABLED, enabled)
+            .apply()
+    }
+
+    // --- V3.5.4 Local-Only Per-Mode Character Visibility & Cached Video Metadata Accessors ---
+
+    fun isVideoShowCharacterEnabled(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        if (prefs.contains(KEY_VIDEO_SHOW_CHARACTER)) {
+            return prefs.getBoolean(KEY_VIDEO_SHOW_CHARACTER, false)
+        }
+        // Upgrade compatibility: preserve existing live user_video setting if active, otherwise default OFF
+        return if (getActiveThemeMode(context) == THEME_USER_VIDEO) {
+            prefs.getBoolean(KEY_SHOW_CHARACTER, false)
+        } else {
+            false
+        }
+    }
+
+    fun setVideoShowCharacterEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_VIDEO_SHOW_CHARACTER, enabled)
+            .apply()
+    }
+
+    fun isStage25dShowCharacterEnabled(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        if (prefs.contains(KEY_STAGE25D_SHOW_CHARACTER)) {
+            return prefs.getBoolean(KEY_STAGE25D_SHOW_CHARACTER, true)
+        }
+        return if (getActiveThemeMode(context) == THEME_25D_CYBERLAB) {
+            prefs.getBoolean(KEY_SHOW_CHARACTER, true)
+        } else {
+            true
+        }
+    }
+
+    fun setStage25dShowCharacterEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_STAGE25D_SHOW_CHARACTER, enabled)
+            .apply()
+    }
+
+    fun resolveShowCharacterForMode(context: Context, themeMode: String): Boolean {
+        return when (themeMode) {
+            THEME_USER_VIDEO -> isVideoShowCharacterEnabled(context)
+            THEME_LIVE_SHADER -> false
+            else -> isStage25dShowCharacterEnabled(context)
+        }
+    }
+
+    fun setShowCharacterForMode(context: Context, themeMode: String, enabled: Boolean, syncLegacyKey: Boolean = false) {
+        val editor = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit()
+        when (themeMode) {
+            THEME_USER_VIDEO -> editor.putBoolean(KEY_VIDEO_SHOW_CHARACTER, enabled)
+            THEME_25D_CYBERLAB -> editor.putBoolean(KEY_STAGE25D_SHOW_CHARACTER, enabled)
+            THEME_LIVE_SHADER -> {
+                // Live Shader never renders character; never leak onto other modes
+            }
+        }
+        if (syncLegacyKey) {
+            editor.putBoolean(KEY_SHOW_CHARACTER, if (themeMode == THEME_LIVE_SHADER) false else enabled)
+        }
+        editor.apply()
+    }
+
+    fun getLocalVideoMetadata(context: Context): VideoMetadataSnapshot {
+        val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        val w = prefs.getInt(KEY_LOCAL_VIDEO_WIDTH, 0)
+        val h = prefs.getInt(KEY_LOCAL_VIDEO_HEIGHT, 0)
+        val rot = VideoViewportTransform.normalizeRotation(prefs.getInt(KEY_LOCAL_VIDEO_ROTATION, 0))
+        val fps = prefs.getFloat(KEY_LOCAL_VIDEO_FPS, 30f).let { if (it in 12f..120f) it else 30f }
+        return VideoMetadataSnapshot(
+            width = w,
+            height = h,
+            rotationDegrees = rot,
+            fps = fps,
+            isValid = (w > 0 && h > 0)
+        )
+    }
+
+    fun setLocalVideoMetadata(context: Context, meta: VideoMetadataSnapshot) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_LOCAL_VIDEO_WIDTH, meta.width.coerceAtLeast(0))
+            .putInt(KEY_LOCAL_VIDEO_HEIGHT, meta.height.coerceAtLeast(0))
+            .putInt(KEY_LOCAL_VIDEO_ROTATION, VideoViewportTransform.normalizeRotation(meta.rotationDegrees))
+            .putFloat(KEY_LOCAL_VIDEO_FPS, if (meta.fps in 12f..120f) meta.fps else 30f)
             .apply()
     }
 
