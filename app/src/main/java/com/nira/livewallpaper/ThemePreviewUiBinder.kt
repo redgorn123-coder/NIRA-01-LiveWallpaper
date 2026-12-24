@@ -61,7 +61,8 @@ object ThemePreviewUiBinder {
         entitlements: UserEntitlements,
         onLivePreviewClick: (ThemeSetManifest) -> Unit,
         onApplyThemeClick: (ThemeSetManifest) -> Unit,
-        onBuyThemeClick: (ThemeSetManifest) -> Unit
+        onBuyThemeClick: (ThemeSetManifest) -> Unit,
+        formattedPriceOverride: String? = null
     ) {
         if (activity.isFinishing || activity.isDestroyed) return
         val owned = ThemeStoreCatalog.isThemeSetOwned(themeSet, entitlements)
@@ -544,6 +545,8 @@ object ThemePreviewUiBinder {
         bottomBar.addView(Button(activity).apply {
             text = if (owned) {
                 activity.getString(R.string.preview_btn_apply_now)
+            } else if (!formattedPriceOverride.isNullOrBlank()) {
+                activity.getString(R.string.preview_btn_unlock_price, formattedPriceOverride)
             } else {
                 activity.getString(R.string.preview_btn_unlock_thb, themeSet.pricing.priceThb)
             }

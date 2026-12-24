@@ -69,7 +69,7 @@ import kotlin.math.roundToInt
 class MainActivity : Activity(), SurfaceHolder.Callback {
 
     companion object {
-        private const val APP_VERSION_DISPLAY = "V3.5.6 (VC 27)"
+        private const val APP_VERSION_DISPLAY = "V3.5.7 (VC 28)"
         private const val REQ_IMPORT_PATCH_ZIP = 2101
         private const val REQ_IMPORT_LOCAL_VIDEO = 2102
         private const val REQ_GOOGLE_SIGN_IN = 2301
@@ -104,10 +104,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var firebaseAuthProvider: FirebaseAuthProvider
     private lateinit var playUpdateCoordinator: PlayUpdateCoordinator
     private var playBillingManager: PlayBillingManager? = null
-    private var billingStoreUiHandles: BillingStoreUiBinder.UiHandles? = null
+    private var billingStoreUiHandles: HybridBillingUiBinder.UiHandles? = null
     private var widgetConfigUiHandles: WidgetConfigUiBinder.UiHandles? = null
+    private var downloadsTabUiHandles: DownloadsTabUiBinder.UiHandles? = null
+    private var selectLibrarySubModeAction: ((Int) -> Unit)? = null
     private var customizeSheetUiHandles: CustomizeSheetUiBinder.UiHandles? = null
-    private var themeStoreUiHandles: ThemeStoreUiBinder.UiHandles? = null
+    private var themeStoreUiHandles: ThemeLaunchStoreUiBinder.UiHandles? = null
     private var currentSession: AuthSession? = null
     private var serverBaseEntitlements: UserEntitlements = UserEntitlements.defaultFree()
     private var currentEntitlements: UserEntitlements = UserEntitlements.defaultFree()
@@ -297,6 +299,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
 
         touchSlopPx = ViewConfiguration.get(this).scaledTouchSlop.toFloat().coerceAtLeast(10f)
         CommercialWeatherProxyClient.registerWithRegistry()
+        CloudflareReceiptVerifier.registerAsActiveVerifier()
         WeatherSyncScheduler.reconcileSchedule(applicationContext)
         firebaseAuthProvider = FirebaseAuthProvider(applicationContext)
         playUpdateCoordinator = PlayUpdateCoordinator(applicationContext)
@@ -305,7 +308,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         playBillingManager = PlayBillingManager(applicationContext) { snap: PlayBillingManager.BillingUiSnapshot, toastMsg: String? ->
             if (!isUiInitialized || isFinishing || isDestroyed) return@PlayBillingManager
             updateMergedEntitlements(serverBaseEntitlements, snap.ownedSkus)
+            val nbDecision = CloudflareReceiptVerifier.reconcileActiveThemeNoBlackout(applicationContext, currentEntitlements)
+            if (nbDecision.fallbackApplied) {
+                notifyWallpaperLocalReload(immediate = true)
+            }
             billingStoreUiHandles?.refresh(snap)
+            themeStoreUiHandles?.refresh(currentEntitlements, snap.livePrices)
+            downloadsTabUiHandles?.refresh(currentEntitlements)
             refreshColorDriveAndThemes()
             refreshWidgetsTabUi()
             refreshDiagnostics()
@@ -440,6 +449,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         playBillingManager = null
         widgetConfigUiHandles?.release()
         widgetConfigUiHandles = null
+        downloadsTabUiHandles?.release()
+        downloadsTabUiHandles = null
         themeStoreUiHandles?.release()
         themeStoreUiHandles = null
         if (::playUpdateCoordinator.isInitialized) {
@@ -1253,7 +1264,67 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         }
     }
 
-    // --- Tab 1 (🏪 Store): V3.5.0 Dark/AMOLED 4-in-1 Theme Store ---
+    private fun openThemeSetPreviewDialog(themeSet: ThemeSetManifest) {
+        val preferThai = LocalePrefHelper.isThaiEffective(this)
+        val livePrices = playBillingManager?.getCurrentSnapshot()?.livePrices ?: emptyMap()
+        val pppPrice = ThemeLaunchCatalogV357.resolveUnlockPriceLabel(themeSet, livePrices, preferThai)
+        ThemePreviewUiBinder.showThemePreviewDialog(
+            activity = this@MainActivity,
+            themeSet = themeSet,
+            entitlements = currentEntitlements,
+            onLivePreviewClick = { chosen: ThemeSetManifest ->
+                draftThemeMode = chosen.linkedEngineMode
+                draftThemeId = chosen.linkedThemeCatalogId
+                draftShowChar = if (chosen.linkedEngineMode == WallpaperPrefs.THEME_USER_VIDEO) {
+                    WallpaperPrefs.isVideoShowCharacterEnabled(this@MainActivity)
+                } else {
+                    chosen.showCharacterOnStage
+                }
+                draftVideoHud = if (chosen.linkedEngineMode != WallpaperPrefs.THEME_USER_VIDEO) {
+                    false
+                } else {
+                    WallpaperPrefs.isVideoHudOverlayEnabled(this@MainActivity)
+                }
+                hasUnappliedThemeDraft = (draftThemeMode != WallpaperPrefs.getActiveThemeMode(this@MainActivity))
+                if (::videoHudOverlaySwitch.isInitialized) setSwitchCheckedSilently(videoHudOverlaySwitch, draftVideoHud)
+                if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, draftShowChar)
+                activeCarouselIndex = themeModeToCarouselIndex(chosen.linkedEngineMode)
+                pushDraftToPreviewRenderer()
+                reconcilePreviewEngine(forceRestart = false)
+                selectNavTab(NAV_THEMES)
+                refreshAllUi()
+            },
+            onApplyThemeClick = { chosen: ThemeSetManifest ->
+                ThemeLaunchCatalogV357.applyLaunchThemeToLocalPrefs(this@MainActivity, chosen)
+                if (chosen.linkedEngineMode != WallpaperPrefs.THEME_USER_VIDEO) {
+                    WallpaperPrefs.setVideoHudOverlayEnabled(this@MainActivity, false)
+                    if (::videoHudOverlaySwitch.isInitialized) setSwitchCheckedSilently(videoHudOverlaySwitch, false)
+                }
+                draftThemeMode = chosen.linkedEngineMode
+                draftThemeId = chosen.linkedThemeCatalogId
+                draftShowChar = chosen.showCharacterOnStage
+                draftVideoHud = WallpaperPrefs.isVideoHudOverlayEnabled(this@MainActivity)
+                hasUnappliedThemeDraft = false
+                if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, chosen.showCharacterOnStage)
+                WallpaperPrefs.setDualSceneEnabled(this@MainActivity, true)
+                activeCarouselIndex = themeModeToCarouselIndex(chosen.linkedEngineMode)
+                pushDraftToPreviewRenderer()
+                reconcilePreviewEngine(forceRestart = false)
+                notifyWallpaperLocalReload(immediate = true)
+                MusicControlBridge.bindAllCyberDeckMusicControls(this@MainActivity)
+                refreshAllUi()
+                releasePreviewMediaLeaseBeforePicker()
+                openLiveWallpaperPicker()
+            },
+            onBuyThemeClick = { chosen: ThemeSetManifest ->
+                selectNavTab(NAV_VAULT)
+                playBillingManager?.launchPurchase(this@MainActivity, chosen.pricing.skuId)
+            },
+            formattedPriceOverride = pppPrice
+        )
+    }
+
+    // --- Tab 1 (🏪 Store): V3.5.7 10-Theme Global Launch Store (60% Mass / 40% NIRA 2.5D) ---
     private fun buildStoreTabOverlay(): ScrollView {
         val scroll = ScrollView(this).apply {
             setBackgroundColor(0xF5040812.toInt())
@@ -1265,70 +1336,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             )
         }
         val host = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        themeStoreUiHandles = ThemeStoreUiBinder.attachStoreTab(
+        themeStoreUiHandles = ThemeLaunchStoreUiBinder.attachStoreTab(
             activity = this,
             parent = host,
             onProClick = { selectNavTab(NAV_VAULT) },
+            onDownloadsClick = {
+                selectNavTab(NAV_WIDGETS)
+                selectLibrarySubModeAction?.invoke(1)
+            },
             onThemeCardClick = { themeSet: ThemeSetManifest ->
-                ThemePreviewUiBinder.showThemePreviewDialog(
-                    activity = this@MainActivity,
-                    themeSet = themeSet,
-                    entitlements = currentEntitlements,
-                    onLivePreviewClick = { chosen: ThemeSetManifest ->
-                        draftThemeMode = chosen.linkedEngineMode
-                        draftThemeId = chosen.linkedThemeCatalogId
-                        draftShowChar = if (chosen.linkedEngineMode == WallpaperPrefs.THEME_USER_VIDEO) {
-                            WallpaperPrefs.isVideoShowCharacterEnabled(this@MainActivity)
-                        } else {
-                            chosen.showCharacterOnStage
-                        }
-                        draftVideoHud = if (chosen.linkedEngineMode != WallpaperPrefs.THEME_USER_VIDEO) {
-                            false
-                        } else {
-                            WallpaperPrefs.isVideoHudOverlayEnabled(this@MainActivity)
-                        }
-                        hasUnappliedThemeDraft = (draftThemeMode != WallpaperPrefs.getActiveThemeMode(this@MainActivity))
-                        if (::videoHudOverlaySwitch.isInitialized) setSwitchCheckedSilently(videoHudOverlaySwitch, draftVideoHud)
-                        if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, draftShowChar)
-                        activeCarouselIndex = themeModeToCarouselIndex(chosen.linkedEngineMode)
-                        pushDraftToPreviewRenderer()
-                        reconcilePreviewEngine(forceRestart = false)
-                        selectNavTab(NAV_THEMES)
-                        refreshAllUi()
-                    },
-                    onApplyThemeClick = { chosen: ThemeSetManifest ->
-                        chosen.applySharedTokensToLocalPrefs(this@MainActivity)
-                        if (chosen.linkedEngineMode != WallpaperPrefs.THEME_USER_VIDEO) {
-                            WallpaperPrefs.setVideoHudOverlayEnabled(this@MainActivity, false)
-                            if (::videoHudOverlaySwitch.isInitialized) setSwitchCheckedSilently(videoHudOverlaySwitch, false)
-                        }
-                        WallpaperPrefs.setShowCharacterForMode(
-                            this@MainActivity,
-                            chosen.linkedEngineMode,
-                            chosen.showCharacterOnStage,
-                            syncLegacyKey = true
-                        )
-                        draftThemeMode = chosen.linkedEngineMode
-                        draftThemeId = chosen.linkedThemeCatalogId
-                        draftShowChar = chosen.showCharacterOnStage
-                        draftVideoHud = WallpaperPrefs.isVideoHudOverlayEnabled(this@MainActivity)
-                        hasUnappliedThemeDraft = false
-                        if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, chosen.showCharacterOnStage)
-                        WallpaperPrefs.setDualSceneEnabled(this@MainActivity, true)
-                        activeCarouselIndex = themeModeToCarouselIndex(chosen.linkedEngineMode)
-                        pushDraftToPreviewRenderer()
-                        reconcilePreviewEngine(forceRestart = false)
-                        notifyWallpaperLocalReload(immediate = true)
-                        MusicControlBridge.bindAllCyberDeckMusicControls(this@MainActivity)
-                        refreshAllUi()
-                        releasePreviewMediaLeaseBeforePicker()
-                        openLiveWallpaperPicker()
-                    },
-                    onBuyThemeClick = { chosen: ThemeSetManifest ->
-                        selectNavTab(NAV_VAULT)
-                        playBillingManager?.launchPurchase(this@MainActivity, chosen.pricing.skuId)
-                    }
-                )
+                openThemeSetPreviewDialog(themeSet)
             }
         )
         scroll.addView(host)
@@ -1440,7 +1457,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         dockCardsContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(dockCardsContainer)
 
-        // V3.4.4 Cyber Glass Frost Tab 2 Live Preview & Widget Configurator (hides legacy mockup cards cleanly)
+        // V3.4.4 Cyber Glass Frost Tab 2 Live Preview & Widget Configurator + V3.5.7 R2 Downloads Sub-Tab
         cfgCard.visibility = View.GONE
         dockCardsContainer.visibility = View.GONE
         val v344WidgetsHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -1454,8 +1471,75 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 refreshDiagnostics()
             }
         )
+        val v357DownloadsHost = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        downloadsTabUiHandles = DownloadsTabUiBinder.attachDownloadsSection(
+            activity = this,
+            parent = v357DownloadsHost,
+            onOpenThemePreview = { themeSet: ThemeSetManifest -> openThemeSetPreviewDialog(themeSet) },
+            onVaultChanged = {
+                refreshVaultCacheList()
+                refreshAutoCleanControls()
+                themeStoreUiHandles?.refresh(currentEntitlements, playBillingManager?.getCurrentSnapshot()?.livePrices ?: emptyMap())
+                refreshDiagnostics()
+            }
+        )
+
+        val libSwitchRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+        }
+        val btnLibWidgets = Button(this).apply {
+            text = getString(R.string.library_subtab_widgets)
+            isAllCaps = false
+            textSize = 11.5f
+            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(6) }
+        }
+        val btnLibDownloads = Button(this).apply {
+            text = getString(R.string.library_subtab_downloads)
+            isAllCaps = false
+            textSize = 11.5f
+            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f)
+        }
+        libSwitchRow.addView(btnLibWidgets)
+        libSwitchRow.addView(btnLibDownloads)
+
+        fun applyLibrarySubMode(subIdx: Int) {
+            val showDownloads = (subIdx == 1)
+            v344WidgetsHost.visibility = if (showDownloads) View.GONE else View.VISIBLE
+            v357DownloadsHost.visibility = if (showDownloads) View.VISIBLE else View.GONE
+            btnLibWidgets.setTextColor(if (!showDownloads) 0xFF04101C.toInt() else 0xFFD8EEFF.toInt())
+            btnLibWidgets.typeface = Typeface.create(Typeface.SANS_SERIF, if (!showDownloads) Typeface.BOLD else Typeface.NORMAL)
+            btnLibWidgets.background = makeGlassDrawable(
+                if (!showDownloads) COLOR_CYBER else 0xFF0E1B30.toInt(),
+                if (!showDownloads) COLOR_CYBER else 0xFF203856.toInt(),
+                12
+            )
+            btnLibDownloads.setTextColor(if (showDownloads) 0xFF04101C.toInt() else 0xFFD8EEFF.toInt())
+            btnLibDownloads.typeface = Typeface.create(Typeface.SANS_SERIF, if (showDownloads) Typeface.BOLD else Typeface.NORMAL)
+            btnLibDownloads.background = makeGlassDrawable(
+                if (showDownloads) COLOR_EMERALD else 0xFF0E1B30.toInt(),
+                if (showDownloads) COLOR_EMERALD else 0xFF203856.toInt(),
+                12
+            )
+            if (showDownloads) {
+                downloadsTabUiHandles?.refresh(currentEntitlements)
+            }
+        }
+        selectLibrarySubModeAction = { idx: Int -> applyLibrarySubMode(idx) }
+        btnLibWidgets.setOnClickListener { applyLibrarySubMode(0) }
+        btnLibDownloads.setOnClickListener { applyLibrarySubMode(1) }
+        applyLibrarySubMode(0)
+
         body.removeAllViews()
+        body.addView(libSwitchRow)
         body.addView(v344WidgetsHost)
+        body.addView(v357DownloadsHost)
 
         scroll.addView(body)
         return scroll
@@ -1659,12 +1743,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         langCard.addView(langRow)
         body.addView(langCard)
 
-        // Card 1B: V3.4.1 Google Play Billing 8.3.0+ Storefront & Restore Purchases (Option A)
-        billingStoreUiHandles = BillingStoreUiBinder.attachStorefrontCard(
+        // Card 1B: V3.5.7 Hybrid Tier Billing Storefront (Single Packs • Studio Pass • Lifetime Pro • Cloudflare Verifier)
+        billingStoreUiHandles = HybridBillingUiBinder.attachHybridStorefrontCard(
             activity = this,
             parent = body,
             onPurchaseClick = { skuId: String -> playBillingManager?.launchPurchase(this@MainActivity, skuId) },
-            onRestoreClick = { playBillingManager?.restorePurchases(force = true, userInitiated = true) }
+            onRestoreClick = { playBillingManager?.restorePurchases(force = true, userInitiated = true) },
+            onVerifierUrlUpdated = { refreshDiagnostics() }
         )
 
         // Card 2: Smart Auto-Clean
@@ -2511,9 +2596,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         setPreviewRenderRunning(tabIdx == NAV_THEMES)
         refreshNavBarStyles()
         if (tabIdx == NAV_STORE) {
-            themeStoreUiHandles?.refresh(currentEntitlements)
+            themeStoreUiHandles?.refresh(currentEntitlements, playBillingManager?.getCurrentSnapshot()?.livePrices ?: emptyMap())
         } else if (tabIdx == NAV_WIDGETS) {
             refreshWidgetsTabUi()
+            downloadsTabUiHandles?.refresh(currentEntitlements)
         } else if (tabIdx == NAV_VAULT) {
             refreshLobbyStatus()
             refreshVaultCacheList()
@@ -2657,7 +2743,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         refreshSafeModeBanner()
         refreshThemeCarousel()
         refreshNavBarStyles()
-        themeStoreUiHandles?.refresh(currentEntitlements)
+        themeStoreUiHandles?.refresh(currentEntitlements, playBillingManager?.getCurrentSnapshot()?.livePrices ?: emptyMap())
+        downloadsTabUiHandles?.refresh(currentEntitlements)
         refreshWidgetsTabUi()
         refreshColorDriveAndThemes()
         weatherFxUiHandles?.refresh()
@@ -3782,10 +3869,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val dockGlassDiag = "${WallpaperPrefs.getWidgetGlassMode(this)}/${WallpaperPrefs.getWidgetAccentMode(this)}"
         val iconPackDiag = "${WallpaperPrefs.getIconPackStyle(this)}/${WallpaperPrefs.getIconPackShape(this)}/${WallpaperPrefs.getIconPackAccentMode(this)}"
         val pinSupportDiag = if (HomeShortcutPinHelper.isPinShortcutSupported(this)) "OK" else "Manual"
-        val activeSet = ThemeStoreCatalog.getActiveThemeSet(this)
+        val activeSet = ThemeLaunchCatalogV357.getActiveThemeSet(this)
         val clockModeDiag = "${WallpaperPrefs.getLockClockMode(this)}(Y=${(WallpaperPrefs.getDepthClockYPct(this) * 100f).roundToInt()}%)"
         val homeBlurDiag = if (WallpaperPrefs.isHomeBlurEnabled(this)) "ON(${activeSet.homeScreen.blurRadius}px/Dim=${(activeSet.homeScreen.dimOverlayAlpha * 100f).roundToInt()}%/${activeSet.homeScreen.transitionMs}ms)" else "OFF"
+        val verifierUrlOk = CloudflareReceiptVerifier.isValidVerifierEndpoint(WallpaperPrefs.getBillingVerifierUrl(this))
+        val r2StatusDiag = WallpaperPrefs.getR2LastSyncStatus(this)
         sb.appendLine("Version   : $APP_VERSION_DISPLAY | ${BuildConfig.ENGINE_FLAVOR.uppercase(Locale.US)}/${BuildConfig.BUILD_TYPE.uppercase(Locale.US)} | SIG:$signingShaShort")
+        sb.appendLine("V3.5.7    : LaunchCatalog=${ThemeLaunchCatalogV357.LAUNCH_DESCRIPTORS.size}(6M/4F) | Verifier=${if (verifierUrlOk) "WORKER_HTTPS" else "OPTION_A_FALLBACK"} | R2=$r2StatusDiag")
         sb.appendLine("V3.5.6    : Lang=$langDiag | Unit=$unitDiag | Cities=${GlobalCityRegistry.ALL_CITIES.size} | CommercialProxy=${if (proxyConfigured) "CONFIGURED" else "OFFLINE_SIM"}")
         sb.appendLine("V3.5.5    : BBv2=${bbV2Stats.infoLines}i/${bbV2Stats.incidentLines}inc (${bbV2Stats.totalBytes}B/64KB) | sid=${BlackboxV2Store.processSessionId} | RamShed=$ramShedDiag")
         sb.appendLine("ExitV2    : $exitV2Summary | FramePcg=${BlackboxV2Store.getLastFrameHistogramSummary()}")

@@ -2,8 +2,8 @@
 <resources>
     <!-- Core App & Manifest Labels -->
     <string name="app_name">NIRA 01 Live Wallpaper</string>
-    <string name="wallpaper_label">NIRA 01 — Global Edition (V3.5.6)</string>
-    <string name="wallpaper_description">NIRA 01 • V3.5.6 (VC 27): รองรับไทย/อังกฤษ, อากาศทั่วโลก 220+ เมือง (Zero-GPS), °C/°F, Commercial Weather Proxy, ธีมครบชุด 4-in-1 และ Smart Dock</string>
+    <string name="wallpaper_label">NIRA 01 — ร้านค้าธีม (V3.5.7)</string>
+    <string name="wallpaper_description">NIRA 01 • V3.5.7 (VC 28): แคตตาล็อก 10 ธีม (60/40 Mass+Fanbase), แพ็กเกจ Hybrid Billing + Cloudflare Verifier, ดาวน์โหลดธีมผ่าน R2 และ Smart Dock</string>
     <string name="qs_tile_label">NIRA 01</string>
     <string name="widget_halo_capsule_label">NIRA Halo Capsule (4x1)</string>
     <string name="widget_orbit_ring_label">NIRA Orbit Ring (2x2)</string>
@@ -395,5 +395,93 @@
     <string name="icon_accent_battery">แบต</string>
     <string name="icon_accent_weather">อากาศ</string>
     <string name="icon_accent_gold">ทอง</string>
+
+    <!-- V3.5.7 (VC 28) Queue 3B: 10-Theme Launch Catalog (60/40 Mass+Fanbase), Hybrid Billing & R2 Downloads -->
+    <string name="theme_title_cyber_ai_set_01">NIRA 01 CyberLab</string>
+    <string name="theme_sub_cyber_ai_set_01">ชุดเรือธง 4-in-1 • Lock คมชัด + Home พรีเบลอ 16px (ไม่ดรอปแสง) • 2.5D NIRA 01</string>
+    <string name="theme_title_minimal_obsidian">Minimal Obsidian</string>
+    <string name="theme_sub_minimal_obsidian">AMOLED ดำสนิท #000000 • วงแหวนบางประหยัดแบตเตอรี่สูงสุด</string>
+    <string name="theme_title_liquid_glass_frost">Liquid Glass Frost</string>
+    <string name="theme_sub_liquid_glass_frost">กระจกฝ้าเหลวโทนน้ำแข็งไซเบอร์ • Depth Clock และไอคอนกระจกใส</string>
+    <string name="theme_title_obsidian_carbon_grid">Obsidian Carbon</string>
+    <string name="theme_sub_obsidian_carbon_grid">คาร์บอนดำด้านสไตล์เรือธง • เส้นกริดไทเทเนียม + วิดเจ็ต AMOLED</string>
+    <string name="theme_title_aurora_liquid_prism">Aurora Liquid Prism</string>
+    <string name="theme_sub_aurora_liquid_prism">แสงเหนือปริซึมเหลวโทนมรกต-คราม • กระจกใส 30%% และไอคอนวงกลม</string>
+    <string name="theme_title_cyber_matrix_pulse">Cyber Matrix Pulse</string>
+    <string name="theme_sub_cyber_matrix_pulse">วงจรไซเบอร์มรกต-ฟ้า • ไอคอนหกเหลี่ยม Hex และพัลส์ชาร์จสด</string>
+    <string name="theme_title_solar_eclipse_horizon">Solar Eclipse Minimal</string>
+    <string name="theme_sub_solar_eclipse_horizon">วงแหวนสุริยุปราคาทองคำบนพื้นดำ AMOLED • Depth Clock เรียบหรู</string>
+    <string name="theme_title_cyber_neon_overdrive">Cyber Neon v2</string>
+    <string name="theme_sub_cyber_neon_overdrive">NIRA 01 Bodysuit • ฝนไซเบอร์โทน Cyan-Violet + ออร่าพลังงาน</string>
+    <string name="theme_title_twilight_horizon">Twilight Horizon</string>
+    <string name="theme_sub_twilight_horizon">NIRA 01 Casual • ท้องฟ้ายามเย็นไล่เฉด + Depth Clock และละอองแสง</string>
+    <string name="theme_title_nira_crimson_protocol">NIRA Crimson Protocol</string>
+    <string name="theme_sub_nira_crimson_protocol">NIRA 01 Overclock • โทนแดง-ทองไซเบอร์ + Depth Clock และไอคอน Hex</string>
+
+    <string name="store_launch_10_title">10 ชุดธีมเปิดตัว (60%% Mass • 40%% NIRA 2.5D)</string>
+    <string name="store_cat_mass">แมส</string>
+    <string name="store_badge_mass">MASS PREMIUM</string>
+    <string name="store_badge_fanbase">NIRA 2.5D</string>
+    <string name="store_price_free">ฟรี</string>
+    <string name="store_price_owned">มีแล้ว</string>
+    <string name="preview_btn_unlock_price">🔓 ปลดล็อก %1$s</string>
+
+    <string name="billing_hybrid_card_title">🛒 ร้านค้า Hybrid: ซื้อเดี่ยว • Studio Pass • Lifetime Pro</string>
+    <string name="billing_tier_lifetime">👑 Lifetime Pro Active (ปลดล็อกครบทั้ง 10 ธีม &amp; Smart Dock 3 ทรงตลอดชีพ)</string>
+    <string name="billing_no_blackout_guarantee">🛡️ การันตีไร้จอดำ (No-Blackout): แม้ Subscription หมดอายุ วอลเปเปอร์จะไม่ดับดำและไม่ลบวิดีโอส่วนตัว — คง Free Core ใช้งานต่อได้ 100%%</string>
+    <string name="billing_btn_verifier_cfg">⚙️ Verifier</string>
+    <string name="billing_verifier_worker_ready">ระบบตรวจใบเสร็จ: Cloudflare Worker HTTPS (%1$s)</string>
+    <string name="billing_verifier_fallback_option_a">ระบบตรวจใบเสร็จ: Option A / Sideload No-Op (ยังไม่ได้ตั้งค่า Worker URL)</string>
+    <string name="billing_verifier_hint">https://your-worker.workers.dev/verify</string>
+    <string name="billing_verifier_dialog_title">URL ตัวตรวจใบเสร็จ Cloudflare Worker (HTTPS เท่านั้น)</string>
+    <string name="billing_verifier_dialog_msg">ระบุลิงก์ HTTPS ของ Cloudflare Worker สำหรับตรวจใบเสร็จ Google Play (ไทม์เอาต์ 8 วิ, ไม่ฝังคีย์ลับ) เว้นว่างเพื่อใช้ Option A / Sideload</string>
+    <string name="billing_verifier_cleared_toast">ล้าง URL แล้ว — ใช้โหมดสำรอง Option A</string>
+    <string name="billing_verifier_saved_toast">บันทึกลิงก์ HTTPS Cloudflare Receipt Verifier แล้ว</string>
+    <string name="billing_verifier_invalid_toast">ต้องใช้ลิงก์ HTTPS Worker ที่ถูกต้องเท่านั้น (ไม่อนุญาต HTTP)</string>
+    <string name="billing_group_lifetime">👑 LIFETIME PRO (ซื้อขาดตลอดชีพ)</string>
+    <string name="billing_group_pass">✨ NIRA STUDIO PASS (สมาชิกรายเดือน/รายปี)</string>
+    <string name="billing_group_single_packs">💎 SINGLE THEME PACKS (ซื้อแยกแพ็กขาด)</string>
+    <string name="billing_sku_single_t1_title">แพ็กธีมเดี่ยว — Tier 1</string>
+    <string name="billing_sku_single_t1_sub">ซื้อขาด • ปลดล็อก Carbon, Aurora Prism และ Solar Eclipse</string>
+    <string name="billing_sku_single_t2_title">แพ็กธีมเดี่ยว — Tier 2</string>
+    <string name="billing_sku_single_t2_sub">ซื้อขาด • ปลดล็อก Cyber Matrix Pulse และ NIRA Crimson Protocol</string>
+    <string name="billing_sku_cyber_neon_title">แพ็ก Cyber Neon v2</string>
+    <string name="billing_sku_cyber_neon_sub">ซื้อขาด • ปลดล็อก Cyber Neon v2 + Royal Gold &amp; Orbit Ring</string>
+    <string name="billing_sku_rain_tokyo_title">แพ็ก Twilight &amp; Rain</string>
+    <string name="billing_sku_rain_tokyo_sub">ซื้อขาด • ปลดล็อก Twilight Horizon และชุดบรรยากาศฝนคัดพิเศษ</string>
+    <string name="billing_sku_pass_monthly_title">NIRA Studio Pass (รายเดือน)</string>
+    <string name="billing_sku_pass_monthly_sub">ปลดล็อกครบทั้ง 10 ธีม + Smart Dock 3 ทรง</string>
+    <string name="billing_sku_pass_yearly_title">NIRA Studio Pass (รายปี • คุ้มสุด)</string>
+    <string name="billing_sku_pass_yearly_sub">ประหยัดกว่า 40%%+ • ปลดล็อกครบทุกธีมและวิดเจ็ตทั้งหมด</string>
+    <string name="billing_sku_lifetime_title">NIRA Lifetime Pro</string>
+    <string name="billing_sku_lifetime_sub">จ่ายครั้งเดียวตลอดชีพ • ปลดล็อกถาวรครบทั้ง 10 ธีม + Smart Dock</string>
+
+    <string name="library_subtab_widgets">🧩 วิดเจ็ต &amp; ไอคอน</string>
+    <string name="library_subtab_downloads">☁️ ดาวน์โหลด (R2)</string>
+    <string name="downloads_header_title">☁️ ดาวน์โหลดแพ็กธีมตามต้องการ (Cloudflare R2 • $0 Egress)</string>
+    <string name="downloads_header_subtitle">ตรวจ SHA-256 ทุกไฟล์ • Atomic Swap ลง nira_vault • อนุญาตเฉพาะ .png/.webp/.json/.glsl • ไม่กระทบวิดีโอส่วนตัว</string>
+    <string name="downloads_r2_card_title">แคตตาล็อก Cloudflare R2 &amp; พื้นที่แพ็กธีม</string>
+    <string name="downloads_btn_refresh_catalog">🔄 อัปเดตรายการ R2</string>
+    <string name="downloads_btn_config_r2">⚙️ ตั้งค่า R2 URL</string>
+    <string name="downloads_r2_status_connected">แคตตาล็อก R2: %1$s | ติดตั้งแล้ว: %2$d แพ็ก (%3$s)</string>
+    <string name="downloads_r2_status_offline">โหมดออฟไลน์พื้นฐาน (ตั้งค่า R2 URL เพิ่มเติมได้) | ติดตั้งแล้ว: %1$d แพ็ก (%2$s)</string>
+    <string name="downloads_pack_installed_meta">✓ ติดตั้งใน nira_vault แล้ว • %1$d ไฟล์ (%2$s) • v%3$s</string>
+    <string name="downloads_pack_remote_meta">ขนาดแพ็กประมาณ ~%1$s • %2$s</string>
+    <string name="downloads_state_ready_offline">พร้อมใช้งานแบบออฟไลน์แล้ว</string>
+    <string name="downloads_state_locked">ปลดล็อกได้ในร้านค้า / Pass</string>
+    <string name="downloads_btn_preview">👁️ พรีวิว</string>
+    <string name="downloads_btn_uninstall">🗑️ ถอนติดตั้ง</string>
+    <string name="downloads_btn_downloading">⏳ %1$d%%</string>
+    <string name="downloads_btn_download_r2">⬇️ ดาวน์โหลด R2</string>
+    <string name="downloads_btn_bundled_ok">✓ พร้อมใช้ออฟไลน์</string>
+    <string name="downloads_toast_bundled_ready">ธีมพื้นฐานพร้อมใช้งานแบบออฟไลน์แล้ว — ตั้งค่า R2 URL เพื่อดาวน์โหลดแพ็ก HD เพิ่มเติม</string>
+    <string name="downloads_toast_set_r2_first">กรุณากดปุ่มตั้งค่า R2 URL เพื่อระบุลิงก์ HTTPS แคตตาล็อก Cloudflare R2 ก่อน</string>
+    <string name="downloads_toast_catalog_synced">ซิงก์แคตตาล็อก Cloudflare R2 สำเร็จ (%1$d แพ็กพร้อมดาวน์โหลด)</string>
+    <string name="downloads_toast_catalog_failed">ดึงแคตตาล็อก R2 ไม่สำเร็จ (%1$s) — คงใช้รายการออฟไลน์</string>
+    <string name="downloads_r2_url_hint">https://r2-themes.example.com/nira-01/r2_theme_catalog.json</string>
+    <string name="downloads_r2_dialog_title">URL แคตตาล็อกธีม Cloudflare R2 (HTTPS เท่านั้น)</string>
+    <string name="downloads_r2_dialog_msg">ระบุลิงก์ HTTPS ของไฟล์ r2_theme_catalog.json ระบบจะตรวจ SHA-256 ทุกไฟล์และอนุญาตเฉพาะ .png/.webp/.json/.glsl เท่านั้น</string>
+    <string name="downloads_r2_cleared_toast">ล้าง URL แล้ว — ใช้แคตตาล็อกออฟไลน์พื้นฐาน</string>
+    <string name="downloads_r2_saved_toast">บันทึกลิงก์ HTTPS แคตตาล็อก Cloudflare R2 แล้ว</string>
 </resources>
 <!-- EOF_VERIFIED: strings.xml -->

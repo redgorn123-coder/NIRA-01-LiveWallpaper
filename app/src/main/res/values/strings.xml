@@ -2,8 +2,8 @@
 <resources>
     <!-- Core App & Manifest Labels -->
     <string name="app_name">NIRA 01 Live Wallpaper</string>
-    <string name="wallpaper_label">NIRA 01 — Global Edition (V3.5.6)</string>
-    <string name="wallpaper_description">NIRA 01 • V3.5.6 (VC 27): Bilingual EN/TH, 220+ Global Zero-GPS Cities, °C/°F, Commercial Weather Proxy, 4-in-1 Theme Store &amp; Smart Dock</string>
+    <string name="wallpaper_label">NIRA 01 — Global Store Edition (V3.5.7)</string>
+    <string name="wallpaper_description">NIRA 01 • V3.5.7 (VC 28): 10-Theme Launch Catalog (60/40 Mass+Fanbase), Hybrid Tier Billing + Cloudflare Receipt Verifier, On-Demand R2 Downloads &amp; Smart Dock</string>
     <string name="qs_tile_label">NIRA 01</string>
     <string name="widget_halo_capsule_label">NIRA Halo Capsule (4x1)</string>
     <string name="widget_orbit_ring_label">NIRA Orbit Ring (2x2)</string>
@@ -395,5 +395,93 @@
     <string name="icon_accent_battery">Battery</string>
     <string name="icon_accent_weather">Weather</string>
     <string name="icon_accent_gold">Gold</string>
+
+    <!-- V3.5.7 (VC 28) Queue 3B: 10-Theme Launch Catalog (60/40 Mass+Fanbase), Hybrid Billing & R2 Downloads -->
+    <string name="theme_title_cyber_ai_set_01">NIRA 01 CyberLab</string>
+    <string name="theme_sub_cyber_ai_set_01">Flagship 4-in-1 • Crisp Lock + 16px Pre-Blur Home (Dim 0%%) • 2.5D NIRA 01</string>
+    <string name="theme_title_minimal_obsidian">Minimal Obsidian</string>
+    <string name="theme_sub_minimal_obsidian">Pure #000000 AMOLED • Ultra-slim energy ring for maximum battery savings</string>
+    <string name="theme_title_liquid_glass_frost">Liquid Glass Frost</string>
+    <string name="theme_sub_liquid_glass_frost">Translucent arctic cyan glass • Depth Clock &amp; frosted glass icons</string>
+    <string name="theme_title_obsidian_carbon_grid">Obsidian Carbon</string>
+    <string name="theme_sub_obsidian_carbon_grid">Dark matte carbon finish • Titanium micro-grid &amp; AMOLED widgets</string>
+    <string name="theme_title_aurora_liquid_prism">Aurora Liquid Prism</string>
+    <string name="theme_sub_aurora_liquid_prism">Emerald-indigo liquid prism shimmer • Clear 30%% glass &amp; circle icons</string>
+    <string name="theme_title_cyber_matrix_pulse">Cyber Matrix Pulse</string>
+    <string name="theme_sub_cyber_matrix_pulse">Dark emerald cyber telemetry • Hex icons &amp; live charging pulse</string>
+    <string name="theme_title_solar_eclipse_horizon">Solar Eclipse Minimal</string>
+    <string name="theme_sub_solar_eclipse_horizon">Obsidian gold eclipse corona • Depth Clock &amp; warm AMOLED glass</string>
+    <string name="theme_title_cyber_neon_overdrive">Cyber Neon v2</string>
+    <string name="theme_sub_cyber_neon_overdrive">NIRA 01 Bodysuit • Cyan-violet cyber rain FX &amp; neon energy aura</string>
+    <string name="theme_title_twilight_horizon">Twilight Horizon</string>
+    <string name="theme_sub_twilight_horizon">NIRA 01 Casual • Sunset amber gradient + Depth Clock &amp; light dust</string>
+    <string name="theme_title_nira_crimson_protocol">NIRA Crimson Protocol</string>
+    <string name="theme_sub_nira_crimson_protocol">NIRA 01 Overclock • Crimson-gold cyber stage + Depth Clock &amp; Hex icons</string>
+
+    <string name="store_launch_10_title">10 Global Launch Sets (60%% Mass • 40%% NIRA 2.5D)</string>
+    <string name="store_cat_mass">Mass</string>
+    <string name="store_badge_mass">MASS PREMIUM</string>
+    <string name="store_badge_fanbase">NIRA 2.5D</string>
+    <string name="store_price_free">Free</string>
+    <string name="store_price_owned">Owned</string>
+    <string name="preview_btn_unlock_price">🔓 Unlock %1$s</string>
+
+    <string name="billing_hybrid_card_title">🛒 Hybrid Store: Single Packs • Studio Pass • Lifetime Pro</string>
+    <string name="billing_tier_lifetime">👑 Lifetime Pro Active (All 10 Themes &amp; 3 Smart Docks Forever)</string>
+    <string name="billing_no_blackout_guarantee">🛡️ No-Blackout Guarantee: Expired subscriptions never black out your wallpaper or delete your local video vault — Free Core stays 100%% intact.</string>
+    <string name="billing_btn_verifier_cfg">⚙️ Verifier</string>
+    <string name="billing_verifier_worker_ready">Receipt Verifier: Cloudflare Worker HTTPS (%1$s)</string>
+    <string name="billing_verifier_fallback_option_a">Receipt Verifier: Option A / Sideload No-Op (Worker URL unconfigured)</string>
+    <string name="billing_verifier_hint">https://your-worker.workers.dev/verify</string>
+    <string name="billing_verifier_dialog_title">Cloudflare Receipt Verifier URL (HTTPS-Only)</string>
+    <string name="billing_verifier_dialog_msg">Enter your Cloudflare Worker HTTPS receipt verifier endpoint (8s timeout, 0 embedded secrets). Leave blank to use Option A / Sideload fallback.</string>
+    <string name="billing_verifier_cleared_toast">Cleared Worker URL — using Option A fallback</string>
+    <string name="billing_verifier_saved_toast">Saved HTTPS Cloudflare Receipt Verifier URL</string>
+    <string name="billing_verifier_invalid_toast">Valid HTTPS Worker URL is required (cleartext HTTP is blocked)</string>
+    <string name="billing_group_lifetime">👑 LIFETIME PRO (ONE-TIME FULL UNLOCK)</string>
+    <string name="billing_group_pass">✨ NIRA STUDIO PASS (SUBSCRIPTION)</string>
+    <string name="billing_group_single_packs">💎 SINGLE THEME PACKS (A-LA-CARTE ONE-TIME)</string>
+    <string name="billing_sku_single_t1_title">Single Theme Pack — Tier 1</string>
+    <string name="billing_sku_single_t1_sub">One-time • Unlocks Carbon, Aurora Prism &amp; Solar Eclipse</string>
+    <string name="billing_sku_single_t2_title">Single Theme Pack — Tier 2</string>
+    <string name="billing_sku_single_t2_sub">One-time • Unlocks Cyber Matrix Pulse &amp; NIRA Crimson Protocol</string>
+    <string name="billing_sku_cyber_neon_title">Cyber Neon v2 Bundle</string>
+    <string name="billing_sku_cyber_neon_sub">One-time • Unlocks Cyber Neon v2 + Royal Gold &amp; Orbit Ring</string>
+    <string name="billing_sku_rain_tokyo_title">Twilight &amp; Rain Bundle</string>
+    <string name="billing_sku_rain_tokyo_sub">One-time • Unlocks Twilight Horizon &amp; curated rain set</string>
+    <string name="billing_sku_pass_monthly_title">NIRA Studio Pass (Monthly)</string>
+    <string name="billing_sku_pass_monthly_sub">Unlocks all 10 Launch Themes + 3 Smart Dock forms</string>
+    <string name="billing_sku_pass_yearly_title">NIRA Studio Pass (Yearly • Best Value)</string>
+    <string name="billing_sku_pass_yearly_sub">Save 40%%+ • Full access to all themes &amp; Smart Dock widgets</string>
+    <string name="billing_sku_lifetime_title">NIRA Lifetime Pro</string>
+    <string name="billing_sku_lifetime_sub">Pay once forever • Permanent unlock for all 10 themes &amp; Smart Docks</string>
+
+    <string name="library_subtab_widgets">🧩 Widgets &amp; Icons</string>
+    <string name="library_subtab_downloads">☁️ Downloads (R2)</string>
+    <string name="downloads_header_title">☁️ On-Demand Theme Packs (Cloudflare R2 • $0 Egress)</string>
+    <string name="downloads_header_subtitle">SHA-256 verified • Atomic Staging-to-Swap into nira_vault • Strict .png/.webp/.json/.glsl whitelist • Zero impact on local user videos</string>
+    <string name="downloads_r2_card_title">Cloudflare R2 Catalog &amp; Local Pack Storage</string>
+    <string name="downloads_btn_refresh_catalog">🔄 Refresh R2 Catalog</string>
+    <string name="downloads_btn_config_r2">⚙️ R2 URL</string>
+    <string name="downloads_r2_status_connected">R2 Catalog: %1$s | Installed: %2$d packs (%3$s)</string>
+    <string name="downloads_r2_status_offline">Offline Bundled Mode (R2 URL optional) | Installed: %1$d packs (%2$s)</string>
+    <string name="downloads_pack_installed_meta">✓ Installed in nira_vault • %1$d files (%2$s) • v%3$s</string>
+    <string name="downloads_pack_remote_meta">Pack size ~%1$s • %2$s</string>
+    <string name="downloads_state_ready_offline">Bundled fallback ready offline</string>
+    <string name="downloads_state_locked">Unlock in Store / Pass</string>
+    <string name="downloads_btn_preview">👁️ Preview</string>
+    <string name="downloads_btn_uninstall">🗑️ Uninstall</string>
+    <string name="downloads_btn_downloading">⏳ %1$d%%</string>
+    <string name="downloads_btn_download_r2">⬇️ Download R2</string>
+    <string name="downloads_btn_bundled_ok">✓ Bundled Ready</string>
+    <string name="downloads_toast_bundled_ready">Bundled fallback is already ready offline — configure R2 URL to download HD remote packs</string>
+    <string name="downloads_toast_set_r2_first">Tap R2 URL to configure your HTTPS Cloudflare R2 catalog manifest first</string>
+    <string name="downloads_toast_catalog_synced">Synced Cloudflare R2 catalog (%1$d packs available)</string>
+    <string name="downloads_toast_catalog_failed">Failed to fetch R2 catalog (%1$s) — keeping offline catalog</string>
+    <string name="downloads_r2_url_hint">https://r2-themes.example.com/nira-01/r2_theme_catalog.json</string>
+    <string name="downloads_r2_dialog_title">Cloudflare R2 Theme Catalog URL (HTTPS-Only)</string>
+    <string name="downloads_r2_dialog_msg">Enter your HTTPS Cloudflare R2 theme catalog JSON URL. All downloaded packs enforce SHA-256 verification and strict .png/.webp/.json/.glsl whitelist.</string>
+    <string name="downloads_r2_cleared_toast">Cleared R2 URL — using bundled offline catalog</string>
+    <string name="downloads_r2_saved_toast">Saved HTTPS Cloudflare R2 Catalog URL</string>
 </resources>
 <!-- EOF_VERIFIED: strings.xml -->

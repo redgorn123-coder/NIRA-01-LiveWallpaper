@@ -1,0 +1,45 @@
+{
+  "themeId": "solar_eclipse_horizon",
+  "name": "Solar Eclipse Minimal",
+  "sharedTokens": {
+    "fontFamily": "Inter_Geometric",
+    "primaryColor": "#F59E0B",
+    "accentColor": "#FDE68A",
+    "surfaceGlass": "rgba(22, 14, 8, 0.62)",
+    "borderStroke": "rgba(245, 158, 11, 0.48)",
+    "textPrimary": "#FFFFFF"
+  },
+  "category": "MINIMAL",
+  "pricing": {
+    "skuId": "pack_single_theme_t1",
+    "isProIncluded": true,
+    "priceThb": 39
+  },
+  "lockScreen": {
+    "bgAsset": "solar_eclipse_bg.webp",
+    "fgCutoutAsset": "",
+    "liveFx": "SOLAR_CORONA_RING",
+    "clockModeDefault": "DEPTH_CLOCK",
+    "chargingFx": "ECLIPSE_GOLD_RING"
+  },
+  "homeScreen": {
+    "transitionMs": 350,
+    "blurRadius": 16,
+    "dimOverlayAlpha": 0,
+    "subjectScale": 0.92,
+    "liveFxIntensity": 0.36
+  },
+  "widgetSet": {
+    "style": "OBSIDIAN_AMOLED",
+    "useSharedTokens": true,
+    "layouts": [
+      "CLOCK_WEATHER_MUSIC_4x2",
+      "MINIMAL_CLOCK_2x2"
+    ]
+  },
+  "iconSet": {
+    "shape": "CIRCLE",
+    "useSharedTokens": true,
+    "glyphStyle": "OUTLINE_WHITE"
+  }
+}

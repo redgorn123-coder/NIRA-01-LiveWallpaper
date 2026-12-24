@@ -1,0 +1,45 @@
+{
+  "themeId": "twilight_horizon_live",
+  "name": "Twilight Horizon",
+  "sharedTokens": {
+    "fontFamily": "Inter_Geometric",
+    "primaryColor": "#F59E0B",
+    "accentColor": "#F5D061",
+    "surfaceGlass": "rgba(32, 18, 36, 0.48)",
+    "borderStroke": "rgba(245, 208, 97, 0.48)",
+    "textPrimary": "#FFFFFF"
+  },
+  "category": "LIVE",
+  "pricing": {
+    "skuId": "pack_rain_tokyo_01",
+    "isProIncluded": true,
+    "priceThb": 29
+  },
+  "lockScreen": {
+    "bgAsset": "twilight_horizon_stage.webp",
+    "fgCutoutAsset": "nira_01_casual.webp",
+    "liveFx": "TWILIGHT_GLOW",
+    "clockModeDefault": "DEPTH_CLOCK",
+    "chargingFx": "AMBER_HORIZON_RING"
+  },
+  "homeScreen": {
+    "transitionMs": 350,
+    "blurRadius": 16,
+    "dimOverlayAlpha": 0,
+    "subjectScale": 0.92,
+    "liveFxIntensity": 0.4
+  },
+  "widgetSet": {
+    "style": "GLASS_FROSTED",
+    "useSharedTokens": true,
+    "layouts": [
+      "CLOCK_WEATHER_MUSIC_4x2",
+      "MINIMAL_CLOCK_2x2"
+    ]
+  },
+  "iconSet": {
+    "shape": "ROUNDED_SQUARE",
+    "useSharedTokens": true,
+    "glyphStyle": "OUTLINE_WHITE"
+  }
+}

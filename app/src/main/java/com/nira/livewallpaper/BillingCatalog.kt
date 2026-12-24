@@ -25,6 +25,9 @@ data class BillingSkuItem(
 object BillingCatalog {
     const val SKU_PACK_CYBER_NEON_01 = "pack_cyber_neon_01"
     const val SKU_PACK_RAIN_TOKYO_01 = "pack_rain_tokyo_01"
+    const val SKU_PACK_SINGLE_TIER1 = "pack_single_theme_t1"
+    const val SKU_PACK_SINGLE_TIER2 = "pack_single_theme_t2"
+    const val SKU_LIFETIME_PRO = "nira_lifetime_pro"
     const val SKU_NIRA_PASS_MONTHLY = "nira_pass_monthly"
     const val SKU_NIRA_PASS_YEARLY = "nira_pass_yearly"
 
@@ -48,6 +51,59 @@ object BillingCatalog {
             grantsNiraPass = false,
             unlockedThemeIds = listOf(SKU_PACK_RAIN_TOKYO_01),
             unlockedItemIds = listOf(SKU_PACK_RAIN_TOKYO_01)
+        ),
+        // V3.5.7 Hybrid Tier Expansion (Scoped Override NIRA-OVR-2026-V357-STORE3B-01)
+        BillingSkuItem(
+            skuId = SKU_PACK_SINGLE_TIER1,
+            productType = BillingClient.ProductType.INAPP,
+            displayNameTh = "Single Theme Pack (Tier 1)",
+            subtitleTh = "ซื้อขาด • ปลดล็อกธีม Mass Premium (Carbon / Aurora / Solar Eclipse)",
+            fallbackPriceLabel = "฿39",
+            grantsNiraPass = false,
+            unlockedThemeIds = listOf(
+                SKU_PACK_SINGLE_TIER1,
+                ThemeLaunchCatalogV357.ID_OBSIDIAN_CARBON_GRID,
+                ThemeLaunchCatalogV357.ID_AURORA_LIQUID_PRISM,
+                ThemeLaunchCatalogV357.ID_SOLAR_ECLIPSE_HORIZON
+            ),
+            unlockedItemIds = listOf(SKU_PACK_SINGLE_TIER1)
+        ),
+        BillingSkuItem(
+            skuId = SKU_PACK_SINGLE_TIER2,
+            productType = BillingClient.ProductType.INAPP,
+            displayNameTh = "Single Theme Pack (Tier 2)",
+            subtitleTh = "ซื้อขาด • ปลดล็อกธีม Cyber Matrix Pulse & NIRA Crimson Protocol",
+            fallbackPriceLabel = "฿59",
+            grantsNiraPass = false,
+            unlockedThemeIds = listOf(
+                SKU_PACK_SINGLE_TIER2,
+                ThemeLaunchCatalogV357.ID_CYBER_MATRIX_PULSE,
+                ThemeLaunchCatalogV357.ID_NIRA_CRIMSON_PROTOCOL
+            ),
+            unlockedItemIds = listOf(SKU_PACK_SINGLE_TIER2)
+        ),
+        BillingSkuItem(
+            skuId = SKU_LIFETIME_PRO,
+            productType = BillingClient.ProductType.INAPP,
+            displayNameTh = "NIRA Lifetime Pro (ซื้อขาดถาวร)",
+            subtitleTh = "จ่ายครั้งเดียวตลอดชีพ • ปลดล็อกครบทั้ง 10 ธีม + Smart Dock 3 ทรง",
+            fallbackPriceLabel = "฿899",
+            grantsNiraPass = true,
+            unlockedThemeIds = listOf(
+                ThemeCatalog.THEME_ROYAL_GOLD_25D,
+                ThemeCatalog.THEME_NEON_OVERDRIVE_PASS,
+                SKU_PACK_CYBER_NEON_01,
+                SKU_PACK_RAIN_TOKYO_01,
+                SKU_PACK_SINGLE_TIER1,
+                SKU_PACK_SINGLE_TIER2
+            ),
+            unlockedItemIds = listOf(
+                SKU_LIFETIME_PRO,
+                SKU_PACK_SINGLE_TIER1,
+                SKU_PACK_SINGLE_TIER2,
+                SmartDockStateManager.DOCK_ORBIT_RING,
+                SmartDockStateManager.DOCK_CYBER_DECK
+            )
         )
     )
 
@@ -63,10 +119,14 @@ object BillingCatalog {
                 ThemeCatalog.THEME_ROYAL_GOLD_25D,
                 ThemeCatalog.THEME_NEON_OVERDRIVE_PASS,
                 SKU_PACK_CYBER_NEON_01,
-                SKU_PACK_RAIN_TOKYO_01
+                SKU_PACK_RAIN_TOKYO_01,
+                SKU_PACK_SINGLE_TIER1,
+                SKU_PACK_SINGLE_TIER2
             ),
             unlockedItemIds = listOf(
                 SKU_NIRA_PASS_MONTHLY,
+                SKU_PACK_SINGLE_TIER1,
+                SKU_PACK_SINGLE_TIER2,
                 SmartDockStateManager.DOCK_ORBIT_RING,
                 SmartDockStateManager.DOCK_CYBER_DECK
             )
@@ -82,10 +142,14 @@ object BillingCatalog {
                 ThemeCatalog.THEME_ROYAL_GOLD_25D,
                 ThemeCatalog.THEME_NEON_OVERDRIVE_PASS,
                 SKU_PACK_CYBER_NEON_01,
-                SKU_PACK_RAIN_TOKYO_01
+                SKU_PACK_RAIN_TOKYO_01,
+                SKU_PACK_SINGLE_TIER1,
+                SKU_PACK_SINGLE_TIER2
             ),
             unlockedItemIds = listOf(
                 SKU_NIRA_PASS_YEARLY,
+                SKU_PACK_SINGLE_TIER1,
+                SKU_PACK_SINGLE_TIER2,
                 SmartDockStateManager.DOCK_ORBIT_RING,
                 SmartDockStateManager.DOCK_CYBER_DECK
             )

@@ -1,0 +1,198 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": "2026.12.v357",
+  "r2BaseUrl": "https://r2-themes.example.com/nira-01/",
+  "notes": "Zero-secret Cloudflare R2 ($0 Egress) On-Demand Theme Pack Catalog template. Replace placeholder URLs and per-file SHA-256 hex digests when uploading pack assets (.png, .webp, .json, .glsl ONLY).",
+  "packs": [
+    {
+      "themeId": "cyber_ai_set_01",
+      "packVersion": "3.5.7",
+      "totalSizeBytes": 1894400,
+      "files": [
+        {
+          "relativePath": "theme_set.json",
+          "url": "packs/cyber_ai_set_01/theme_set.json",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000001",
+          "sizeBytes": 1061
+        },
+        {
+          "relativePath": "cyberlab_calm.webp",
+          "url": "packs/cyber_ai_set_01/cyberlab_calm.webp",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000002",
+          "sizeBytes": 1893339
+        }
+      ]
+    },
+    {
+      "themeId": "minimal_obsidian_amoled",
+      "packVersion": "3.5.7",
+      "totalSizeBytes": 942080,
+      "files": [
+        {
+          "relativePath": "theme_set.json",
+          "url": "packs/minimal_obsidian_amoled/theme_set.json",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000003",
+          "sizeBytes": 980
+        },
+        {
+          "relativePath": "obsidian_amoled_bg.webp",
+          "url": "packs/minimal_obsidian_amoled/obsidian_amoled_bg.webp",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000004",
+          "sizeBytes": 941100
+        }
+      ]
+    },
+    {
+      "themeId": "liquid_glass_frost",
+      "packVersion": "3.5.7",
+      "totalSizeBytes": 1167360,
+      "files": [
+        {
+          "relativePath": "theme_set.json",
+          "url": "packs/liquid_glass_frost/theme_set.json",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000005",
+          "sizeBytes": 990
+        },
+        {
+          "relativePath": "liquid_glass_frost_bg.webp",
+          "url": "packs/liquid_glass_frost/liquid_glass_frost_bg.webp",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000006",
+          "sizeBytes": 1166370
+        }
+      ]
+    },
+    {
+      "themeId": "obsidian_carbon_grid",
+      "packVersion": "3.5.7",
+      "totalSizeBytes": 1310720,
+      "files": [
+        {
+          "relativePath": "theme_set.json",
+          "url": "packs/obsidian_carbon_grid/theme_set.json",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000007",
+          "sizeBytes": 995
+        },
+        {
+          "relativePath": "obsidian_carbon_bg.webp",
+          "url": "packs/obsidian_carbon_grid/obsidian_carbon_bg.webp",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000008",
+          "sizeBytes": 1309725
+        }
+      ]
+    },
+    {
+      "themeId": "aurora_liquid_prism",
+      "packVersion": "3.5.7",
+      "totalSizeBytes": 1495040,
+      "files": [
+        {
+          "relativePath": "theme_set.json",
+          "url": "packs/aurora_liquid_prism/theme_set.json",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000009",
+          "sizeBytes": 1004
+        },
+        {
+          "relativePath": "aurora_liquid_prism_bg.webp",
+          "url": "packs/aurora_liquid_prism/aurora_liquid_prism_bg.webp",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000000a",
+          "sizeBytes": 1494036
+        }
+      ]
+    },
+    {
+      "themeId": "cyber_matrix_pulse",
+      "packVersion": "3.5.7",
+      "totalSizeBytes": 1658880,
+      "files": [
+        {
+          "relativePath": "theme_set.json",
+          "url": "packs/cyber_matrix_pulse/theme_set.json",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000000b",
+          "sizeBytes": 1012
+        },
+        {
+          "relativePath": "cyber_matrix_pulse_bg.webp",
+          "url": "packs/cyber_matrix_pulse/cyber_matrix_pulse_bg.webp",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000000c",
+          "sizeBytes": 1657868
+        }
+      ]
+    },
+    {
+      "themeId": "solar_eclipse_horizon",
+      "packVersion": "3.5.7",
+      "totalSizeBytes": 1382400,
+      "files": [
+        {
+          "relativePath": "theme_set.json",
+          "url": "packs/solar_eclipse_horizon/theme_set.json",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000000d",
+          "sizeBytes": 1002
+        },
+        {
+          "relativePath": "solar_eclipse_bg.webp",
+          "url": "packs/solar_eclipse_horizon/solar_eclipse_bg.webp",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000000e",
+          "sizeBytes": 1381398
+        }
+      ]
+    },
+    {
+      "themeId": "cyber_neon_overdrive",
+      "packVersion": "3.5.7",
+      "totalSizeBytes": 2232320,
+      "files": [
+        {
+          "relativePath": "theme_set.json",
+          "url": "packs/cyber_neon_overdrive/theme_set.json",
+          "sha256": "000000000000000000000000000000000000000000000000000000000000000f",
+          "sizeBytes": 1030
+        },
+        {
+          "relativePath": "cyber_neon_stage.webp",
+          "url": "packs/cyber_neon_overdrive/cyber_neon_stage.webp",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000010",
+          "sizeBytes": 2231290
+        }
+      ]
+    },
+    {
+      "themeId": "twilight_horizon_live",
+      "packVersion": "3.5.7",
+      "totalSizeBytes": 1986560,
+      "files": [
+        {
+          "relativePath": "theme_set.json",
+          "url": "packs/twilight_horizon_live/theme_set.json",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000011",
+          "sizeBytes": 1020
+        },
+        {
+          "relativePath": "twilight_horizon_stage.webp",
+          "url": "packs/twilight_horizon_live/twilight_horizon_stage.webp",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000012",
+          "sizeBytes": 1985540
+        }
+      ]
+    },
+    {
+      "themeId": "nira_crimson_protocol",
+      "packVersion": "3.5.7",
+      "totalSizeBytes": 2396160,
+      "files": [
+        {
+          "relativePath": "theme_set.json",
+          "url": "packs/nira_crimson_protocol/theme_set.json",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000013",
+          "sizeBytes": 1036
+        },
+        {
+          "relativePath": "crimson_protocol_stage.webp",
+          "url": "packs/nira_crimson_protocol/crimson_protocol_stage.webp",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000014",
+          "sizeBytes": 2395124
+        }
+      ]
+    }
+  ]
+}

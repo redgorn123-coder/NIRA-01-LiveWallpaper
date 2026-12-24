@@ -1,0 +1,45 @@
+{
+  "themeId": "aurora_liquid_prism",
+  "name": "Aurora Liquid Prism",
+  "sharedTokens": {
+    "fontFamily": "Inter_Geometric",
+    "primaryColor": "#2DD4BF",
+    "accentColor": "#818CF8",
+    "surfaceGlass": "rgba(12, 26, 40, 0.46)",
+    "borderStroke": "rgba(45, 212, 191, 0.48)",
+    "textPrimary": "#FFFFFF"
+  },
+  "category": "LIVE",
+  "pricing": {
+    "skuId": "pack_single_theme_t1",
+    "isProIncluded": true,
+    "priceThb": 39
+  },
+  "lockScreen": {
+    "bgAsset": "aurora_liquid_prism_bg.webp",
+    "fgCutoutAsset": "",
+    "liveFx": "AURORA_PRISM_WAVE",
+    "clockModeDefault": "DEPTH_CLOCK",
+    "chargingFx": "PRISM_HALO_RING"
+  },
+  "homeScreen": {
+    "transitionMs": 350,
+    "blurRadius": 16,
+    "dimOverlayAlpha": 0,
+    "subjectScale": 0.92,
+    "liveFxIntensity": 0.4
+  },
+  "widgetSet": {
+    "style": "CLEAR_GLASS",
+    "useSharedTokens": true,
+    "layouts": [
+      "CLOCK_WEATHER_MUSIC_4x2",
+      "MINIMAL_CLOCK_2x2"
+    ]
+  },
+  "iconSet": {
+    "shape": "CIRCLE",
+    "useSharedTokens": true,
+    "glyphStyle": "OUTLINE_WHITE"
+  }
+}

@@ -121,7 +121,11 @@ data class Modular10SlotsConfig(
             WallpaperPrefs.KEY_LOCAL_VIDEO_FPS,
             WallpaperPrefs.KEY_APP_LANGUAGE,
             WallpaperPrefs.KEY_WEATHER_TEMP_UNIT,
-            WallpaperPrefs.KEY_WEATHER_PROVIDER_ATTR
+            WallpaperPrefs.KEY_WEATHER_PROVIDER_ATTR,
+            WallpaperPrefs.KEY_BILLING_VERIFIER_URL,
+            WallpaperPrefs.KEY_BILLING_LAST_VERIFIER_STATUS,
+            WallpaperPrefs.KEY_R2_CATALOG_URL,
+            WallpaperPrefs.KEY_R2_LAST_SYNC_STATUS
         )
 
         val READ_ONLY_COLLECTIONS: Set<String> = setOf(
