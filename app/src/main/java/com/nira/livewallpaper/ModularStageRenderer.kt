@@ -1013,7 +1013,7 @@ class ModularStageRenderer(
         localDepthClockEnabled = WallpaperPrefs.isDepthClockEnabled(context)
         localDepthClockStyle = WallpaperPrefs.getDepthClockStyle(context)
         localDepthClockScale = WallpaperPrefs.getDepthClockScale(context)
-        activeThemeSet = ThemeStoreCatalog.getActiveThemeSet(context)
+        activeThemeSet = ThemeLaunchCatalogV357.getActiveThemeSet(context)
         localHomeBlurEnabled = WallpaperPrefs.isHomeBlurEnabled(context)
         localLockClockMode = WallpaperPrefs.getLockClockMode(context)
         localDepthClockYPct = WallpaperPrefs.getDepthClockYPct(context)

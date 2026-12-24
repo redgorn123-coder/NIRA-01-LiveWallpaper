@@ -1,0 +1,45 @@
+{
+  "themeId": "nira_crimson_protocol",
+  "name": "NIRA Crimson Protocol",
+  "sharedTokens": {
+    "fontFamily": "Inter_Geometric",
+    "primaryColor": "#F43F5E",
+    "accentColor": "#F5D061",
+    "surfaceGlass": "rgba(32, 10, 20, 0.54)",
+    "borderStroke": "rgba(244, 63, 94, 0.54)",
+    "textPrimary": "#FFFFFF"
+  },
+  "category": "CHARACTER",
+  "pricing": {
+    "skuId": "pack_single_theme_t2",
+    "isProIncluded": true,
+    "priceThb": 59
+  },
+  "lockScreen": {
+    "bgAsset": "crimson_protocol_stage.webp",
+    "fgCutoutAsset": "nira_01_tactical.webp",
+    "liveFx": "CRIMSON_OVERCLOCK_SPARKS",
+    "clockModeDefault": "DEPTH_CLOCK",
+    "chargingFx": "CRIMSON_CORE_RING"
+  },
+  "homeScreen": {
+    "transitionMs": 350,
+    "blurRadius": 16,
+    "dimOverlayAlpha": 0,
+    "subjectScale": 0.92,
+    "liveFxIntensity": 0.42
+  },
+  "widgetSet": {
+    "style": "GLASS_FROSTED",
+    "useSharedTokens": true,
+    "layouts": [
+      "CLOCK_WEATHER_MUSIC_4x2",
+      "MINIMAL_CLOCK_2x2"
+    ]
+  },
+  "iconSet": {
+    "shape": "HEX_CYBER",
+    "useSharedTokens": true,
+    "glyphStyle": "OUTLINE_WHITE"
+  }
+}

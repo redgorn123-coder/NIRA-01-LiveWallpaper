@@ -1,0 +1,45 @@
+{
+  "themeId": "liquid_glass_frost",
+  "name": "Liquid Glass Frost",
+  "sharedTokens": {
+    "fontFamily": "Inter_Geometric",
+    "primaryColor": "#38BDF8",
+    "accentColor": "#BAE6FD",
+    "surfaceGlass": "rgba(18, 36, 58, 0.42)",
+    "borderStroke": "rgba(186, 230, 253, 0.50)",
+    "textPrimary": "#FFFFFF"
+  },
+  "category": "MINIMAL",
+  "pricing": {
+    "skuId": "free_liquid_glass_frost",
+    "isProIncluded": true,
+    "priceThb": 0
+  },
+  "lockScreen": {
+    "bgAsset": "liquid_glass_frost_bg.webp",
+    "fgCutoutAsset": "",
+    "liveFx": "LIQUID_FROST_SHIMMER",
+    "clockModeDefault": "DEPTH_CLOCK",
+    "chargingFx": "FROST_WAVE_RING"
+  },
+  "homeScreen": {
+    "transitionMs": 350,
+    "blurRadius": 16,
+    "dimOverlayAlpha": 0,
+    "subjectScale": 0.92,
+    "liveFxIntensity": 0.35
+  },
+  "widgetSet": {
+    "style": "GLASS_FROSTED",
+    "useSharedTokens": true,
+    "layouts": [
+      "CLOCK_WEATHER_MUSIC_4x2",
+      "MINIMAL_CLOCK_2x2"
+    ]
+  },
+  "iconSet": {
+    "shape": "ROUNDED_SQUARE",
+    "useSharedTokens": true,
+    "glyphStyle": "OUTLINE_WHITE"
+  }
+}

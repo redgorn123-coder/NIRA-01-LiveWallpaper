@@ -1,0 +1,45 @@
+{
+  "themeId": "cyber_neon_overdrive",
+  "name": "Cyber Neon v2",
+  "sharedTokens": {
+    "fontFamily": "Inter_Geometric",
+    "primaryColor": "#38BDF8",
+    "accentColor": "#C084FC",
+    "surfaceGlass": "rgba(16, 20, 46, 0.50)",
+    "borderStroke": "rgba(192, 132, 252, 0.52)",
+    "textPrimary": "#FFFFFF"
+  },
+  "category": "CHARACTER",
+  "pricing": {
+    "skuId": "pack_cyber_neon_01",
+    "isProIncluded": true,
+    "priceThb": 49
+  },
+  "lockScreen": {
+    "bgAsset": "cyber_neon_stage.webp",
+    "fgCutoutAsset": "nira_01_bodysuit.webp",
+    "liveFx": "CYBER_RAIN_NEON",
+    "clockModeDefault": "SMART_FIT",
+    "chargingFx": "NEON_OVERDRIVE_RING"
+  },
+  "homeScreen": {
+    "transitionMs": 350,
+    "blurRadius": 16,
+    "dimOverlayAlpha": 0,
+    "subjectScale": 0.92,
+    "liveFxIntensity": 0.4
+  },
+  "widgetSet": {
+    "style": "GLASS_FROSTED",
+    "useSharedTokens": true,
+    "layouts": [
+      "CLOCK_WEATHER_MUSIC_4x2",
+      "MINIMAL_CLOCK_2x2"
+    ]
+  },
+  "iconSet": {
+    "shape": "HEX_CYBER",
+    "useSharedTokens": true,
+    "glyphStyle": "OUTLINE_WHITE"
+  }
+}

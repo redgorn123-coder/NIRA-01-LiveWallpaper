@@ -1,0 +1,45 @@
+{
+  "themeId": "minimal_obsidian_amoled",
+  "name": "Minimal Obsidian",
+  "sharedTokens": {
+    "fontFamily": "Inter_Geometric",
+    "primaryColor": "#0DF5AD",
+    "accentColor": "#E2E8F0",
+    "surfaceGlass": "rgba(5, 9, 18, 0.78)",
+    "borderStroke": "rgba(255, 255, 255, 0.28)",
+    "textPrimary": "#FFFFFF"
+  },
+  "category": "MINIMAL",
+  "pricing": {
+    "skuId": "free_minimal_obsidian",
+    "isProIncluded": true,
+    "priceThb": 0
+  },
+  "lockScreen": {
+    "bgAsset": "obsidian_amoled_bg.webp",
+    "fgCutoutAsset": "",
+    "liveFx": "MINIMAL_RING",
+    "clockModeDefault": "SMART_FIT",
+    "chargingFx": "BOTTOM_ENERGY_RING"
+  },
+  "homeScreen": {
+    "transitionMs": 350,
+    "blurRadius": 16,
+    "dimOverlayAlpha": 0,
+    "subjectScale": 0.92,
+    "liveFxIntensity": 0.3
+  },
+  "widgetSet": {
+    "style": "OBSIDIAN_AMOLED",
+    "useSharedTokens": true,
+    "layouts": [
+      "CLOCK_WEATHER_MUSIC_4x2",
+      "MINIMAL_CLOCK_2x2"
+    ]
+  },
+  "iconSet": {
+    "shape": "SQUIRCLE",
+    "useSharedTokens": true,
+    "glyphStyle": "OUTLINE_WHITE"
+  }
+}

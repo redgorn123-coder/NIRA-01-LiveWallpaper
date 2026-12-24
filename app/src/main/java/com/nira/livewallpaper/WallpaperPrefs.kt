@@ -129,6 +129,12 @@ object WallpaperPrefs {
     const val KEY_WEATHER_TEMP_UNIT = "local_weather_temp_unit"
     const val KEY_WEATHER_PROVIDER_ATTR = "local_weather_provider_attribution"
 
+    // V3.5.7 Local-Only Cloudflare Billing Verifier & R2 Theme Pack Catalog Keys (Never Synced to Firestore)
+    const val KEY_BILLING_VERIFIER_URL = "local_billing_verifier_url"
+    const val KEY_BILLING_LAST_VERIFIER_STATUS = "local_billing_last_verifier_status"
+    const val KEY_R2_CATALOG_URL = "local_r2_theme_catalog_url"
+    const val KEY_R2_LAST_SYNC_STATUS = "local_r2_last_sync_status"
+
     const val WIDGET_GLASS_AMOLED = "amoled_solid"
     const val WIDGET_GLASS_FROST_65 = "frost_65"
     const val WIDGET_GLASS_CLEAR_30 = "clear_30"
@@ -150,7 +156,7 @@ object WallpaperPrefs {
     const val FALLBACK_CHARACTER_ID = "nira_01"
     const val DEFAULT_STAGE_ASSET = "stages/cyberlab_calm.png"
     const val DEFAULT_SHOW_CHARACTER = true
-    const val DEFAULT_PATCH_VERSION = "Bundled V3.5.6"
+    const val DEFAULT_PATCH_VERSION = "Bundled V3.5.7"
     const val DEFAULT_PATCH_MANIFEST_URL = "https://redgorn123-coder.github.io/NIRA-01-LiveWallpaper/patch_manifest.json"
 
     // Local-Only 3D Resolution Quality ("low" | "medium" | "high")
@@ -187,7 +193,8 @@ object WallpaperPrefs {
     fun migrateV311DefaultsIfNeeded(context: Context) {
         val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
         val curPatchVer = prefs.getString(KEY_ACTIVE_PATCH_VERSION, "").orEmpty()
-        if (curPatchVer.equals("Bundled V3.5.5", ignoreCase = true) ||
+        if (curPatchVer.equals("Bundled V3.5.6", ignoreCase = true) ||
+            curPatchVer.equals("Bundled V3.5.5", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.5.4", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.5.3", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.5.2", ignoreCase = true) ||
@@ -1450,6 +1457,62 @@ object WallpaperPrefs {
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_WEATHER_PROVIDER_ATTR, attribution.trim().take(96))
+            .apply()
+    }
+
+    // --- V3.5.7 Local-Only Cloudflare Billing Verifier & R2 Theme Catalog Accessors ---
+
+    fun getBillingVerifierUrl(context: Context): String {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_BILLING_VERIFIER_URL, "")?.trim().orEmpty()
+    }
+
+    fun setBillingVerifierUrl(context: Context, url: String) {
+        val clean = url.trim()
+        val safe = if (clean.isEmpty() || PatchSecurityValidator.isValidHttpsUrl(clean)) clean else ""
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_BILLING_VERIFIER_URL, safe)
+            .apply()
+    }
+
+    fun getBillingLastVerifierStatus(context: Context): String {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_BILLING_LAST_VERIFIER_STATUS, CloudflareReceiptVerifier.STATUS_UNCONFIGURED_FALLBACK)
+            ?.trim().orEmpty().ifEmpty { CloudflareReceiptVerifier.STATUS_UNCONFIGURED_FALLBACK }
+    }
+
+    fun setBillingLastVerifierStatus(context: Context, status: String) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_BILLING_LAST_VERIFIER_STATUS, status.trim().take(48))
+            .apply()
+    }
+
+    fun getR2CatalogUrl(context: Context): String {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_R2_CATALOG_URL, "")?.trim().orEmpty()
+    }
+
+    fun setR2CatalogUrl(context: Context, url: String) {
+        val clean = url.trim()
+        val safe = if (clean.isEmpty() || PatchSecurityValidator.isValidHttpsUrl(clean)) clean else ""
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_R2_CATALOG_URL, safe)
+            .apply()
+    }
+
+    fun getR2LastSyncStatus(context: Context): String {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_R2_LAST_SYNC_STATUS, "OFFLINE_BUNDLED")
+            ?.trim().orEmpty().ifEmpty { "OFFLINE_BUNDLED" }
+    }
+
+    fun setR2LastSyncStatus(context: Context, status: String) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_R2_LAST_SYNC_STATUS, status.trim().take(48))
             .apply()
     }
 

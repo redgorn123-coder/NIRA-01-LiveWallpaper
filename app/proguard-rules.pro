@@ -162,6 +162,21 @@
 -keep class com.nira.livewallpaper.CommercialWeatherProxyClient { *; }
 -keep class com.nira.livewallpaper.CommercialWeatherProxyClient$* { *; }
 
+# V3.5.7 (VC 28) Queue 3B 10-Theme Launch Catalog, Hybrid Billing, Cloudflare Verifier & R2 Downloads
+-keep class com.nira.livewallpaper.LaunchAudienceSegment { *; }
+-keep class com.nira.livewallpaper.LaunchThemeDescriptor { *; }
+-keep class com.nira.livewallpaper.ThemeLaunchCatalogV357 { *; }
+-keep class com.nira.livewallpaper.ThemeLaunchStoreUiBinder { *; }
+-keep class com.nira.livewallpaper.ThemeLaunchStoreUiBinder$* { *; }
+-keep class com.nira.livewallpaper.CloudflareReceiptVerifier { *; }
+-keep class com.nira.livewallpaper.CloudflareReceiptVerifier$* { *; }
+-keep class com.nira.livewallpaper.HybridBillingUiBinder { *; }
+-keep class com.nira.livewallpaper.HybridBillingUiBinder$* { *; }
+-keep class com.nira.livewallpaper.ThemeCloudDownloadManager { *; }
+-keep class com.nira.livewallpaper.ThemeCloudDownloadManager$* { *; }
+-keep class com.nira.livewallpaper.DownloadsTabUiBinder { *; }
+-keep class com.nira.livewallpaper.DownloadsTabUiBinder$* { *; }
+
 # Keep all JSON / Firestore / Theme Bundle V3 / Stage / Character / Patch Manifest Data Models
 -keep class com.nira.livewallpaper.ThemeBundleManifest { *; }
 -keep class com.nira.livewallpaper.ThemeBundleManifest$* { *; }

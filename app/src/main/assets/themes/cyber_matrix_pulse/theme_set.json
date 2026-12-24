@@ -1,0 +1,45 @@
+{
+  "themeId": "cyber_matrix_pulse",
+  "name": "Cyber Matrix Pulse",
+  "sharedTokens": {
+    "fontFamily": "Inter_Geometric",
+    "primaryColor": "#10B981",
+    "accentColor": "#00E5FF",
+    "surfaceGlass": "rgba(6, 24, 24, 0.56)",
+    "borderStroke": "rgba(16, 185, 129, 0.52)",
+    "textPrimary": "#FFFFFF"
+  },
+  "category": "LIVE",
+  "pricing": {
+    "skuId": "pack_single_theme_t2",
+    "isProIncluded": true,
+    "priceThb": 59
+  },
+  "lockScreen": {
+    "bgAsset": "cyber_matrix_pulse_bg.webp",
+    "fgCutoutAsset": "",
+    "liveFx": "CYBER_TELEMETRY_PULSE",
+    "clockModeDefault": "SMART_FIT",
+    "chargingFx": "MATRIX_SURGE_RING"
+  },
+  "homeScreen": {
+    "transitionMs": 350,
+    "blurRadius": 16,
+    "dimOverlayAlpha": 0,
+    "subjectScale": 0.92,
+    "liveFxIntensity": 0.42
+  },
+  "widgetSet": {
+    "style": "OBSIDIAN_AMOLED",
+    "useSharedTokens": true,
+    "layouts": [
+      "CLOCK_WEATHER_MUSIC_4x2",
+      "MINIMAL_CLOCK_2x2"
+    ]
+  },
+  "iconSet": {
+    "shape": "HEX_CYBER",
+    "useSharedTokens": true,
+    "glyphStyle": "OUTLINE_WHITE"
+  }
+}

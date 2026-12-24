@@ -1,0 +1,45 @@
+{
+  "themeId": "obsidian_carbon_grid",
+  "name": "Obsidian Carbon",
+  "sharedTokens": {
+    "fontFamily": "Inter_Geometric",
+    "primaryColor": "#94A3B8",
+    "accentColor": "#38BDF8",
+    "surfaceGlass": "rgba(10, 14, 22, 0.80)",
+    "borderStroke": "rgba(148, 163, 184, 0.42)",
+    "textPrimary": "#FFFFFF"
+  },
+  "category": "MINIMAL",
+  "pricing": {
+    "skuId": "pack_single_theme_t1",
+    "isProIncluded": true,
+    "priceThb": 39
+  },
+  "lockScreen": {
+    "bgAsset": "obsidian_carbon_bg.webp",
+    "fgCutoutAsset": "",
+    "liveFx": "CARBON_MICRO_GRID",
+    "clockModeDefault": "SMART_FIT",
+    "chargingFx": "TITANIUM_PULSE_BAR"
+  },
+  "homeScreen": {
+    "transitionMs": 350,
+    "blurRadius": 16,
+    "dimOverlayAlpha": 0,
+    "subjectScale": 0.92,
+    "liveFxIntensity": 0.32
+  },
+  "widgetSet": {
+    "style": "OBSIDIAN_AMOLED",
+    "useSharedTokens": true,
+    "layouts": [
+      "CLOCK_WEATHER_MUSIC_4x2",
+      "MINIMAL_CLOCK_2x2"
+    ]
+  },
+  "iconSet": {
+    "shape": "SQUIRCLE",
+    "useSharedTokens": true,
+    "glyphStyle": "OUTLINE_WHITE"
+  }
+}

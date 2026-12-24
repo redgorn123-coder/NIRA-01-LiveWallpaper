@@ -90,6 +90,10 @@ object SmartCacheCleaner {
         if (activeThemeId.isNotBlank()) {
             protected.add("themes/$activeThemeId")
         }
+        val activeThemeSetId = WallpaperPrefs.getActiveThemeSetId(context)
+        if (activeThemeSetId.isNotBlank()) {
+            protected.add("themes/$activeThemeSetId")
+        }
         if (WallpaperPrefs.getLocalVideoPath(context).isNotBlank()) {
             protected.add("videos/user_local")
         }
@@ -141,7 +145,8 @@ object SmartCacheCleaner {
         }
         val staleDirs = listOf(
             File(context.filesDir, "patches_staging"),
-            File(context.filesDir, "patches_backup")
+            File(context.filesDir, "patches_backup"),
+            File(context.filesDir, ThemeCloudDownloadManager.STAGING_ROOT_NAME)
         )
         for (sd in staleDirs) {
             if (sd.exists()) {
