@@ -517,5 +517,43 @@
     <string name="studio_delete_dialog_msg">ต้องการลบ \"%1$s\" ออกจากสตูดิโอของฉันหรือไม่? วิดีโอและแพ็กดาวน์โหลดอื่นจะไม่ถูกกระทบ</string>
     <string name="studio_btn_delete_confirm">ลบธีม</string>
     <string name="studio_toast_deleted">ลบธีม \"%1$s\" เรียบร้อยแล้ว</string>
+
+    <!-- V3.5.9 (VC 30) Queue 4B: Local-Only Video Studio (Media3), 6-Layer Mixer & Procedural GLSL (Custom Terminology) -->
+    <string name="studio_cta_video_studio">+ สตูดิโอวิดีโอส่วนตัว (วนลูป 5–15 วินาที • Media3)</string>
+    <string name="studio_cta_mixer_glsl">🎨 มิกเซอร์ 6 เลเยอร์ &amp; พื้นหลัง GLSL (0 Samplers)</string>
+    <string name="studio_video_dialog_title">สตูดิโอวิดีโอส่วนตัว (เก็บในเครื่อง 100% • Media3)</string>
+    <string name="studio_video_meta_format">ต้นฉบับ: %1$dx%2$d • %3$.1f วินาที • ปิดเสียง • 9:16 ≤1080p 30fps</string>
+    <string name="studio_video_trim_start_format">จุดเริ่มต้น: %1$.1f วินาที</string>
+    <string name="studio_video_trim_len_format">ความยาวคลิป (5–15 วินาที): %1$.1f วินาที</string>
+    <string name="studio_video_speed_format">ความเร็วเล่น (0.5x–1.25x): %1$.2fx</string>
+    <string name="studio_video_loop_label">โหมดวนลูป:</string>
+    <string name="studio_video_loop_standard">มาตรฐาน</string>
+    <string name="studio_video_loop_crossfade">เฟดเนียน</string>
+    <string name="studio_video_loop_pingpong">ไป-กลับ</string>
+    <string name="studio_video_btn_export">✓ แปลงและบันทึกธีมวิดีโอ</string>
+    <string name="studio_video_btn_cancel_export">ยกเลิกการแปลง</string>
+    <string name="studio_video_default_name">ธีมวิดีโอของฉัน</string>
+    <string name="studio_video_name_hint">ตั้งชื่อธีมวิดีโอ (เช่น Rainy Drive)</string>
+    <string name="studio_toast_no_video_picker">ไม่พบตัวเลือกวิดีโอบนอุปกรณ์นี้</string>
+    <string name="studio_toast_video_probe_failed">ไม่สามารถอ่านข้อมูลวิดีโอที่เลือกได้ กรุณาลองเลือกคลิปอื่น</string>
+    <string name="studio_mixer_dialog_title">มิกเซอร์ 6 เลเยอร์ &amp; พื้นหลัง GLSL สร้างเอง</string>
+    <string name="studio_mixer_card_title">การจัดชั้น 6 เลเยอร์ (วิดีโอได้สูงสุด 1 ชั้นที่ Layer 1)</string>
+    <string name="studio_mixer_l1_label">Layer 1 • พื้นหลัง GLSL &amp; ฟิลเตอร์สี (0 Samplers)</string>
+    <string name="studio_mixer_btn_randomize">🎲 สุ่ม Seed ใหม่</string>
+    <string name="studio_mixer_seed_format">Seed #%1$d • %2$s</string>
+    <string name="studio_mixer_l15_depth_clock">Layer 1.5 • นาฬิกา Depth Clock (หลังตัวละคร)</string>
+    <string name="studio_mixer_l2_pedestal">Layer 2 • วงแหวนแท่นออร่า</string>
+    <string name="studio_mixer_l2_intensity_format">ความสว่างแท่นออร่า: %1$d%%</string>
+    <string name="studio_mixer_l3_subject">Layer 3 • เลเยอร์ตัวแบบ/ตัวละคร:</string>
+    <string name="studio_mixer_subject_none">ไม่มี (คลีน)</string>
+    <string name="studio_mixer_subject_char25d">ตัวละคร 2.5D</string>
+    <string name="studio_mixer_l35_weather">Layer 3.5 • เอฟเฟกต์สภาพอากาศ</string>
+    <string name="studio_mixer_l4_hud">Layer 4 • HUD &amp; แถบพลังงานด้านล่าง</string>
+    <string name="studio_mixer_default_name">ธีม GLSL ของฉัน</string>
+    <string name="studio_mixer_name_hint">ตั้งชื่อธีมสร้างเอง (เช่น Neon Aurora Grid)</string>
+    <string name="studio_mixer_btn_save">✓ บันทึกธีม 6 เลเยอร์</string>
+    <string name="studio_badge_custom_video">วิดีโอส่วนตัว 9:16</string>
+    <string name="studio_badge_custom_glsl">GLSL ส่วนตัว 0-Tex</string>
+    <string name="studio_preview_mixer_format">มิกเซอร์ 6 เลเยอร์: %1$s</string>
 </resources>
 <!-- EOF_VERIFIED: strings.xml -->

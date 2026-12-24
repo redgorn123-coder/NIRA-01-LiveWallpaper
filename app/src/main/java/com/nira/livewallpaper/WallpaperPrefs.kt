@@ -139,6 +139,13 @@ object WallpaperPrefs {
     const val KEY_ACTIVE_CUSTOM_STUDIO_ID = "local_active_custom_studio_id"
     const val KEY_STUDIO_CUTOUT_ENABLED = "local_studio_cutout_enabled"
 
+    // V3.5.9 Local-Only Video Studio, 6-Layer Mixer & Procedural GLSL Keys (Never Synced to Cloud Firestore)
+    const val KEY_STUDIO_PROCEDURAL_PRESET = "local_studio_procedural_preset"
+    const val KEY_STUDIO_PROCEDURAL_SEED = "local_studio_procedural_seed"
+    const val KEY_STUDIO_VIDEO_LOOP_MODE = "local_studio_video_loop_mode"
+    const val KEY_STUDIO_VIDEO_SPEED = "local_studio_video_speed"
+    const val KEY_STUDIO_MIXER_PEDESTAL_INTENSITY = "local_studio_mixer_pedestal_intensity"
+
     const val WIDGET_GLASS_AMOLED = "amoled_solid"
     const val WIDGET_GLASS_FROST_65 = "frost_65"
     const val WIDGET_GLASS_CLEAR_30 = "clear_30"
@@ -160,7 +167,7 @@ object WallpaperPrefs {
     const val FALLBACK_CHARACTER_ID = "nira_01"
     const val DEFAULT_STAGE_ASSET = "stages/cyberlab_calm.png"
     const val DEFAULT_SHOW_CHARACTER = true
-    const val DEFAULT_PATCH_VERSION = "Bundled V3.5.8"
+    const val DEFAULT_PATCH_VERSION = "Bundled V3.5.9"
     const val DEFAULT_PATCH_MANIFEST_URL = "https://redgorn123-coder.github.io/NIRA-01-LiveWallpaper/patch_manifest.json"
 
     // Local-Only 3D Resolution Quality ("low" | "medium" | "high")
@@ -197,7 +204,8 @@ object WallpaperPrefs {
     fun migrateV311DefaultsIfNeeded(context: Context) {
         val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
         val curPatchVer = prefs.getString(KEY_ACTIVE_PATCH_VERSION, "").orEmpty()
-        if (curPatchVer.equals("Bundled V3.5.7", ignoreCase = true) ||
+        if (curPatchVer.equals("Bundled V3.5.8", ignoreCase = true) ||
+            curPatchVer.equals("Bundled V3.5.7", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.5.6", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.5.5", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.5.4", ignoreCase = true) ||
@@ -1547,6 +1555,78 @@ object WallpaperPrefs {
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_STUDIO_CUTOUT_ENABLED, enabled)
+            .apply()
+    }
+
+    // --- V3.5.9 Local-Only Video Studio, 6-Layer Mixer & Procedural GLSL Accessors ---
+
+    fun getStudioProceduralPreset(context: Context): String {
+        val raw = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_STUDIO_PROCEDURAL_PRESET, StudioProceduralGlslGenerator.PRESET_CYBER_GRID)
+            ?.trim().orEmpty()
+        return StudioProceduralGlslGenerator.normalizePresetId(raw)
+    }
+
+    fun setStudioProceduralPreset(context: Context, presetId: String) {
+        val safe = StudioProceduralGlslGenerator.normalizePresetId(presetId)
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_STUDIO_PROCEDURAL_PRESET, safe)
+            .apply()
+    }
+
+    fun getStudioProceduralSeed(context: Context): Long {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getLong(KEY_STUDIO_PROCEDURAL_SEED, StudioProceduralGlslGenerator.DEFAULT_SEED)
+    }
+
+    fun setStudioProceduralSeed(context: Context, seed: Long) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putLong(KEY_STUDIO_PROCEDURAL_SEED, seed)
+            .apply()
+    }
+
+    fun getStudioVideoLoopMode(context: Context): String {
+        val raw = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_STUDIO_VIDEO_LOOP_MODE, StudioLayerMixerSpec.LOOP_STANDARD)
+            ?.trim().orEmpty()
+        return StudioLayerMixerSpec.normalizeLoopMode(raw)
+    }
+
+    fun setStudioVideoLoopMode(context: Context, loopMode: String) {
+        val safe = StudioLayerMixerSpec.normalizeLoopMode(loopMode)
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_STUDIO_VIDEO_LOOP_MODE, safe)
+            .apply()
+    }
+
+    fun getStudioVideoSpeed(context: Context): Float {
+        val raw = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getFloat(KEY_STUDIO_VIDEO_SPEED, 1.0f)
+        return StudioLayerMixerSpec.clampPlaybackSpeed(raw)
+    }
+
+    fun setStudioVideoSpeed(context: Context, speed: Float) {
+        val safe = StudioLayerMixerSpec.clampPlaybackSpeed(speed)
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putFloat(KEY_STUDIO_VIDEO_SPEED, safe)
+            .apply()
+    }
+
+    fun getStudioMixerPedestalIntensity(context: Context): Float {
+        val raw = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getFloat(KEY_STUDIO_MIXER_PEDESTAL_INTENSITY, 1.0f)
+        return StudioLayerMixerSpec.clampPedestalIntensity(raw)
+    }
+
+    fun setStudioMixerPedestalIntensity(context: Context, intensity: Float) {
+        val safe = StudioLayerMixerSpec.clampPedestalIntensity(intensity)
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putFloat(KEY_STUDIO_MIXER_PEDESTAL_INTENSITY, safe)
             .apply()
     }
 

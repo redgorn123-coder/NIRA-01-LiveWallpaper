@@ -949,7 +949,9 @@ object PhotoStudioUiBinder {
         parent: LinearLayout,
         onCreateNewThemeClick: () -> Unit,
         onOpenCustomPreview: (CustomStudioThemeStore.CustomStudioPackRecord) -> Unit,
-        onPacksChanged: () -> Unit
+        onPacksChanged: () -> Unit,
+        onOpenVideoStudioClick: (() -> Unit)? = null,
+        onOpenMixerGlslClick: (() -> Unit)? = null
     ): LibraryHandles {
         val thumbBitmaps = ArrayList<Bitmap>(12)
 
@@ -982,7 +984,7 @@ object PhotoStudioUiBinder {
             setPadding(0, 0, 0, dp(10))
         })
 
-        // Primary 3-Tap Create CTA Card
+        // Primary 3-Tap Photo Studio + Queue 4B Video Studio & 6-Layer Mixer/GLSL CTA Card
         val ctaCard = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             background = NiraUiTokens.makeGlassCard(
@@ -1012,9 +1014,49 @@ object PhotoStudioUiBinder {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 dp(44)
-            ).apply { bottomMargin = dp(6) }
+            ).apply { bottomMargin = dp(8) }
             setOnClickListener { onCreateNewThemeClick() }
         })
+        if (onOpenVideoStudioClick != null) {
+            ctaCard.addView(Button(activity).apply {
+                text = activity.getString(R.string.studio_cta_video_studio)
+                isAllCaps = false
+                textSize = 12.5f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                setTextColor(NiraUiTokens.COLOR_TEXT_ON_ACCENT)
+                background = NiraUiTokens.makePill(
+                    activity,
+                    NiraUiTokens.COLOR_ACCENT_CYAN,
+                    NiraUiTokens.COLOR_ACCENT_CYAN,
+                    14
+                )
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(42)
+                ).apply { bottomMargin = dp(8) }
+                setOnClickListener { onOpenVideoStudioClick() }
+            })
+        }
+        if (onOpenMixerGlslClick != null) {
+            ctaCard.addView(Button(activity).apply {
+                text = activity.getString(R.string.studio_cta_mixer_glsl)
+                isAllCaps = false
+                textSize = 12f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                setTextColor(NiraUiTokens.COLOR_TEXT_TITLE)
+                background = NiraUiTokens.makePill(
+                    activity,
+                    0xFF10243E.toInt(),
+                    NiraUiTokens.COLOR_ACCENT_CYAN,
+                    14
+                )
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(40)
+                ).apply { bottomMargin = dp(6) }
+                setOnClickListener { onOpenMixerGlslClick() }
+            })
+        }
         ctaCard.addView(TextView(activity).apply {
             text = activity.getString(R.string.studio_cta_privacy_note)
             NiraUiTokens.applyCaptionStyle(this, sizeSp = 10f, color = 0xFFB9E5FF.toInt())
@@ -1100,10 +1142,11 @@ object PhotoStudioUiBinder {
                         NiraUiTokens.applyTitleStyle(this, sizeSp = 12f)
                         isSingleLine = true
                     })
-                    val modeBadge = if (rec.hasCutout) {
-                        activity.getString(R.string.studio_badge_cutout_ready)
-                    } else {
-                        activity.getString(R.string.studio_badge_fullbleed)
+                    val modeBadge = when {
+                        rec.hasVideoBackground -> activity.getString(R.string.studio_badge_custom_video)
+                        rec.hasProceduralBackground -> activity.getString(R.string.studio_badge_custom_glsl)
+                        rec.hasCutout -> activity.getString(R.string.studio_badge_cutout_ready)
+                        else -> activity.getString(R.string.studio_badge_fullbleed)
                     }
                     card.addView(TextView(activity).apply {
                         text = "$modeBadge • ${formatBytes(rec.totalBytes)}"

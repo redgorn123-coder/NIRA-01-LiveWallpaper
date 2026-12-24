@@ -32,13 +32,17 @@ object CustomStudioThemeStore {
     const val FILE_HOME_BLUR = "home_bg_blur.png"
     const val FILE_CUTOUT_FG = "cutout_fg.png"
     const val FILE_THUMB_WEBP = "thumb.webp"
+    const val FILE_VIDEO_BG = "video_bg.mp4"
+    const val FILE_POSTER_WEBP = "poster.webp"
 
     val ALLOWED_STUDIO_FILES: Set<String> = setOf(
         FILE_MANIFEST,
         FILE_LOCK_BG,
         FILE_HOME_BLUR,
         FILE_CUTOUT_FG,
-        FILE_THUMB_WEBP
+        FILE_THUMB_WEBP,
+        FILE_VIDEO_BG,
+        FILE_POSTER_WEBP
     )
 
     private val CUSTOM_ID_REGEX = Regex("^custom_studio_[a-z0-9_]{4,40}$")
@@ -48,8 +52,15 @@ object CustomStudioThemeStore {
         val manifest: ThemeSetManifest,
         val hasCutout: Boolean,
         val createdAtMs: Long,
-        val totalBytes: Long = 0L
-    )
+        val totalBytes: Long = 0L,
+        val mixerState: StudioLayerMixerSpec.MixerState = StudioLayerMixerSpec.defaultForPhotoPack(hasCutout)
+    ) {
+        val hasVideoBackground: Boolean
+            get() = mixerState.hasVideoBackground()
+
+        val hasProceduralBackground: Boolean
+            get() = mixerState.hasProceduralBackground()
+    }
 
     data class SavePackResult(
         val success: Boolean,
@@ -73,7 +84,7 @@ object CustomStudioThemeStore {
         return "${ID_PREFIX}${ts}_${rand}"
     }
 
-    fun sanitizeDisplayName(rawName: String?, fallback: String = "My Studio Theme"): String {
+    fun sanitizeDisplayName(rawName: String?, fallback: String = "My Custom Theme"): String {
         val cleaned = rawName.orEmpty()
             .replace("\r", " ")
             .replace("\n", " ")
@@ -114,25 +125,52 @@ object CustomStudioThemeStore {
         displayName: String,
         palette: StudioPaletteExtractor.ExtractedStudioPalette,
         hasCutout: Boolean,
-        iconShape: String = "SQUIRCLE"
+        iconShape: String = "SQUIRCLE",
+        mixerState: StudioLayerMixerSpec.MixerState? = null
     ): ThemeSetManifest {
         val safeName = sanitizeDisplayName(displayName)
-        val defaultClockMode = if (hasCutout) {
+        val effectiveMixer = (mixerState ?: StudioLayerMixerSpec.defaultForPhotoPack(hasCutout)).sanitized()
+        val effectiveHasCutout = hasCutout || (effectiveMixer.subjectMode == StudioLayerMixerSpec.SUBJECT_CUSTOM_CUTOUT)
+        val defaultClockMode = if (mixerState != null) {
+            effectiveMixer.depthClockMode
+        } else if (effectiveHasCutout) {
             ThemeSetManifest.CLOCK_MODE_DEPTH_CLOCK
         } else {
             ThemeSetManifest.CLOCK_MODE_SMART_FIT
         }
-        return ThemeSetManifest(
-            themeId = customId,
-            name = safeName,
-            subtitleTh = if (hasCutout) {
+        val bgAssetName = if (effectiveMixer.hasVideoBackground()) FILE_POSTER_WEBP else FILE_LOCK_BG
+        val liveFxTag = when (effectiveMixer.backgroundType) {
+            StudioLayerMixerSpec.BG_VIDEO_LOOP -> "CUSTOM_VIDEO_LOOP"
+            StudioLayerMixerSpec.BG_PROCEDURAL_GLSL -> "CUSTOM_PROCEDURAL_GLSL"
+            else -> "CUSTOM_PHOTO_CLEAN"
+        }
+        val subtitleTh = when (effectiveMixer.backgroundType) {
+            StudioLayerMixerSpec.BG_VIDEO_LOOP -> "ธีมวิดีโอสร้างเอง Local-Only • 9:16 + พรีเบลอ Home 16px (0% ดรอปแสง)"
+            StudioLayerMixerSpec.BG_PROCEDURAL_GLSL -> "ธีม GLSL สร้างเอง Local-Only • 0 Samplers + มิกซ์ 6 เลเยอร์"
+            else -> if (effectiveHasCutout) {
                 "ธีมสร้างเอง Local-Only • ตัดพื้นหลัง AI + Depth Clock + พรีเบลอ 16px"
             } else {
                 "ธีมสร้างเอง Local-Only • ภาพ 9:16 + พรีเบลอ Home 16px (ไม่ดรอปแสง)"
-            },
+            }
+        }
+        val tags = when (effectiveMixer.backgroundType) {
+            StudioLayerMixerSpec.BG_VIDEO_LOOP -> listOf("My Studio", "Custom Video", "4-in-1")
+            StudioLayerMixerSpec.BG_PROCEDURAL_GLSL -> listOf("My Studio", "Custom GLSL", "4-in-1")
+            else -> if (effectiveHasCutout) listOf("My Studio", "AI Cutout", "4-in-1") else listOf("My Studio", "9:16", "4-in-1")
+        }
+        val linkedMode = if (effectiveMixer.hasVideoBackground()) {
+            WallpaperPrefs.THEME_USER_VIDEO
+        } else {
+            WallpaperPrefs.THEME_25D_CYBERLAB
+        }
+        val showChar = effectiveMixer.subjectMode == StudioLayerMixerSpec.SUBJECT_CHARACTER_25D
+        return ThemeSetManifest(
+            themeId = customId,
+            name = safeName,
+            subtitleTh = subtitleTh,
             sharedTokens = palette.sharedTokens,
             category = ThemeSetManifest.CAT_PACK_4IN1,
-            tags = if (hasCutout) listOf("My Studio", "AI Cutout", "4-in-1") else listOf("My Studio", "9:16", "4-in-1"),
+            tags = tags,
             rating = 5.0f,
             isFeatured = false,
             pricing = ThemePricingSpec(
@@ -141,9 +179,9 @@ object CustomStudioThemeStore {
                 priceThb = 0
             ),
             lockScreen = ThemeLockScreenSpec(
-                bgAsset = FILE_LOCK_BG,
-                fgCutoutAsset = if (hasCutout) FILE_CUTOUT_FG else "",
-                liveFx = "CUSTOM_PHOTO_CLEAN",
+                bgAsset = bgAssetName,
+                fgCutoutAsset = if (effectiveHasCutout) FILE_CUTOUT_FG else "",
+                liveFx = liveFxTag,
                 clockModeDefault = defaultClockMode,
                 chargingFx = "BOTTOM_ENERGY_RING"
             ),
@@ -164,19 +202,21 @@ object CustomStudioThemeStore {
                 useSharedTokens = true,
                 glyphStyle = "OUTLINE_WHITE"
             ),
-            linkedEngineMode = WallpaperPrefs.THEME_25D_CYBERLAB,
+            linkedEngineMode = linkedMode,
             linkedThemeCatalogId = customId,
             proceduralBgTopArgb = palette.bgTopArgb,
             proceduralBgBottomArgb = palette.bgBottomArgb,
-            showCharacterOnStage = false
+            showCharacterOnStage = showChar
         )
     }
 
     fun serializeThemeSetJson(
         manifest: ThemeSetManifest,
         hasCutout: Boolean,
-        createdAtMs: Long
+        createdAtMs: Long,
+        mixerState: StudioLayerMixerSpec.MixerState? = null
     ): String {
+        val effectiveMixer = (mixerState ?: StudioLayerMixerSpec.defaultForPhotoPack(hasCutout)).sanitized()
         val root = JSONObject()
         root.put("schemaVersion", 1)
         root.put("themeId", manifest.themeId)
@@ -234,7 +274,10 @@ object CustomStudioThemeStore {
         metaObj.put("createdAtMs", createdAtMs)
         metaObj.put("bgTopHex", StudioPaletteExtractor.formatHex6(manifest.proceduralBgTopArgb))
         metaObj.put("bgBottomHex", StudioPaletteExtractor.formatHex6(manifest.proceduralBgBottomArgb))
+        metaObj.put("backgroundType", effectiveMixer.backgroundType)
         root.put("studioMeta", metaObj)
+
+        root.put("studioMixer", effectiveMixer.toJsonObject())
 
         return root.toString(2)
     }
@@ -257,32 +300,47 @@ object CustomStudioThemeStore {
             val bgTopRgb = parseHexRgbSafe(bgTopHex, 0x0A192F)
             val bgBottomRgb = parseHexRgbSafe(bgBottomHex, 0x040812)
 
+            val mixerFallback = StudioLayerMixerSpec.defaultForPhotoPack(hasCutout)
+            val parsedMixer = StudioLayerMixerSpec.fromJsonObject(root.optJSONObject("studioMixer"), mixerFallback)
+            val linkedMode = if (parsedMixer.hasVideoBackground()) {
+                WallpaperPrefs.THEME_USER_VIDEO
+            } else {
+                WallpaperPrefs.THEME_25D_CYBERLAB
+            }
+            val showChar = parsedMixer.subjectMode == StudioLayerMixerSpec.SUBJECT_CHARACTER_25D
+            val tags = when (parsedMixer.backgroundType) {
+                StudioLayerMixerSpec.BG_VIDEO_LOOP -> listOf("My Studio", "Custom Video", "4-in-1")
+                StudioLayerMixerSpec.BG_PROCEDURAL_GLSL -> listOf("My Studio", "Custom GLSL", "4-in-1")
+                else -> if (hasCutout) listOf("My Studio", "AI Cutout", "4-in-1") else listOf("My Studio", "9:16", "4-in-1")
+            }
+
             val defaultBase = ThemeSetManifest.flagshipCyberAiSet01().copy(
                 themeId = expectedCustomId,
-                name = "My Studio Theme",
+                name = "My Custom Theme",
                 pricing = ThemePricingSpec(skuId = SKU_FREE_CUSTOM_STUDIO, isProIncluded = true, priceThb = 0),
-                linkedEngineMode = WallpaperPrefs.THEME_25D_CYBERLAB,
+                linkedEngineMode = linkedMode,
                 linkedThemeCatalogId = expectedCustomId,
                 proceduralBgTopArgb = (0xFF shl 24) or bgTopRgb,
                 proceduralBgBottomArgb = (0xFF shl 24) or bgBottomRgb,
-                showCharacterOnStage = false
+                showCharacterOnStage = showChar
             )
             val parsed = ThemeSetManifest.parseJsonSafe(rawJson, defaultBase).copy(
                 themeId = expectedCustomId,
                 pricing = ThemePricingSpec(skuId = SKU_FREE_CUSTOM_STUDIO, isProIncluded = true, priceThb = 0),
-                linkedEngineMode = WallpaperPrefs.THEME_25D_CYBERLAB,
+                linkedEngineMode = linkedMode,
                 linkedThemeCatalogId = expectedCustomId,
                 proceduralBgTopArgb = (0xFF shl 24) or bgTopRgb,
                 proceduralBgBottomArgb = (0xFF shl 24) or bgBottomRgb,
-                showCharacterOnStage = false,
-                tags = if (hasCutout) listOf("My Studio", "AI Cutout", "4-in-1") else listOf("My Studio", "9:16", "4-in-1")
+                showCharacterOnStage = showChar,
+                tags = tags
             )
             CustomStudioPackRecord(
                 customId = expectedCustomId,
                 manifest = parsed,
                 hasCutout = hasCutout,
                 createdAtMs = createdAtMs,
-                totalBytes = totalBytes
+                totalBytes = totalBytes,
+                mixerState = parsedMixer
             )
         } catch (_: Throwable) {
             null
@@ -290,11 +348,7 @@ object CustomStudioThemeStore {
     }
 
     /**
-     * Pure-JVM atomic staging-to-swap pack writer:
-     * 1. Stages all files into `stagingRoot/<customId>/`.
-     * 2. Validates `theme_set.json` parses cleanly.
-     * 3. Swaps atomically into `vaultRoot/custom_studio/<customId>/` with backup rollback on failure.
-     * 4. Cleans staging unconditionally in `finally`.
+     * Pure-JVM atomic staging-to-swap pack writer (Queue 4A compatible overload).
      */
     fun savePackAtomic(
         vaultRoot: File,
@@ -307,6 +361,45 @@ object CustomStudioThemeStore {
         cutoutFgBytes: ByteArray?,
         thumbBytes: ByteArray?
     ): SavePackResult {
+        return saveMixedPackAtomic(
+            vaultRoot = vaultRoot,
+            stagingRoot = stagingRoot,
+            manifest = manifest,
+            mixerState = StudioLayerMixerSpec.defaultForPhotoPack(hasCutout),
+            hasCutout = hasCutout,
+            createdAtMs = createdAtMs,
+            lockBgBytes = lockBgBytes,
+            homeBlurBytes = homeBlurBytes,
+            cutoutFgBytes = cutoutFgBytes,
+            thumbBytes = thumbBytes,
+            posterWebpBytes = null,
+            sourceVideoFile = null,
+            videoBytes = null
+        )
+    }
+
+    /**
+     * Queue 4B Unified Atomic Staging-to-Swap Writer for Photo, Procedural GLSL, and Video 6-Layer Mixer packs:
+     * 1. Validates ID, path confinement, and strict max-1-video-at-Layer-1 invariant.
+     * 2. Stages files into `stagingRoot/<customId>/` and validates `theme_set.json` parses cleanly.
+     * 3. Swaps atomically into `vaultRoot/custom_studio/<customId>/` with backup rollback on failure.
+     * 4. Cleans staging unconditionally in `finally`.
+     */
+    fun saveMixedPackAtomic(
+        vaultRoot: File,
+        stagingRoot: File,
+        manifest: ThemeSetManifest,
+        mixerState: StudioLayerMixerSpec.MixerState,
+        hasCutout: Boolean,
+        createdAtMs: Long,
+        lockBgBytes: ByteArray,
+        homeBlurBytes: ByteArray,
+        cutoutFgBytes: ByteArray? = null,
+        thumbBytes: ByteArray? = null,
+        posterWebpBytes: ByteArray? = null,
+        sourceVideoFile: File? = null,
+        videoBytes: ByteArray? = null
+    ): SavePackResult {
         val customId = manifest.themeId.trim()
         if (!isCustomStudioThemeId(customId)) {
             return SavePackResult(
@@ -317,6 +410,16 @@ object CustomStudioThemeStore {
                 messageTh = "รหัสธีม Studio ไม่ถูกต้อง"
             )
         }
+        val cleanMixer = mixerState.sanitized()
+        if (!StudioLayerMixerSpec.validateLayer1OnlyVideoInvariant(cleanMixer)) {
+            return SavePackResult(
+                success = false,
+                record = null,
+                statusCode = "MIXER_VIDEO_INVARIANT_VIOLATION",
+                messageEn = "Only 1 video layer is permitted at Layer 1.",
+                messageTh = "อนุญาตให้มีเลเยอร์วิดีโอได้สูงสุด 1 ชั้นที่ Layer 1 เท่านั้น"
+            )
+        }
         if (lockBgBytes.isEmpty() || homeBlurBytes.isEmpty()) {
             return SavePackResult(
                 success = false,
@@ -325,6 +428,19 @@ object CustomStudioThemeStore {
                 messageEn = "Missing processed wallpaper image.",
                 messageTh = "ไม่พบไฟล์ภาพวอลเปเปอร์ที่ประมวลผลแล้ว"
             )
+        }
+        if (cleanMixer.hasVideoBackground()) {
+            val hasVideoFile = sourceVideoFile != null && sourceVideoFile.isFile && sourceVideoFile.length() > 0L
+            val hasVideoBytes = videoBytes != null && videoBytes.isNotEmpty()
+            if (!hasVideoFile && !hasVideoBytes) {
+                return SavePackResult(
+                    success = false,
+                    record = null,
+                    statusCode = "EMPTY_VIDEO_BYTES",
+                    messageEn = "Missing processed custom video clip.",
+                    messageTh = "ไม่พบไฟล์วิดีโอที่แปลงเสร็จแล้ว"
+                )
+            }
         }
 
         val targetDir = resolveConfinedPackDir(vaultRoot, customId)
@@ -340,7 +456,7 @@ object CustomStudioThemeStore {
                 return SavePackResult(false, null, "STAGE_MKDIR_FAILED", "Could not create staging directory.", "ไม่สามารถสร้างโฟลเดอร์ชั่วคราวได้")
             }
 
-            val jsonText = serializeThemeSetJson(manifest, effectiveHasCutout, createdAtMs)
+            val jsonText = serializeThemeSetJson(manifest, effectiveHasCutout, createdAtMs, cleanMixer)
             val verifiedRecord = parseCustomThemeSetJson(jsonText, customId)
                 ?: return SavePackResult(false, null, "JSON_VERIFY_FAILED", "Manifest verification failed.", "ตรวจสอบไฟล์ theme_set.json ไม่ผ่าน")
 
@@ -352,6 +468,17 @@ object CustomStudioThemeStore {
             }
             if (thumbBytes != null && thumbBytes.isNotEmpty()) {
                 writeBytesSync(File(stageDir, FILE_THUMB_WEBP), thumbBytes)
+            }
+            if (posterWebpBytes != null && posterWebpBytes.isNotEmpty()) {
+                writeBytesSync(File(stageDir, FILE_POSTER_WEBP), posterWebpBytes)
+            }
+            if (cleanMixer.hasVideoBackground()) {
+                val stagedVideoDst = File(stageDir, FILE_VIDEO_BG)
+                if (sourceVideoFile != null && sourceVideoFile.isFile && sourceVideoFile.length() > 0L) {
+                    copyFileSync(sourceVideoFile, stagedVideoDst)
+                } else if (videoBytes != null && videoBytes.isNotEmpty()) {
+                    writeBytesSync(stagedVideoDst, videoBytes)
+                }
             }
 
             val studioRoot = resolveCustomStudioRoot(vaultRoot)
@@ -477,9 +604,19 @@ object CustomStudioThemeStore {
         return if (f != null && f.isFile && f.length() > 0L) f else null
     }
 
+    fun resolveVideoBgFile(context: Context, customId: String): File? {
+        val f = resolveConfinedAssetFile(PatchAssetResolver.getVaultRootDir(context), customId, FILE_VIDEO_BG)
+        return if (f != null && f.isFile && f.length() > 0L) f else null
+    }
+
+    fun resolvePosterWebpFile(context: Context, customId: String): File? {
+        val f = resolveConfinedAssetFile(PatchAssetResolver.getVaultRootDir(context), customId, FILE_POSTER_WEBP)
+        return if (f != null && f.isFile && f.length() > 0L) f else resolveLockBgFile(context, customId)
+    }
+
     fun resolveThumbFile(context: Context, customId: String): File? {
         val f = resolveConfinedAssetFile(PatchAssetResolver.getVaultRootDir(context), customId, FILE_THUMB_WEBP)
-        return if (f != null && f.isFile && f.length() > 0L) f else resolveLockBgFile(context, customId)
+        return if (f != null && f.isFile && f.length() > 0L) f else resolvePosterWebpFile(context, customId)
     }
 
     fun decodeBoundedFileBitmap(file: File?, maxDim: Int = 1600): Bitmap? {
@@ -506,7 +643,8 @@ object CustomStudioThemeStore {
         homeBlur: Bitmap,
         cutoutFg: Bitmap?,
         palette: StudioPaletteExtractor.ExtractedStudioPalette,
-        iconShape: String = "SQUIRCLE"
+        iconShape: String = "SQUIRCLE",
+        mixerState: StudioLayerMixerSpec.MixerState? = null
     ): SavePackResult {
         val appCtx = context.applicationContext
         val preFlight = StudioCanaryGuard.evaluatePreFlight(appCtx, StudioCanaryGuard.StudioStage.BLUR_EXPORT)
@@ -524,7 +662,8 @@ object CustomStudioThemeStore {
             val nowMs = System.currentTimeMillis()
             val customId = generateNewCustomId(nowMs)
             val hasCutout = cutoutFg != null && !cutoutFg.isRecycled
-            val manifest = buildCustomManifest(customId, displayName, palette, hasCutout, iconShape)
+            val effectiveMixer = (mixerState ?: StudioLayerMixerSpec.defaultForPhotoPack(hasCutout)).sanitized()
+            val manifest = buildCustomManifest(customId, displayName, palette, hasCutout, iconShape, effectiveMixer)
             val lockBytes = StudioPhotoPipeline.encodePngBytes(lockBg)
             val blurBytes = StudioPhotoPipeline.encodePngBytes(homeBlur)
             val cutoutBytes = if (hasCutout && cutoutFg != null) StudioPhotoPipeline.encodePngBytes(cutoutFg) else null
@@ -532,10 +671,11 @@ object CustomStudioThemeStore {
             val thumbBytes = StudioPhotoPipeline.encodeWebpOrPngThumbBytes(thumbBmp)
             val vaultRoot = PatchAssetResolver.getVaultRootDir(appCtx)
             val stagingRoot = File(appCtx.filesDir, StudioCanaryGuard.STAGING_ROOT_NAME)
-            savePackAtomic(
+            saveMixedPackAtomic(
                 vaultRoot = vaultRoot,
                 stagingRoot = stagingRoot,
                 manifest = manifest,
+                mixerState = effectiveMixer,
                 hasCutout = hasCutout,
                 createdAtMs = nowMs,
                 lockBgBytes = lockBytes,
@@ -557,18 +697,77 @@ object CustomStudioThemeStore {
         }
     }
 
+    /**
+     * Queue 4B Procedural GLSL + 6-Layer Mixer Pack Creator (0 Texture Samplers, 100% Offline & Local-Only).
+     */
+    fun saveProceduralMixerPack(
+        context: Context,
+        displayName: String,
+        mixerState: StudioLayerMixerSpec.MixerState,
+        iconShape: String = "SQUIRCLE"
+    ): SavePackResult {
+        val appCtx = context.applicationContext
+        val preFlight = StudioCanaryGuard.evaluatePreFlight(appCtx, StudioCanaryGuard.StudioStage.BLUR_EXPORT)
+        if (!preFlight.canProceed) {
+            return SavePackResult(
+                success = false,
+                record = null,
+                statusCode = preFlight.reasonCode,
+                messageEn = "Device RAM/Thermal guard prevented save (${preFlight.reasonCode}). Close background apps and retry.",
+                messageTh = "ระบบป้องกัน RAM/ความร้อนหยุดการบันทึกชั่วคราว (${preFlight.reasonCode}) กรุณาปิดแอปอื่นแล้วลองใหม่"
+            )
+        }
+        val cleanMixer = mixerState.copy(
+            backgroundType = StudioLayerMixerSpec.BG_PROCEDURAL_GLSL,
+            videoConfig = null
+        ).sanitized()
+        val seedParams = StudioProceduralGlslGenerator.computeSeedParams(
+            presetId = cleanMixer.proceduralPresetId,
+            seed = cleanMixer.proceduralSeed,
+            filterId = cleanMixer.proceduralFilterId
+        )
+        val palette = StudioProceduralGlslGenerator.buildExtractedPalette(seedParams)
+        var previewBmp: Bitmap? = null
+        var blurBmp: Bitmap? = null
+        return try {
+            previewBmp = StudioProceduralGlslGenerator.renderProceduralPreviewBitmap(seedParams, 540, 960)
+            blurBmp = StudioPhotoPipeline.buildPreBlurredHomeBitmap(previewBmp, StudioPhotoPipeline.DEFAULT_HOME_BLUR_RADIUS)
+            savePackFromBitmaps(
+                context = appCtx,
+                displayName = displayName,
+                lockBg = previewBmp,
+                homeBlur = blurBmp,
+                cutoutFg = null,
+                palette = palette,
+                iconShape = iconShape,
+                mixerState = cleanMixer
+            )
+        } catch (t: Throwable) {
+            StudioCanaryGuard.handleStudioFailure(appCtx, StudioCanaryGuard.StudioStage.BLUR_EXPORT, t, listOf(previewBmp, blurBmp))
+            SavePackResult(
+                success = false,
+                record = null,
+                statusCode = "STUDIO_OOM_ABORTED",
+                messageEn = "Memory guard stopped procedural pack save safely.",
+                messageTh = "หยุดการบันทึกธีม GLSL อย่างปลอดภัยและล้างไฟล์ชั่วคราวแล้ว"
+            )
+        } finally {
+            StudioCanaryGuard.recycleBitmapsSafe(listOf(previewBmp, blurBmp))
+        }
+    }
+
     fun toThemeBundleManifest(record: CustomStudioPackRecord): ThemeBundleManifest {
         return ThemeBundleManifest(
             themeId = record.customId,
             displayName = record.manifest.name,
             tier = ThemeBundleManifest.TIER_FREE,
             priceHintThb = 0,
-            engineMode = ThemeBundleManifest.MODE_STAGE_25D,
+            engineMode = if (record.hasVideoBackground) ThemeBundleManifest.MODE_DIRECT_VIDEO else ThemeBundleManifest.MODE_STAGE_25D,
             colorDriveDefault = WallpaperPrefs.COLOR_DRIVE_THEME,
             accentHex = record.manifest.sharedTokens.primaryColorHex,
             secondaryHex = record.manifest.sharedTokens.accentColorHex,
             stageId = "cyberlab_calm",
-            characterId = WallpaperPrefs.DEFAULT_CHARACTER_ID,
+            characterId = record.mixerState.characterId,
             defaultDockForm = SmartDockStateManager.DOCK_CYBER_DECK,
             description = record.manifest.subtitleTh
         )
@@ -582,13 +781,28 @@ object CustomStudioThemeStore {
         }
     }
 
+    private fun copyFileSync(src: File, dst: File) {
+        src.inputStream().use { input ->
+            FileOutputStream(dst).use { fos ->
+                val buf = ByteArray(64 * 1024)
+                while (true) {
+                    val read = input.read(buf)
+                    if (read <= 0) break
+                    fos.write(buf, 0, read)
+                }
+                fos.flush()
+                try { fos.fd.sync() } catch (_: Throwable) {}
+            }
+        }
+    }
+
     private fun copyDirFallback(src: File, dst: File): Boolean {
         return try {
             if (!dst.exists() && !dst.mkdirs()) return false
             val files = src.listFiles() ?: return false
             for (f in files) {
                 if (f.isFile) {
-                    writeBytesSync(File(dst, f.name), f.readBytes())
+                    copyFileSync(f, File(dst, f.name))
                 }
             }
             true

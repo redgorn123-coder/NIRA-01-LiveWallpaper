@@ -237,8 +237,21 @@
 -dontwarn com.google.firebase.**
 -dontwarn com.google.android.gms.**
 
-# Media3 ExoPlayer Core (Direct Fast Path & Hybrid GL SurfaceTexture OES)
+# V3.5.9 (VC 30) Queue 4B Local-Only Video Studio (Media3 Transformer), 6-Layer Mixer & Procedural GLSL
+-keep class com.nira.livewallpaper.StudioVideoTransformer { *; }
+-keep class com.nira.livewallpaper.StudioVideoTransformer$* { *; }
+-keep class com.nira.livewallpaper.StudioLayerMixerSpec { *; }
+-keep class com.nira.livewallpaper.StudioLayerMixerSpec$* { *; }
+-keep class com.nira.livewallpaper.StudioProceduralGlslGenerator { *; }
+-keep class com.nira.livewallpaper.StudioProceduralGlslGenerator$* { *; }
+-keep class com.nira.livewallpaper.VideoMixerStudioUiBinder { *; }
+-keep class com.nira.livewallpaper.VideoMixerStudioUiBinder$* { *; }
+
+# Media3 ExoPlayer Core + Transformer/Effect (0 FFmpeg, 0 .so, 16 KB Safe)
 -keep class androidx.media3.exoplayer.** { *; }
+-keep class androidx.media3.transformer.** { *; }
+-keep class androidx.media3.effect.** { *; }
+-keep class androidx.media3.muxer.** { *; }
 -keep class androidx.media3.common.** { *; }
 -keep class androidx.media3.datasource.** { *; }
 -keep class androidx.media3.extractor.** { *; }

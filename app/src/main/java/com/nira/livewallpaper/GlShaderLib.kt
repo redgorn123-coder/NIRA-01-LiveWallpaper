@@ -35,7 +35,7 @@ void main() {
 }
 """
 
-    // V3.2.0 -> V3.5.4 Hybrid OpenGL / Frame-Driven Fast Path Layer 1: External OES Video Stage (1 Sampler on Unit 7 <= 8)
+    // V3.2.0 -> V3.5.9 Hybrid OpenGL / Frame-Driven Fast Path Layer 1: External OES Video Stage (1 Sampler on Unit 7 <= 8)
     const val STAGE_VIDEO_OES_FRAG = """#extension GL_OES_EGL_image_external : require
 precision mediump float;
 varying vec2 vTexCoord;
@@ -62,12 +62,19 @@ uniform float uPedestalFxEnabled;
 uniform float uStageRingDim;
 uniform float uAmoledDim;
 uniform float uNightDim;
+uniform vec3 uFilterTint;
+uniform float uFilterStrength;
+uniform float uLoopSeamFade;
 
 void main() {
     vec2 stageUv = (vTexCoord - 0.5) * uStageUvScale + 0.5 + uStageShift;
     vec2 clampedUv = clamp(stageUv, 0.0, 1.0);
     vec2 vidUv = (uVideoTexMatrix * vec4(clampedUv.x, 1.0 - clampedUv.y, 0.0, 1.0)).xy;
     vec3 col = texture2D(uVideoTex, clamp(vidUv, 0.0, 1.0)).rgb;
+
+    if (uFilterStrength > 0.005) {
+        col = mix(col, col * 0.65 + uFilterTint * 0.45, clamp(uFilterStrength, 0.0, 0.55));
+    }
 
     if (uPedestalFxEnabled > 0.5) {
         vec2 p = vec2(
@@ -108,6 +115,9 @@ void main() {
         col += uAuraColor * outerRimBounce * uFloorBounce * 0.65 * bounceBoost * uShowCharacter;
     }
 
+    if (uLoopSeamFade > 0.005) {
+        col *= (1.0 - clamp(uLoopSeamFade, 0.0, 0.45));
+    }
     col *= mix(1.0, 0.68, uAmoledDim);
     col = mix(col, vec3(0.0), clamp(uNightDim, 0.0, 0.85));
     gl_FragColor = vec4(col, 1.0);
@@ -876,6 +886,121 @@ void main() {
     col *= mix(1.0, 0.78, clamp(uAmoledDim, 0.0, 1.0));
     col = mix(col, vec3(0.0), clamp(uNightDim, 0.0, 0.85) * 0.45);
     gl_FragColor = vec4(col, outAlpha);
+}
+"""
+    // V3.5.9 Queue 4B Local-Only Procedural GLSL Background & Filter Pass (STRICTLY 0 Texture Samplers <= 8 Global Max)
+    const val STUDIO_PROCEDURAL_BG_FRAG = """precision mediump float;
+varying vec2 vTexCoord;
+uniform float uTime;
+uniform vec2 uResolution;
+uniform vec2 uParallaxOffset;
+uniform float uPresetId;
+uniform vec4 uSeedVec;
+uniform vec3 uColorA;
+uniform vec3 uColorB;
+uniform vec3 uColorC;
+uniform vec3 uFilterTint;
+uniform float uFilterStrength;
+uniform float uSpeedScale;
+uniform float uDensityScale;
+uniform float uHomeBlurProgress;
+uniform float uAmoledDim;
+uniform float uNightDim;
+
+float hashProc21(vec2 p) {
+    p = fract(p * vec2(127.1, 311.7));
+    p += dot(p, p + 34.5);
+    return fract(p.x * p.y);
+}
+
+void main() {
+    float aspect = uResolution.x / max(uResolution.y, 1.0);
+    vec2 uv = vTexCoord + uParallaxOffset * 0.018;
+    float t = uTime * max(uSpeedScale, 0.25);
+    float dens = max(uDensityScale, 0.45);
+    float homeSoft = clamp(uHomeBlurProgress, 0.0, 1.0);
+
+    vec3 col = mix(uColorA, uColorA * 0.45, uv.y);
+
+    if (uPresetId < 0.5) {
+        // Preset 0: CYBER_GRID — Perspective AMOLED neon horizon grid
+        float horizon = 0.44 + uSeedVec.x * 0.10;
+        float skyGlow = exp(-abs(uv.y - horizon) * mix(9.5, 4.5, homeSoft));
+        col += mix(uColorB, uColorC, 0.35) * skyGlow * 0.46;
+        if (uv.y > horizon) {
+            float depth = max(uv.y - horizon, 0.015);
+            float perspX = (uv.x - 0.5) / depth;
+            float perspZ = (0.32 / depth) + t * 0.55;
+            float gx = abs(fract(perspX * 1.45 * dens + uSeedVec.y) - 0.5);
+            float gz = abs(fract(perspZ * 1.15 * dens) - 0.5);
+            float lineW = mix(0.045, 0.14, homeSoft);
+            float gridX = smoothstep(lineW, 0.0, gx);
+            float gridZ = smoothstep(lineW, 0.0, gz);
+            float grid = max(gridX, gridZ) * smoothstep(horizon, horizon + 0.14, uv.y) * smoothstep(1.08, 0.55, uv.y);
+            col += mix(uColorB, uColorC, clamp(depth * 1.6, 0.0, 1.0)) * grid * mix(0.68, 0.34, homeSoft);
+        }
+    } else if (uPresetId < 1.5) {
+        // Preset 1: NEON_AURORA — Layered vertical AMOLED plasma aurora curtains
+        float w1 = sin(uv.x * (3.8 * dens) + t * 0.42 + uSeedVec.x * 6.2831);
+        float w2 = cos(uv.x * (6.2 * dens) - t * 0.31 + uv.y * 2.6 + uSeedVec.y * 6.2831);
+        float ribbon1 = exp(-pow((uv.y - (0.34 + 0.09 * w1)) / mix(0.14, 0.24, homeSoft), 2.0));
+        float ribbon2 = exp(-pow((uv.y - (0.56 + 0.11 * w2)) / mix(0.18, 0.28, homeSoft), 2.0));
+        float shimmer = 0.72 + 0.28 * sin(uv.x * 11.0 - t * 0.8 + uSeedVec.z * 6.2831);
+        col += uColorB * ribbon1 * shimmer * 0.52;
+        col += uColorC * ribbon2 * (0.68 + 0.32 * w1) * 0.46;
+    } else if (uPresetId < 2.5) {
+        // Preset 2: PLASMA_WAVE — Smooth trigonometric interference waves
+        vec2 p = vec2((uv.x - 0.5) * aspect, uv.y - 0.5) * (3.4 * dens);
+        float v1 = sin(p.x * 1.8 + t * 0.65 + uSeedVec.x * 6.2831);
+        float v2 = cos(p.y * 2.1 - t * 0.50 + uSeedVec.y * 6.2831);
+        float v3 = sin((p.x + p.y) * 1.4 + t * 0.40 + uSeedVec.z * 6.2831);
+        float wave = 0.5 + 0.5 * sin((v1 + v2 + v3) * mix(1.5, 0.85, homeSoft));
+        float crest = smoothstep(0.35, 0.95, wave);
+        col += mix(uColorB, uColorC, wave) * crest * 0.54;
+    } else if (uPresetId < 3.5) {
+        // Preset 3: DEEP_STARFIELD — Multi-depth twinkling starfield on deep AMOLED void
+        vec2 nebUv = vec2((uv.x - (0.42 + uSeedVec.x * 0.18)) * aspect, uv.y - 0.44);
+        float nebula = exp(-dot(nebUv, nebUv) * 3.2);
+        col += mix(uColorC, uColorB, 0.45) * nebula * 0.28;
+        float stars = 0.0;
+        for (int layer = 0; layer < 2; layer++) {
+            float fl = float(layer) + 1.0;
+            float scale = (14.0 + fl * 10.0) * dens;
+            vec2 st = vec2(uv.x * aspect, uv.y) * scale + vec2(t * 0.04 * fl, -t * 0.06 * fl);
+            vec2 cell = floor(st);
+            vec2 f = fract(st) - 0.5;
+            float rnd = hashProc21(cell + uSeedVec.xy * 19.0 + fl * 7.3);
+            if (rnd > 0.78) {
+                vec2 jitter = vec2(hashProc21(cell + 1.7) - 0.5, hashProc21(cell + 9.3) - 0.5) * 0.55;
+                float d = length(f - jitter);
+                float tw = 0.60 + 0.40 * sin(t * (2.2 + rnd * 3.0) + rnd * 25.0);
+                float rad = mix(0.065, 0.14, homeSoft);
+                stars += smoothstep(rad, 0.0, d) * tw * (1.15 - fl * 0.25);
+            }
+        }
+        col += mix(vec3(0.86, 0.94, 1.0), uColorB, 0.45) * clamp(stars, 0.0, 1.0) * 0.72;
+    } else {
+        // Preset 4: OBSIDIAN_PULSE — Minimalist concentric AMOLED energy pulse rings
+        vec2 c = vec2((uv.x - 0.5) * aspect, uv.y - (0.50 + (uSeedVec.w - 0.5) * 0.08));
+        float r = length(c);
+        float rings = 0.5 + 0.5 * sin(r * (22.0 * dens) - t * 1.8 + uSeedVec.x * 6.2831);
+        float sharpRing = smoothstep(mix(0.84, 0.55, homeSoft), 0.99, rings) * exp(-r * 2.4);
+        float coreGlow = exp(-r * r * 7.5) * (0.75 + 0.25 * sin(t * 1.4));
+        col += uColorB * sharpRing * 0.56 + uColorC * coreGlow * 0.34;
+    }
+
+    if (uFilterStrength > 0.005) {
+        col = mix(col, col * 0.62 + uFilterTint * 0.42, clamp(uFilterStrength, 0.0, 0.55));
+    }
+
+    // Strict AMOLED luminance safety ceiling + power-save & night dim
+    float luma = dot(col, vec3(0.299, 0.587, 0.114));
+    if (luma > 0.72) {
+        col *= (0.72 / max(luma, 0.001));
+    }
+    col *= mix(1.0, 0.68, clamp(uAmoledDim, 0.0, 1.0));
+    col = mix(col, vec3(0.0), clamp(uNightDim, 0.0, 0.85));
+    gl_FragColor = vec4(col, 1.0);
 }
 """
 }
