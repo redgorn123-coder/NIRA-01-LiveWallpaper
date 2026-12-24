@@ -69,7 +69,7 @@ import kotlin.math.roundToInt
 class MainActivity : Activity(), SurfaceHolder.Callback {
 
     companion object {
-        private const val APP_VERSION_DISPLAY = "V3.5.9 (VC 30)"
+        private const val APP_VERSION_DISPLAY = "V3.6.0 (VC 31)"
         private const val REQ_IMPORT_PATCH_ZIP = 2101
         private const val REQ_IMPORT_LOCAL_VIDEO = 2102
         private const val REQ_PICK_STUDIO_PHOTO = 2103
@@ -112,6 +112,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private var myStudioLibraryHandles: PhotoStudioUiBinder.LibraryHandles? = null
     private var selectLibrarySubModeAction: ((Int) -> Unit)? = null
     private var customizeSheetUiHandles: CustomizeSheetUiBinder.UiHandles? = null
+    private var charAuraFxUiHandles: CharacterAuraFxUiBinder.UiHandles? = null
     private var themeStoreUiHandles: ThemeLaunchStoreUiBinder.UiHandles? = null
     private var currentSession: AuthSession? = null
     private var serverBaseEntitlements: UserEntitlements = UserEntitlements.defaultFree()
@@ -2593,12 +2594,43 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         lab3dCard.addView(exp3dScaleSection)
         body.addView(lab3dCard)
 
+        // Queue 5 (V3.6.0 / VC 31): Pure Additive Per-Character Aura & FX Customize Card (0 edits to locked CustomizeSheetUiBinder)
+        val auraFxHandles = CharacterAuraFxUiBinder.buildCharacterAuraFxCard(
+            activity = this,
+            onCharacterSelected = { charId: String ->
+                draftShowChar = true
+                WallpaperPrefs.setShowCharacterForMode(
+                    this@MainActivity,
+                    draftThemeMode,
+                    true,
+                    syncLegacyKey = !hasUnappliedThemeDraft
+                )
+                if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, true)
+                WallpaperPrefs.setSelectedCharacterId(this@MainActivity, charId)
+                pushDraftToPreviewRenderer()
+                if (!hasUnappliedThemeDraft) {
+                    notifyWallpaperLocalReload()
+                }
+                reconcilePreviewEngine(forceRestart = false)
+                previewStageRenderer?.requestCharacterReload(charId)
+                refreshAllUi()
+            },
+            onAuraChangedLive = { spec: CharacterAuraFxSpec, hasOverride: Boolean ->
+                previewStageRenderer?.setCharacterAuraFxLive(spec, hasOverride)
+            },
+            onAuraCommitted = {
+                previewStageRenderer?.requestPatchHotReload()
+                notifyWallpaperLocalReload(immediate = false)
+            }
+        )
+        charAuraFxUiHandles = auraFxHandles
+
         // V3.4.4 Organize all Customize Sheet cards into 4 clean categories + Depth Clock Layer 1.5 controls
         customizeSheetUiHandles = CustomizeSheetUiBinder.attach4TabCustomizeWorkspace(
             activity = this,
             tabBarHost = customizeTabBarHost,
             scrollBody = body,
-            visualTabCards = listOf(mixerCard, colorCard, styleCard, lab3dCard),
+            visualTabCards = listOf(mixerCard, auraFxHandles.cardView, colorCard, styleCard, lab3dCard),
             weatherTimeTabCards = listOfNotNull(v340WeatherCard, v340NightTileCard),
             lockTabCards = listOfNotNull(v340DualSceneCard, batCard),
             powerSystemTabCards = listOf(perfCard),
@@ -2859,6 +2891,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         refreshColorDriveAndThemes()
         weatherFxUiHandles?.refresh()
         customizeSheetUiHandles?.refresh()
+        charAuraFxUiHandles?.refresh()
         billingStoreUiHandles?.refresh(playBillingManager?.getCurrentSnapshot())
         refreshLobbyStatus()
         refreshStylePresets()

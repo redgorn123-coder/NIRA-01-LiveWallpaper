@@ -555,5 +555,28 @@
     <string name="studio_badge_custom_video">วิดีโอส่วนตัว 9:16</string>
     <string name="studio_badge_custom_glsl">GLSL ส่วนตัว 0-Tex</string>
     <string name="studio_preview_mixer_format">มิกเซอร์ 6 เลเยอร์: %1$s</string>
+
+    <!-- V3.6.0 (VC 31) Queue 5: Modular Independent Character & Per-Character Aura / Effect Animation (Custom Terminology) -->
+    <string name="char_aura_card_title">ออร่าและเอฟเฟกต์ประจำตัวละคร (0-Sampler GLSL)</string>
+    <string name="char_aura_profile_label">โปรไฟล์ตัวละครแบบโมดูลาร์:</string>
+    <string name="char_aura_style_label">รูปแบบออร่าประจำตัวละคร:</string>
+    <string name="char_aura_style_triple_ring">วงแหวน 3 ชั้น</string>
+    <string name="char_aura_style_orbit_halo">วงโคจรฮาโล</string>
+    <string name="char_aura_style_pulse_hex">พัลส์หกเหลี่ยม</string>
+    <string name="char_aura_style_none">ปิดออร่า</string>
+    <string name="char_aura_color_label">โหมดสีออร่า:</string>
+    <string name="char_aura_color_signature">สีซิกเนเจอร์</string>
+    <string name="char_aura_color_theme">ตามธีม</string>
+    <string name="char_aura_color_battery">ตามแบต</string>
+    <string name="char_aura_color_weather">ตามอากาศ</string>
+    <string name="char_aura_tilt_format">มุมเอียงออร่า: %1$d%%</string>
+    <string name="char_aura_scale_format">ขนาดรัศมีออร่า: %1$d%%</string>
+    <string name="char_aura_offset_y_format">ตำแหน่งแกนตั้ง: %1$d%%</string>
+    <string name="char_aura_intensity_format">ความเข้มเอฟเฟกต์: %1$d%%</string>
+    <string name="char_aura_btn_reset_default">↺ คืนค่าเริ่มต้นของตัวละคร</string>
+    <string name="char_aura_badge_default">ค่าเริ่มต้นตัวละคร</string>
+    <string name="char_aura_badge_custom">ปรับแต่งเอง (Custom)</string>
+    <string name="char_aura_toast_reset">คืนค่าออร่าและเอฟเฟกต์ของ %1$s เป็นค่าเริ่มต้นแล้ว</string>
+    <string name="char_aura_preview_badge_format">ออร่าตัวละคร: %1$s (%2$s)</string>
 </resources>
 <!-- EOF_VERIFIED: strings.xml -->

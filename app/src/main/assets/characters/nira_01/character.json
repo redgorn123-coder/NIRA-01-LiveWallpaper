@@ -55,5 +55,37 @@
     "backY": 0.42,
     "floatPetX": 0.78,
     "floatPetY": 0.34
+  },
+  "auraFx": {
+    "schemaVersion": 1,
+    "auraStyle": "TRIPLE_RING_CYBER",
+    "anchorOffsetX": 0.0,
+    "anchorOffsetY": 0.0,
+    "tilt": 0.305,
+    "radiusScale": 1.0,
+    "fxIntensity": 1.0,
+    "sparkDensity": 0.85,
+    "colorMode": "CHARACTER_SIGNATURE",
+    "signatureColorHex": "#00E5FF",
+    "tapPulseGain": 1.1,
+    "chargeBoostGain": 1.25,
+    "unlockWaveGain": 1.0
+  },
+  "rig9Part": {
+    "schemaVersion": 1,
+    "rigStandard": "25d_rig_9part",
+    "enabled": true,
+    "globalMotionScale": 1.0,
+    "parts": {
+      "hair": { "swayAmpX": 0.011, "swayAmpY": 0.0035, "breathWeight": 0.85, "gyroWeight": 1.25, "springStiffness": 44.0, "springDamping": 7.2 },
+      "head_face": { "swayAmpX": 0.0045, "swayAmpY": 0.003, "breathWeight": 0.9, "gyroWeight": 1.15, "springStiffness": 58.0, "springDamping": 9.8 },
+      "left_arm": { "swayAmpX": 0.006, "swayAmpY": 0.0025, "breathWeight": 0.72, "gyroWeight": 0.82, "springStiffness": 50.0, "springDamping": 8.6 },
+      "right_arm": { "swayAmpX": 0.006, "swayAmpY": 0.0025, "breathWeight": 0.72, "gyroWeight": 0.82, "springStiffness": 50.0, "springDamping": 8.6 },
+      "torso": { "swayAmpX": 0.003, "swayAmpY": 0.0045, "breathWeight": 1.0, "gyroWeight": 0.75, "springStiffness": 64.0, "springDamping": 11.0 },
+      "neck": { "swayAmpX": 0.0025, "swayAmpY": 0.002, "breathWeight": 0.8, "gyroWeight": 0.92, "springStiffness": 62.0, "springDamping": 10.5 },
+      "waist": { "swayAmpX": 0.0022, "swayAmpY": 0.0018, "breathWeight": 0.45, "gyroWeight": 0.5, "springStiffness": 70.0, "springDamping": 12.0 },
+      "right_leg": { "swayAmpX": 0.0008, "swayAmpY": 0.0006, "breathWeight": 0.12, "gyroWeight": 0.2, "springStiffness": 85.0, "springDamping": 14.0 },
+      "left_leg": { "swayAmpX": 0.0008, "swayAmpY": 0.0006, "breathWeight": 0.12, "gyroWeight": 0.2, "springStiffness": 85.0, "springDamping": 14.0 }
+    }
   }
 }

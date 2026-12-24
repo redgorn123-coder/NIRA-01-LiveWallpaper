@@ -130,10 +130,12 @@ class StudioVideoMixer4BTest {
         assertEquals(StudioLayerMixerSpec.LOOP_STANDARD, shortSourceClip.loopMode)
         assertTrue(shortSourceClip.removeAudio)
 
-        // 2. Gradle Media3 alignment & zero FFmpeg check
+        // 2. Gradle Media3 alignment & zero FFmpeg check (forward-compatible versionCode >= 30)
         val appGradle = resolveAppFile("build.gradle.kts").readText(Charsets.UTF_8)
-        assertTrue("versionCode must be 30", appGradle.contains("versionCode = 30"))
-        assertTrue("versionName must be 3.5.9", appGradle.contains("versionName = \"3.5.9\""))
+        val vcMatch = Regex("versionCode\\s*=\\s*(\\d+)").find(appGradle)
+        val vcVal = vcMatch?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+        assertTrue("versionCode must be >= 30 (found $vcVal)", vcVal >= 30)
+        assertTrue("versionName must be declared", Regex("versionName\\s*=\\s*\"\\d+\\.\\d+\\.\\d+\"").containsMatchIn(appGradle))
         assertTrue("media3-exoplayer must use media3Version", appGradle.contains("androidx.media3:media3-exoplayer:\$media3Version"))
         assertTrue("media3-transformer must match media3Version", appGradle.contains("androidx.media3:media3-transformer:\$media3Version"))
         assertTrue("media3-effect must match media3Version", appGradle.contains("androidx.media3:media3-effect:\$media3Version"))

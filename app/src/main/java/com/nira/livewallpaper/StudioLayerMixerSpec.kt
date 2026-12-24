@@ -134,6 +134,7 @@ object StudioLayerMixerSpec {
         // Layer 3: Subject (Custom Cutout or 2.5D Character)
         val subjectMode: String = SUBJECT_NONE,
         val characterId: String = WallpaperPrefs.DEFAULT_CHARACTER_ID,
+        val characterAuraFxEnabled: Boolean = true,
         // Layer 3.5: Weather / Foreground FX
         val weatherFxEnabled: Boolean = false,
         // Layer 4: HUD / Bottom Energy Bar
@@ -174,6 +175,7 @@ object StudioLayerMixerSpec {
                 auraPedestalIntensity = clampPedestalIntensity(auraPedestalIntensity),
                 subjectMode = safeSubject,
                 characterId = safeCharId,
+                characterAuraFxEnabled = characterAuraFxEnabled,
                 weatherFxEnabled = weatherFxEnabled,
                 hudEnergyBarEnabled = hudEnergyBarEnabled
             )
@@ -199,6 +201,7 @@ object StudioLayerMixerSpec {
             obj.put("layer2AuraPedestalIntensity", clean.auraPedestalIntensity.toDouble())
             obj.put("layer3SubjectMode", clean.subjectMode)
             obj.put("layer3CharacterId", clean.characterId)
+            obj.put("layer3CharacterAuraFxEnabled", clean.characterAuraFxEnabled)
             obj.put("layer35WeatherFxEnabled", clean.weatherFxEnabled)
             obj.put("layer4HudEnergyBarEnabled", clean.hudEnergyBarEnabled)
             return obj
@@ -329,6 +332,7 @@ object StudioLayerMixerSpec {
             auraPedestalIntensity = obj.optDouble("layer2AuraPedestalIntensity", fallback.auraPedestalIntensity.toDouble()).toFloat(),
             subjectMode = rawSubject,
             characterId = obj.optString("layer3CharacterId", fallback.characterId),
+            characterAuraFxEnabled = obj.optBoolean("layer3CharacterAuraFxEnabled", fallback.characterAuraFxEnabled),
             weatherFxEnabled = obj.optBoolean("layer35WeatherFxEnabled", fallback.weatherFxEnabled),
             hudEnergyBarEnabled = obj.optBoolean("layer4HudEnergyBarEnabled", fallback.hudEnergyBarEnabled)
         ).sanitized()
