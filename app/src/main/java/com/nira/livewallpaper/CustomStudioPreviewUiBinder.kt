@@ -228,7 +228,14 @@ object CustomStudioPreviewUiBinder {
             }
             val preferThai = LocalePrefHelper.isThaiEffective(activity)
             val mixerSummary = record.mixerState.summaryBadge(preferThai)
-            text = "$modeTag • $mixerSummary • Blur ${themeSet.homeScreen.blurRadius}px • Local-Only"
+            val charAuraBadge = if (record.mixerState.subjectMode == StudioLayerMixerSpec.SUBJECT_CHARACTER_25D) {
+                val prof = ModularCharacterRegistry.loadProfile(activity, record.mixerState.characterId)
+                val effAura = ModularCharacterRegistry.resolveEffectiveAuraSpec(activity, record.mixerState.characterId).first
+                " • " + activity.getString(R.string.char_aura_preview_badge_format, prof.displayName, effAura.auraStyle)
+            } else {
+                ""
+            }
+            text = "$modeTag • $mixerSummary$charAuraBadge • Blur ${themeSet.homeScreen.blurRadius}px • Local-Only"
             NiraUiTokens.applyCaptionStyle(this, sizeSp = 10f, color = themeSet.sharedTokens.primaryArgb)
         })
         topRow.addView(titleCol)

@@ -146,6 +146,9 @@ object WallpaperPrefs {
     const val KEY_STUDIO_VIDEO_SPEED = "local_studio_video_speed"
     const val KEY_STUDIO_MIXER_PEDESTAL_INTENSITY = "local_studio_mixer_pedestal_intensity"
 
+    // V3.6.0 Queue 5 Local-Only Per-Character Aura & FX Overrides Map (Never Synced to Cloud Firestore)
+    const val KEY_CHAR_AURA_FX_OVERRIDES_JSON = "local_char_aura_fx_overrides_json"
+
     const val WIDGET_GLASS_AMOLED = "amoled_solid"
     const val WIDGET_GLASS_FROST_65 = "frost_65"
     const val WIDGET_GLASS_CLEAR_30 = "clear_30"
@@ -167,7 +170,7 @@ object WallpaperPrefs {
     const val FALLBACK_CHARACTER_ID = "nira_01"
     const val DEFAULT_STAGE_ASSET = "stages/cyberlab_calm.png"
     const val DEFAULT_SHOW_CHARACTER = true
-    const val DEFAULT_PATCH_VERSION = "Bundled V3.5.9"
+    const val DEFAULT_PATCH_VERSION = "Bundled V3.6.0"
     const val DEFAULT_PATCH_MANIFEST_URL = "https://redgorn123-coder.github.io/NIRA-01-LiveWallpaper/patch_manifest.json"
 
     // Local-Only 3D Resolution Quality ("low" | "medium" | "high")
@@ -204,7 +207,8 @@ object WallpaperPrefs {
     fun migrateV311DefaultsIfNeeded(context: Context) {
         val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
         val curPatchVer = prefs.getString(KEY_ACTIVE_PATCH_VERSION, "").orEmpty()
-        if (curPatchVer.equals("Bundled V3.5.8", ignoreCase = true) ||
+        if (curPatchVer.equals("Bundled V3.5.9", ignoreCase = true) ||
+            curPatchVer.equals("Bundled V3.5.8", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.5.7", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.5.6", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.5.5", ignoreCase = true) ||
@@ -1628,6 +1632,36 @@ object WallpaperPrefs {
             .edit()
             .putFloat(KEY_STUDIO_MIXER_PEDESTAL_INTENSITY, safe)
             .apply()
+    }
+
+    // --- V3.6.0 Queue 5 Local-Only Per-Character Aura & FX Overrides Accessors (Never Synced to Cloud Firestore) ---
+
+    fun getCharAuraFxOverridesJson(context: Context): String {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_CHAR_AURA_FX_OVERRIDES_JSON, "")
+            ?.trim().orEmpty()
+    }
+
+    fun setCharAuraFxOverride(context: Context, characterId: String, spec: CharacterAuraFxSpec) {
+        val current = getCharAuraFxOverridesJson(context)
+        val updated = ModularCharacterRegistry.putOverrideInJson(current, characterId, spec)
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_CHAR_AURA_FX_OVERRIDES_JSON, updated)
+            .apply()
+    }
+
+    fun resetCharAuraFxOverride(context: Context, characterId: String) {
+        val current = getCharAuraFxOverridesJson(context)
+        val updated = ModularCharacterRegistry.removeOverrideInJson(current, characterId)
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_CHAR_AURA_FX_OVERRIDES_JSON, updated)
+            .apply()
+    }
+
+    fun hasCharAuraFxOverride(context: Context, characterId: String): Boolean {
+        return ModularCharacterRegistry.hasOverrideInJson(getCharAuraFxOverridesJson(context), characterId)
     }
 
     fun stageAssetPathToId(assetPath: String): String {

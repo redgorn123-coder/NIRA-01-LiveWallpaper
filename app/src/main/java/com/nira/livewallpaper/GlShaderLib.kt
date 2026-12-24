@@ -1003,5 +1003,150 @@ void main() {
     gl_FragColor = vec4(col, 1.0);
 }
 """
+
+    // V3.6.0 Queue 5 Per-Character Procedural Aura & FX Pass (STRICTLY 0 Texture Samplers <= 8 Global Max)
+    // Styles: 0 = TRIPLE_RING_CYBER, 1 = ORBIT_HALO, 2 = PULSE_HEX; uPassMode: 0.0 = back, 1.0 = front (face-clear)
+    const val CHARACTER_AURA_FX_FRAG = """precision highp float;
+varying vec2 vTexCoord;
+uniform float uTime;
+uniform float uPhase;
+uniform float uAspect;
+uniform vec2 uAnchor;
+uniform float uTilt;
+uniform float uRadiusScale;
+uniform float uAuraStyle;
+uniform float uPassMode;
+uniform vec3 uAuraColor;
+uniform float uFxIntensity;
+uniform float uSparkDensity;
+uniform float uChargeBlend;
+uniform float uTapWave;
+uniform float uUnlockWave;
+uniform float uLowBatPulse;
+
+float hashCharFx(float p) {
+    return fract(sin(p * 149.7 + 271.3) * 43758.5453123);
+}
+
+float sdHexagon(vec2 p, float r) {
+    const vec3 k = vec3(-0.866025404, 0.5, 0.577350269);
+    vec2 q = abs(p);
+    q -= 2.0 * min(dot(k.xy, q), 0.0) * k.xy;
+    q -= vec2(clamp(q.x, -k.z * r, k.z * r), r);
+    return length(q) * sign(q.y);
+}
+
+void main() {
+    float intensity = clamp(uFxIntensity, 0.0, 1.5);
+    if (intensity < 0.005 || uAuraStyle < -0.5) discard;
+
+    float baseRadX = 0.275 * clamp(uRadiusScale, 0.55, 1.60);
+    float safeTilt = clamp(uTilt, 0.15, 0.75);
+    float baseRadY = max(baseRadX * safeTilt * max(uAspect, 0.35), 0.014);
+
+    vec2 p = vec2(
+        (vTexCoord.x - uAnchor.x) / max(baseRadX, 0.05),
+        (vTexCoord.y - uAnchor.y) / max(baseRadY, 0.008)
+    );
+    float r = length(p);
+    float angle = atan(p.y, p.x);
+
+    float isFront = step(0.5, uPassMode);
+    float depthMask = mix(smoothstep(0.14, -0.05, p.y), smoothstep(-0.05, 0.14, p.y), isFront);
+    float pulse = 0.90 + 0.10 * sin(uPhase * 1.20) - 0.14 * uLowBatPulse * (0.5 + 0.5 * sin(uTime * 5.0));
+    float energyMult = (1.0 + 0.42 * uChargeBlend + 0.30 * uTapWave + 0.35 * uUnlockWave) * pulse;
+
+    float shapeEnergy = 0.0;
+    float coreWhiteMix = 0.0;
+
+    if (uAuraStyle < 0.5) {
+        // Style 0: TRIPLE_RING_CYBER — 3 crisp counter-rotating cyber rings + 48 ticks
+        float rOuter = exp(-pow((r - 0.96) / 0.022, 2.0));
+        float seg6 = smoothstep(0.20, 0.38, sin(angle * 6.0 - uPhase * 0.55));
+        float rMid = exp(-pow((r - 0.76) / 0.024, 2.0)) * (0.45 + 0.55 * seg6);
+        float normAng = fract((angle + 3.14159265) / 6.2831853);
+        float ticks = smoothstep(0.22, 0.36, fract(normAng * 48.0)) * smoothstep(0.78, 0.64, fract(normAng * 48.0));
+        float tickBand = smoothstep(0.54, 0.58, r) * smoothstep(0.68, 0.64, r);
+        float rInner = exp(-pow((r - 0.42) / 0.022, 2.0)) * (0.78 + 0.22 * cos(angle * 4.0 + uPhase * 1.1));
+        shapeEnergy = (rOuter * 0.95 + rMid * 0.82 + ticks * tickBand * 0.78 + rInner * 0.62) * depthMask;
+        coreWhiteMix = clamp(rOuter * 0.6 + ticks * tickBand * 0.4, 0.0, 1.0);
+    } else if (uAuraStyle < 1.5) {
+        // Style 1: ORBIT_HALO — Tilted dual-axis orbital arcs + orbiting energy nodes
+        float ringA = exp(-pow((r - 0.92) / 0.026, 2.0)) * (0.65 + 0.35 * sin(angle * 3.0 - uPhase * 0.95));
+        float rotA = uPhase * 0.45;
+        vec2 pSkew = vec2(p.x * cos(rotA) - p.y * sin(rotA) * 0.75, p.x * sin(rotA) * 0.75 + p.y * cos(rotA));
+        float rSkew = length(vec2(pSkew.x * 0.92, pSkew.y * 1.18));
+        float ringB = exp(-pow((rSkew - 0.72) / 0.024, 2.0)) * (0.55 + 0.45 * cos(angle * 2.0 + uPhase * 1.25));
+        float orbitNodes = 0.0;
+        for (int n = 0; n < 3; n++) {
+            float fn = float(n);
+            float na = uPhase * (0.75 + fn * 0.15) + fn * 2.094395;
+            vec2 nodePos = vec2(cos(na) * 0.92, sin(na) * 0.92);
+            float nd = length(p - nodePos);
+            orbitNodes += exp(-nd * nd * 36.0);
+        }
+        float innerMist = exp(-pow((r - 0.46) / 0.06, 2.0)) * 0.38;
+        shapeEnergy = (ringA * 0.88 + ringB * 0.78 + orbitNodes * 0.95 + innerMist) * depthMask;
+        coreWhiteMix = clamp(orbitNodes * 0.75 + ringA * 0.35, 0.0, 1.0);
+    } else {
+        // Style 2: PULSE_HEX — Rotating hexagonal cyber rune grid + concentric pulse
+        float rotH = uPhase * 0.18;
+        float ch = cos(rotH);
+        float sh = sin(rotH);
+        vec2 hp = vec2(p.x * ch - p.y * sh, p.x * sh + p.y * ch);
+        float hexOuter = exp(-pow(sdHexagon(hp, 0.86) / 0.026, 2.0));
+        float hexMid = exp(-pow(sdHexagon(hp, 0.62) / 0.024, 2.0)) * (0.70 + 0.30 * sin(uPhase * 1.6 + angle * 3.0));
+        float hexInner = exp(-pow(sdHexagon(hp, 0.36) / 0.022, 2.0)) * 0.65;
+        float cornerGlow = smoothstep(0.82, 0.98, abs(cos(atan(hp.y, hp.x) * 3.0))) * exp(-pow((r - 0.96) / 0.055, 2.0));
+        shapeEnergy = (hexOuter * 0.92 + hexMid * 0.76 + hexInner * 0.56 + cornerGlow * 0.70) * depthMask;
+        coreWhiteMix = clamp(hexOuter * 0.55 + cornerGlow * 0.55, 0.0, 1.0);
+    }
+
+    // Soft character foot grounding glow (strictly back pass only; never washes out shoes or face)
+    float footGlow = (1.0 - isFront) * exp(-r * r * 2.25) * 0.24;
+
+    // Reaction ripples (Tap + Unlock Wave) anchored to character
+    float reactionWave = 0.0;
+    if (uTapWave > 0.01) {
+        float wR = 0.25 + (1.0 - uTapWave) * 1.35;
+        reactionWave += exp(-pow((r - wR) / 0.08, 2.0)) * uTapWave * 0.95 * depthMask;
+    }
+    if (uUnlockWave > 0.01) {
+        float uR = 0.15 + (1.0 - uUnlockWave) * 1.55;
+        reactionWave += exp(-pow((r - uR) / 0.095, 2.0)) * uUnlockWave * 0.85 * depthMask;
+    }
+
+    // Rising procedural character micro-sparks (strictly face & upper-torso clear on front pass)
+    float sparkDens = clamp(uSparkDensity, 0.0, 1.5);
+    float sparks = 0.0;
+    if (sparkDens > 0.02) {
+        float faceClearX = smoothstep(0.11, 0.23, abs(vTexCoord.x - uAnchor.x));
+        float faceClearY = smoothstep(0.50, 0.64, vTexCoord.y);
+        float upperSafe = mix(1.0, clamp(max(faceClearX, faceClearY), 0.0, 1.0), isFront);
+        for (int i = 0; i < 10; i++) {
+            float fi = float(i) + 1.0 + isFront * 17.0;
+            float h1 = hashCharFx(fi * 3.71);
+            float h2 = hashCharFx(fi * 7.19);
+            float h3 = hashCharFx(fi * 11.43);
+            float spd = (0.12 + h1 * 0.16) * (1.0 + 0.65 * uChargeBlend);
+            float life = fract(uTime * spd + h2);
+            float sx = uAnchor.x + (h3 - 0.5) * (baseRadX * 1.65) + sin(uTime * 1.8 + fi) * 0.012;
+            float sy = uAnchor.y - life * 0.46;
+            vec2 sd = vec2((vTexCoord.x - sx) * uAspect, vTexCoord.y - sy);
+            float sz = 0.0028 * (0.70 + 0.50 * (1.0 - life));
+            sparks += exp(-dot(sd, sd) / max(sz * sz, 0.000001)) * sin(life * 3.14159) * upperSafe;
+        }
+        sparks *= sparkDens * 0.52;
+    }
+
+    float totalAura = (shapeEnergy * 0.92 + footGlow + reactionWave + sparks) * intensity * energyMult;
+    vec3 coreRgb = mix(uAuraColor, vec3(1.0), 0.22 * coreWhiteMix);
+    vec3 outRgb = coreRgb * (shapeEnergy * 0.92 * intensity * energyMult) +
+        uAuraColor * ((footGlow + reactionWave + sparks) * intensity * energyMult);
+    float outAlpha = clamp(totalAura * 0.88, 0.0, 0.94);
+    if (outAlpha < 0.003) discard;
+    gl_FragColor = vec4(outRgb, outAlpha);
+}
+"""
 }
 // EOF_VERIFIED: GlShaderLib.kt

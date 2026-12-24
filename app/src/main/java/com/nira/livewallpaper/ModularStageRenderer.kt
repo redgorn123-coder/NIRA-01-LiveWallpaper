@@ -205,6 +205,17 @@ class ModularStageRenderer(
     private var tuning: StageTuningConfig = StageTuningConfig.defaults()
     private var activeStage: StageManifest = StageManifest.defaultCyberLabCalm()
     private var activeCharacter: CharacterManifest = CharacterManifest.defaultNira01()
+    private var activeModularProfile: ModularCharacterProfile = ModularCharacterRegistry.getDefaultProfile()
+    private var activeCharAuraSpec: CharacterAuraFxSpec = activeModularProfile.defaultAuraFx
+    private var activeCharHasAuraOverride: Boolean = false
+    private val activeRig9PartEvaluator: CharacterRig9PartEvaluator = CharacterRig9PartEvaluator()
+    private var activeAuraResolution: CharacterAuraFxSpec.AuraLayerResolution = CharacterAuraFxSpec.resolveDecoupled4Layer(
+        backgroundCategory = CharacterAuraFxSpec.BG_CYBERLAB_STAGE,
+        characterVisible = true,
+        auraSpec = activeCharAuraSpec,
+        hasUserOverride = false
+    )
+    private var fxSpecDirty: Boolean = true
 
     // Per-frame Unified Stage-UV Transform state (Zero-GC, shared across Layers 1, 2, 3, 3.5)
     private var frameStageUvScaleX = 1.0f
@@ -223,10 +234,12 @@ class ModularStageRenderer(
     private var lastFrameMs = 0L
     private val targetRgb = FloatArray(3)
     private val smoothRgb = floatArrayOf(0.06f, 0.90f, 0.55f)
+    private val charAuraTargetRgb = FloatArray(3)
+    private val charAuraSmoothRgb = floatArrayOf(0.00f, 0.90f, 1.00f)
     private val deleteTexBuf = IntArray(1)
     private val oesTexMatrix = FloatArray(16).apply { Matrix.setIdentityM(this, 0) }
 
-    // 9 Linked Programs (from 10 Shaders in GlShaderLib, Max 8 Texture Units: 0..6 2D + 7 OES)
+    // 12 Linked Programs (Max 8 Texture Units globally: 0..6 2D + 7 OES; CHARACTER_AURA_FX uses 0 samplers)
     private var progStage = 0
     private var progStageVideoOes = 0
     private var progPedestal = 0
@@ -238,6 +251,7 @@ class ModularStageRenderer(
     private var progBar = 0
     private var progStudioCutout = 0
     private var progStudioProceduralBg = 0
+    private var progCharAuraFx = 0
 
     // Hybrid GL & Frame-Driven Fast Path Video Layer 1 (Unit 7 OES + Universal Rotation/PAR Center-Crop)
     @Volatile private var useHybridVideoOes = false
@@ -693,9 +707,24 @@ class ModularStageRenderer(
         triggerActiveBurstInternal()
         glHandler?.post {
             showCharacterLayer = show
+            fxSpecDirty = true
             recomputeActiveFxSpecOnGlThread()
             if (isVisible && isInitialized) {
                 syncRenderLoopForVisibilityOnGlThread()
+            }
+        }
+    }
+
+    fun setCharacterAuraFxLive(spec: CharacterAuraFxSpec, hasOverride: Boolean) {
+        val clean = spec.sanitized()
+        triggerActiveBurstInternal()
+        glHandler?.post {
+            activeCharAuraSpec = clean
+            activeCharHasAuraOverride = hasOverride
+            fxSpecDirty = true
+            recomputeActiveFxSpecOnGlThread()
+            if (isVisible && isInitialized) {
+                renderFrame()
             }
         }
     }
@@ -983,6 +1012,23 @@ class ModularStageRenderer(
         activeBurstUntilMs = now + ACTIVE_BURST_MS
     }
 
+    private fun resolveAuraBackgroundCategoryOnGlThread(): String {
+        val mixer = activeCustomMixer
+        if (mixer != null && CustomStudioThemeStore.isCustomStudioThemeId(localCustomStudioId)) {
+            return when (mixer.backgroundType) {
+                StudioLayerMixerSpec.BG_VIDEO_LOOP -> CharacterAuraFxSpec.BG_USER_VIDEO
+                StudioLayerMixerSpec.BG_PROCEDURAL_GLSL -> CharacterAuraFxSpec.BG_PROCEDURAL_GLSL
+                else -> CharacterAuraFxSpec.BG_CUSTOM_PHOTO
+            }
+        }
+        if (isCustomStudioPhotoActive()) return CharacterAuraFxSpec.BG_CUSTOM_PHOTO
+        return when (localThemeMode) {
+            WallpaperPrefs.THEME_USER_VIDEO -> CharacterAuraFxSpec.BG_USER_VIDEO
+            WallpaperPrefs.THEME_LIVE_SHADER -> CharacterAuraFxSpec.BG_PROCEDURAL_GLSL
+            else -> CharacterAuraFxSpec.BG_CYBERLAB_STAGE
+        }
+    }
+
     private fun recomputeActiveFxSpecOnGlThread() {
         val spec = VideoViewportTransform.resolveLayerFxSpec(
             themeMode = localThemeMode,
@@ -1005,7 +1051,7 @@ class ModularStageRenderer(
             spec.copy(
                 characterVisible = charVis,
                 pedestalFxEnabled = pedOn,
-                stageRecessEnabled = pedOn && charVis,
+                stageRecessEnabled = false,
                 hudAndBarEnabled = hudOn,
                 isVideoFastPassthrough = fastPass,
                 fxProfileId = "custom_studio_mixer_v2:${mixer.backgroundType.lowercase()}"
@@ -1022,7 +1068,17 @@ class ModularStageRenderer(
         } else {
             spec
         }
+        val bgCategory = resolveAuraBackgroundCategoryOnGlThread()
+        val mixerAllowsAura = mixer?.let { it.characterAuraFxEnabled && (it.auraPedestalEnabled || it.subjectMode == StudioLayerMixerSpec.SUBJECT_CHARACTER_25D) } ?: true
+        activeAuraResolution = CharacterAuraFxSpec.resolveDecoupled4Layer(
+            backgroundCategory = bgCategory,
+            characterVisible = activeFxSpec.characterVisible,
+            auraSpec = activeCharAuraSpec,
+            hasUserOverride = activeCharHasAuraOverride,
+            mixerAllowsAura = mixerAllowsAura
+        )
         isVideoFastPassthroughActive = activeFxSpec.isVideoFastPassthrough
+        fxSpecDirty = false
     }
 
     private fun isCustomStudioPackActive(): Boolean {
@@ -1140,6 +1196,17 @@ class ModularStageRenderer(
         activeNightState = NightModeScheduler.evaluateNightState(context)
         lastNightEvalMs = SystemClock.uptimeMillis()
         activeDualScene = DualSceneController.resolveRenderParams(context, keyguardLockedLive, engineRoleHint)
+        val activeCharIdForAura = activeCustomMixer?.takeIf {
+            it.subjectMode == StudioLayerMixerSpec.SUBJECT_CHARACTER_25D
+        }?.characterId ?: activeCharacter.id
+        activeModularProfile = ModularCharacterRegistry.loadProfile(context, activeCharIdForAura)
+        val resolvedAuraPair = ModularCharacterRegistry.resolveEffectiveAuraSpec(
+            activeModularProfile,
+            WallpaperPrefs.getCharAuraFxOverridesJson(context)
+        )
+        activeCharAuraSpec = resolvedAuraPair.first
+        activeCharHasAuraOverride = resolvedAuraPair.second
+        fxSpecDirty = true
         recomputeActiveFxSpecOnGlThread()
         if (!localParallaxEnabled) {
             filamentRenderer?.setTargetParallaxDeg(0f)
@@ -1385,6 +1452,7 @@ class ModularStageRenderer(
         progBar = compileProgram("ENERGY_BAR", GlShaderLib.QUAD_VERT, GlShaderLib.ENERGY_BAR_FRAG)
         progStudioCutout = compileProgram("STUDIO_CUTOUT", GlShaderLib.QUAD_VERT, GlShaderLib.STUDIO_CUTOUT_FRAG)
         progStudioProceduralBg = compileProgram("STUDIO_PROC_BG", GlShaderLib.QUAD_VERT, GlShaderLib.STUDIO_PROCEDURAL_BG_FRAG)
+        progCharAuraFx = compileProgram("CHAR_AURA_FX", GlShaderLib.QUAD_VERT, GlShaderLib.CHARACTER_AURA_FX_FRAG)
 
         texDummyTransparent = create1x1TransparentTexture()
         lastLoadedPatchTs = WallpaperPrefs.getActivePatchUpdatedAt(context)
@@ -1990,6 +2058,16 @@ class ModularStageRenderer(
         val manifest = CharacterRegistry.getCharacter(context, characterId)
         activeCharacter = manifest
         activeAnimator = CharacterAnimatorFactory.create(manifest)
+        activeModularProfile = ModularCharacterRegistry.loadProfile(context, manifest.id)
+        val resolvedAura = ModularCharacterRegistry.resolveEffectiveAuraSpec(
+            activeModularProfile,
+            WallpaperPrefs.getCharAuraFxOverridesJson(context)
+        )
+        activeCharAuraSpec = resolvedAura.first
+        activeCharHasAuraOverride = resolvedAura.second
+        activeRig9PartEvaluator.reset()
+        fxSpecDirty = true
+        recomputeActiveFxSpecOnGlThread()
         releaseFilamentResources()
 
         if (FilamentCharacterRenderer.IS_AVAILABLE_IN_BUILD && localEnable3dExperimental && manifest.isFilament3D && progOesChar != 0) {
@@ -2265,8 +2343,11 @@ class ModularStageRenderer(
             activeNightState = NightModeScheduler.evaluateNightState(context)
         }
 
-        recomputeActiveFxSpecOnGlThread()
+        if (fxSpecDirty) {
+            recomputeActiveFxSpecOnGlThread()
+        }
         val fxSpec = activeFxSpec
+        val auraRes = activeAuraResolution
 
         // Dedicated Unit 7 (GL_TEXTURE7) SurfaceTexture.updateTexImage() strictly on GLThread!
         if (useHybridVideoOes && hybridVideoFrameAvailable.compareAndSet(true, false)) {
@@ -2427,8 +2508,32 @@ class ModularStageRenderer(
         smoothRgb[1] += (targetRgb[1] - smoothRgb[1]) * colorAlpha
         smoothRgb[2] += (targetRgb[2] - smoothRgb[2]) * colorAlpha
 
+        // Queue 5 Zero-GC Per-Character Aura RGB smoothing (FOLLOW_THEME / BATTERY / WEATHER / SIGNATURE)
+        CharacterAuraFxSpec.resolveEffectiveRgbZeroGc(
+            spec = activeCharAuraSpec,
+            batteryPercent = targetBatteryPercent,
+            isCharging = targetCharging,
+            themeAccentRgb24 = localThemeAccentArgb and 0x00FFFFFF,
+            weatherAccentRgb24 = activeWeatherSnapshot.resolveWeatherAccentArgb() and 0x00FFFFFF,
+            weatherStale = WeatherStateStore.isLiveCacheStale(context, activeWeatherSnapshot),
+            nightAuraScale = activeNightState.auraScale,
+            dualSceneAuraBoost = activeDualScene.auraBoost,
+            outRgb = charAuraTargetRgb
+        )
+        charAuraSmoothRgb[0] += (charAuraTargetRgb[0] - charAuraSmoothRgb[0]) * colorAlpha
+        charAuraSmoothRgb[1] += (charAuraTargetRgb[1] - charAuraSmoothRgb[1]) * colorAlpha
+        charAuraSmoothRgb[2] += (charAuraTargetRgb[2] - charAuraSmoothRgb[2]) * colorAlpha
+
         if (fxSpec.characterVisible && !useFilament3D) {
             activeAnimator.update(elapsedSec, dt, chargeBlend, targetBatteryPercent)
+            activeRig9PartEvaluator.updateFromMotionState(
+                spec = activeModularProfile.rig9PartSpec,
+                elapsedSec = elapsedSec,
+                dtSec = dt,
+                gyroX = effectiveGyroBuf[0],
+                gyroY = effectiveGyroBuf[1],
+                motionState = motionState
+            )
         }
 
         val lowBatPulse = if (BatteryAuraPalette.isLowBattery(targetBatteryPercent)) 1.0f else 0.0f
@@ -2465,10 +2570,22 @@ class ModularStageRenderer(
             frameScreenAnchorY = stage.anchorY
         }
 
+        val charAnchorX = if (auraRes.useStageUvCharacterAnchor) {
+            frameScreenAnchorX
+        } else {
+            (CharacterAuraFxSpec.SCREEN_SPACE_ANCHOR_X + effectiveGyroBuf[0] * 0.012f).coerceIn(0.15f, 0.85f)
+        }
+        val charAnchorY = if (auraRes.useStageUvCharacterAnchor) {
+            frameScreenAnchorY
+        } else {
+            (CharacterAuraFxSpec.SCREEN_SPACE_ANCHOR_Y - effectiveGyroBuf[1] * 0.008f).coerceIn(0.45f, 0.94f)
+        }
+
         GLES20.glViewport(0, 0, surfaceWidth, surfaceHeight)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
 
         // Layer 1: Procedural GLSL (0 Samplers) OR 0ms Poster-First Video OES (Unit 7) OR Static Stage (<= 2 Samplers)
+        // Strictly passes auraRes.stageRecessEnabled so CyberLab stage_uv recess NEVER bleeds onto Video/Photo/GLSL backgrounds!
         val showPreBlurredHomeForCustomVideo = isCustomStudioVideoActive() &&
             !isPreviewMode &&
             !keyguardLockedLive &&
@@ -2478,13 +2595,22 @@ class ModularStageRenderer(
         if (isCustomStudioProceduralActive() && progStudioProceduralBg != 0 && activeCustomSeedParams != null) {
             drawLayer1StudioProceduralBg(activeCustomSeedParams!!)
         } else if (canDrawOesVideo && !showPreBlurredHomeForCustomVideo) {
-            drawLayer1StageVideoOes(stage, fxSpec.characterVisible, fxSpec.pedestalFxEnabled)
+            drawLayer1StageVideoOes(stage, fxSpec.characterVisible, auraRes.stageRecessEnabled)
         } else {
-            drawLayer1Stage(stage, fxSpec.characterVisible, fxSpec.pedestalFxEnabled)
+            drawLayer1Stage(stage, fxSpec.characterVisible, auraRes.stageRecessEnabled)
         }
-        // Layer 2 Aura Pedestal Back: strictly decoupled via CharacterStageFxSpec (never floats over standalone User Video!)
-        if (fxSpec.pedestalFxEnabled) {
+        // Layer 2 Aura Back: CyberLab Stage-Locked Pedestal (stage_uv intact) OR Character-Owned 0-Sampler Procedural Aura
+        if (auraRes.stagePedestalRingEnabled) {
             drawLayer2PedestalBack(aspect, lowBatPulse, cfg, stage)
+        } else if (auraRes.perCharacterAuraEnabled) {
+            drawLayer2Or35CharacterAuraFx(
+                isFrontPass = false,
+                aspect = aspect,
+                anchorX = charAnchorX,
+                anchorY = charAnchorY,
+                lowBatPulse = lowBatPulse,
+                motionState = motionState
+            )
         }
         val shedMaskNow = EmergencyMedicV2.getActiveEphemeralShedMask()
         // V3.5.0 Smart Fit Clock Gate (honors 6-Layer Mixer depth clock toggle independently of HUD)
@@ -2509,12 +2635,21 @@ class ModularStageRenderer(
             if (useFilament3D) {
                 drawLayer3Filament3D(nowNanos, dt)
             } else {
-                drawLayer3Character25D(aspect, frameScreenAnchorX, frameScreenAnchorY, stage)
+                drawLayer3Character25D(aspect, charAnchorX, charAnchorY, stage, auraRes.perCharacterAuraEnabled)
             }
         }
-        // Layer 3.5 Aura Pedestal Front: bound to active character or calibrated stage ONLY
-        if (fxSpec.pedestalFxEnabled) {
+        // Layer 3.5 Aura Front: CyberLab Stage-Locked Front Arc OR Character-Owned 0-Sampler Procedural Front Arc
+        if (auraRes.stagePedestalRingEnabled) {
             drawLayer35PedestalFront(aspect, lowBatPulse, cfg, stage, drawCharNow)
+        } else if (auraRes.perCharacterAuraEnabled && drawCharNow) {
+            drawLayer2Or35CharacterAuraFx(
+                isFrontPass = true,
+                aspect = aspect,
+                anchorX = charAnchorX,
+                anchorY = charAnchorY,
+                lowBatPulse = lowBatPulse,
+                motionState = motionState
+            )
         }
         // V3.4.0 Layer 3.5 Weather FX Overlay: above character/pedestal, strictly BELOW HUD & Energy Bar!
         if ((shedMaskNow and EmergencyMedicV2.SHED_WEATHER_FX) == 0) {
@@ -2765,7 +2900,13 @@ class ModularStageRenderer(
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, 0)
     }
 
-    private fun drawLayer3Character25D(aspect: Float, anchorScreenX: Float, anchorScreenY: Float, stage: StageManifest) {
+    private fun drawLayer3Character25D(
+        aspect: Float,
+        anchorScreenX: Float,
+        anchorScreenY: Float,
+        stage: StageManifest,
+        usePerCharacterAuraColor: Boolean
+    ) {
         if (progCharacter == 0 || texChar == 0) return
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
@@ -2790,12 +2931,19 @@ class ModularStageRenderer(
         val localTapX = ((tapPosX - leftNorm) / quadWidthNorm.coerceAtLeast(0.05f)).coerceIn(0f, 1f)
         val localTapY = ((tapPosY - topNorm) / quadHeightNorm.coerceAtLeast(0.05f)).coerceIn(0f, 1f)
 
+        val auraR = if (usePerCharacterAuraColor) charAuraSmoothRgb[0] else smoothRgb[0]
+        val auraG = if (usePerCharacterAuraColor) charAuraSmoothRgb[1] else smoothRgb[1]
+        val auraB = if (usePerCharacterAuraColor) charAuraSmoothRgb[2] else smoothRgb[2]
+
         GLES20.glUniform4f(GLES20.glGetUniformLocation(progCharacter, "uRect"), ndcLeft, ndcBottom, ndcRight, ndcTop)
-        GLES20.glUniform3f(GLES20.glGetUniformLocation(progCharacter, "uAuraColor"), smoothRgb[0], smoothRgb[1], smoothRgb[2])
+        GLES20.glUniform3f(GLES20.glGetUniformLocation(progCharacter, "uAuraColor"), auraR, auraG, auraB)
         GLES20.glUniform2f(GLES20.glGetUniformLocation(progCharacter, "uTexelSize"), 1f / charImgW.toFloat(), 1f / charImgH.toFloat())
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharacter, "uTime"), elapsedSec)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharacter, "uBreathPhase"), activeAnimator.getBreathingPhase())
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharacter, "uBreathAmp"), activeAnimator.getBreathingAmplitude())
+        GLES20.glUniform1f(
+            GLES20.glGetUniformLocation(progCharacter, "uBreathAmp"),
+            activeAnimator.getBreathingAmplitude() * activeRig9PartEvaluator.effectiveBreathMult
+        )
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharacter, "uFootAnchorY"), effectiveFootY)
         val windMult = motionBus.state.windSwayStrength
         val rimPulseBoost = 1.0f + motionBus.state.chargingSurgeProgress * 0.55f + motionBus.state.audioPulse * 0.25f
@@ -2803,8 +2951,14 @@ class ModularStageRenderer(
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharacter, "uOuterRimOnly"), if (activeCharacter.outerRimOnly || !bodyIsTrueAlpha) 1.0f else 0.0f)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharacter, "uRimStrength"), effectiveRimStrength)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharacter, "uRimWidthPx"), activeCharacter.rimWidthPx)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharacter, "uHairSwayAmp"), activeCharacter.hairSwayAmp * windMult)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharacter, "uClothSwayAmp"), activeCharacter.clothSwayAmp * windMult)
+        GLES20.glUniform1f(
+            GLES20.glGetUniformLocation(progCharacter, "uHairSwayAmp"),
+            activeCharacter.hairSwayAmp * windMult * activeRig9PartEvaluator.effectiveHairSwayMult
+        )
+        GLES20.glUniform1f(
+            GLES20.glGetUniformLocation(progCharacter, "uClothSwayAmp"),
+            activeCharacter.clothSwayAmp * windMult * activeRig9PartEvaluator.effectiveClothSwayMult
+        )
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharacter, "uChargeBlend"), chargeBlend)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharacter, "uChargeGlowBoost"), activeCharacter.chargeGlowBoost)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharacter, "uBlinkWeight"), activeAnimator.getBlinkWeight())
@@ -2820,7 +2974,11 @@ class ModularStageRenderer(
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharacter, "uSpecularStrength"), activeCharacter.specularStrength)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharacter, "uLedSyncStrength"), activeCharacter.ledSyncStrength)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharacter, "uGreetBlend"), activeAnimator.getGreetBlend())
-        GLES20.glUniform2f(GLES20.glGetUniformLocation(progCharacter, "uSpringOffset"), activeAnimator.getSpringTiltX(), activeAnimator.getSpringNodY())
+        GLES20.glUniform2f(
+            GLES20.glGetUniformLocation(progCharacter, "uSpringOffset"),
+            (activeAnimator.getSpringTiltX() + activeRig9PartEvaluator.effectiveSpringOffsetX).coerceIn(-0.08f, 0.08f),
+            (activeAnimator.getSpringNodY() + activeRig9PartEvaluator.effectiveSpringOffsetY).coerceIn(-0.04f, 0.04f)
+        )
         GLES20.glUniform2f(GLES20.glGetUniformLocation(progCharacter, "uTapPos"), localTapX, localTapY)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharacter, "uTapAge"), tapAge)
         val effNightDim = max(activeNightState.dimFactor, activeDualScene.extraStageDim)
@@ -2900,6 +3058,62 @@ class ModularStageRenderer(
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestalFront, "uTapAge"), tapAge)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestalFront, "uShowCharacter"), if (effectiveShowChar) 1.0f else 0.0f)
         drawBoundQuad(progPedestalFront)
+    }
+
+    /**
+     * Queue 5 (V3.6.0 / VC 31) Per-Character Procedural Aura & FX Pass (STRICTLY 0 Texture Samplers, Zero-GC).
+     * Anchored directly to the character's foot/body position so characters + their signature aura
+     * render cleanly over any background (2.5D Stage, User Video, Custom Photo, Procedural GLSL)
+     * without forcing CyberLab's fixed stage_uv pedestal angle onto unrelated backgrounds.
+     */
+    private fun drawLayer2Or35CharacterAuraFx(
+        isFrontPass: Boolean,
+        aspect: Float,
+        anchorX: Float,
+        anchorY: Float,
+        lowBatPulse: Float,
+        motionState: ActivityMotionState
+    ) {
+        if (progCharAuraFx == 0) return
+        val spec = activeCharAuraSpec
+        val styleIdx = spec.shaderStyleIndex()
+        if (styleIdx < 0) return
+
+        val effAnchorX = (anchorX + spec.anchorOffsetX).coerceIn(0.05f, 0.95f)
+        val effAnchorY = (anchorY + spec.anchorOffsetY).coerceIn(0.25f, 0.96f)
+        val tapWave = ((1.0f - tapAge).coerceIn(0.0f, 1.0f) * spec.tapPulseGain).coerceIn(0.0f, 1.5f)
+        val unlockWave = (motionState.unlockWakePulse * spec.unlockWaveGain).coerceIn(0.0f, 1.5f)
+        val chargeFactor = (chargeBlend * spec.chargeBoostGain + motionState.chargingSurgeProgress * 0.45f).coerceIn(0.0f, 1.8f)
+        val mixerIntensityScale = if (isCustomStudioPackActive()) activeCustomPedestalIntensity else 1.0f
+        val effIntensity = (spec.fxIntensity * mixerIntensityScale * (0.90f + 0.10f * motionState.energyPulseGain)).coerceIn(0.0f, 1.5f)
+        if (effIntensity < 0.005f) return
+
+        GLES20.glEnable(GLES20.GL_BLEND)
+        GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE)
+        GLES20.glUseProgram(progCharAuraFx)
+
+        GLES20.glUniform4f(GLES20.glGetUniformLocation(progCharAuraFx, "uRect"), -1f, -1f, 1f, 1f)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharAuraFx, "uTime"), elapsedSec)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharAuraFx, "uPhase"), phaseAcc)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharAuraFx, "uAspect"), aspect)
+        GLES20.glUniform2f(GLES20.glGetUniformLocation(progCharAuraFx, "uAnchor"), effAnchorX, effAnchorY)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharAuraFx, "uTilt"), spec.tilt)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharAuraFx, "uRadiusScale"), spec.radiusScale)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharAuraFx, "uAuraStyle"), styleIdx.toFloat())
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharAuraFx, "uPassMode"), if (isFrontPass) 1.0f else 0.0f)
+        GLES20.glUniform3f(
+            GLES20.glGetUniformLocation(progCharAuraFx, "uAuraColor"),
+            charAuraSmoothRgb[0],
+            charAuraSmoothRgb[1],
+            charAuraSmoothRgb[2]
+        )
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharAuraFx, "uFxIntensity"), effIntensity)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharAuraFx, "uSparkDensity"), spec.sparkDensity)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharAuraFx, "uChargeBlend"), chargeFactor)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharAuraFx, "uTapWave"), tapWave)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharAuraFx, "uUnlockWave"), unlockWave)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharAuraFx, "uLowBatPulse"), lowBatPulse)
+        drawBoundQuad(progCharAuraFx)
     }
 
     /**
@@ -3158,7 +3372,7 @@ class ModularStageRenderer(
             texDummyTransparent = deleteTextureSafe(texDummyTransparent)
             texHud = deleteTextureSafe(texHud)
             texDepthClock = deleteTextureSafe(texDepthClock)
-            val progs = intArrayOf(progStage, progStageVideoOes, progPedestal, progPedestalFront, progCharacter, progOesChar, progWeatherFx, progHud, progBar, progStudioCutout, progStudioProceduralBg)
+            val progs = intArrayOf(progStage, progStageVideoOes, progPedestal, progPedestalFront, progCharacter, progOesChar, progWeatherFx, progHud, progBar, progStudioCutout, progStudioProceduralBg, progCharAuraFx)
             for (p in progs) {
                 if (p != 0) GLES20.glDeleteProgram(p)
             }
@@ -3174,6 +3388,7 @@ class ModularStageRenderer(
         progBar = 0
         progStudioCutout = 0
         progStudioProceduralBg = 0
+        progCharAuraFx = 0
 
         hudRenderer?.release()
         hudRenderer = null

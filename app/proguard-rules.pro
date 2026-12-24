@@ -247,6 +247,19 @@
 -keep class com.nira.livewallpaper.VideoMixerStudioUiBinder { *; }
 -keep class com.nira.livewallpaper.VideoMixerStudioUiBinder$* { *; }
 
+# V3.6.0 (VC 31) Queue 5 Modular Independent Character, Per-Character Aura/FX & 25d_rig_9part Motion Spec
+-keep class com.nira.livewallpaper.CharacterAuraFxSpec { *; }
+-keep class com.nira.livewallpaper.CharacterAuraFxSpec$* { *; }
+-keep class com.nira.livewallpaper.RigPartMotionConfig { *; }
+-keep class com.nira.livewallpaper.RigPartMotionConfig$* { *; }
+-keep class com.nira.livewallpaper.CharacterRig9PartSpec { *; }
+-keep class com.nira.livewallpaper.CharacterRig9PartSpec$* { *; }
+-keep class com.nira.livewallpaper.CharacterRig9PartEvaluator { *; }
+-keep class com.nira.livewallpaper.ModularCharacterProfile { *; }
+-keep class com.nira.livewallpaper.ModularCharacterRegistry { *; }
+-keep class com.nira.livewallpaper.CharacterAuraFxUiBinder { *; }
+-keep class com.nira.livewallpaper.CharacterAuraFxUiBinder$* { *; }
+
 # Media3 ExoPlayer Core + Transformer/Effect (0 FFmpeg, 0 .so, 16 KB Safe)
 -keep class androidx.media3.exoplayer.** { *; }
 -keep class androidx.media3.transformer.** { *; }
