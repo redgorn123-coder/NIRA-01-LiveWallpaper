@@ -30,7 +30,8 @@ object StudioCanaryGuard {
     enum class StudioStage(val wireCode: String) {
         PICK_DECODE("PICK_DECODE"),
         AI_CUTOUT("AI_CUTOUT"),
-        BLUR_EXPORT("BLUR_EXPORT")
+        BLUR_EXPORT("BLUR_EXPORT"),
+        VIDEO_TRANSFORM("VIDEO_TRANSFORM")
     }
 
     enum class StudioPreflightVerdict(val wireCode: String) {
@@ -212,6 +213,34 @@ object StudioCanaryGuard {
     }
 
     /**
+     * Reports hardware encoder / Media3 Transformer failures via EmergencyMedicV2.studioCanary
+     * (`NIRA-STUDIO-CODEC`), recycles temporary Bitmaps, and deterministically purges `custom_studio_staging/`.
+     */
+    fun handleStudioCodecFailure(
+        context: Context,
+        stage: StudioStage,
+        throwable: Throwable,
+        codecHolder: String = "Transformer",
+        workingBitmaps: List<Bitmap?> = emptyList()
+    ): EmergencyMedicV2.RecoveryOutcome {
+        val appCtx = context.applicationContext
+        recycleBitmapsSafe(workingBitmaps)
+        val cleaned = cleanupStagingDir(appCtx)
+        val ramPair = queryAvailRamMbAndLowFlag(appCtx)
+        BlackboxV2Store.recordInfo(
+            appCtx,
+            "StudioCanary",
+            "STUDIO_CODEC_ABORTED",
+            "stage=${stage.wireCode} holder=$codecHolder ram=${ramPair.first}MB cleaned=$cleaned err=${throwable.javaClass.simpleName}"
+        )
+        return EmergencyMedicV2.studioCanary.reportStudioCodecFailure(
+            context = appCtx,
+            errorClass = throwable.javaClass.simpleName,
+            codecHolder = codecHolder
+        )
+    }
+
+    /**
      * Pure-JVM testable guarded execution helper verifying deterministic OOM trap + temp staging sweep.
      */
     fun runGuardedPure(
@@ -222,10 +251,15 @@ object StudioCanaryGuard {
         val preFlight = evaluatePreFlightPure(inputs)
         if (!preFlight.canProceed) {
             val cleaned = cleanupStagingDir(filesDir)
+            val code = if (inputs.stage == StudioStage.VIDEO_TRANSFORM && preFlight.verdict == StudioPreflightVerdict.REJECT_THERMAL) {
+                EmergencyMedicV2.IncidentCode.STUDIO_CODEC.code
+            } else {
+                EmergencyMedicV2.IncidentCode.STUDIO_OOM.code
+            }
             return GuardedPureOutcome(
                 success = false,
                 oomTrapped = preFlight.verdict == StudioPreflightVerdict.REJECT_LOW_RAM,
-                incidentCode = EmergencyMedicV2.IncidentCode.STUDIO_OOM.code,
+                incidentCode = code,
                 stagingFilesCleaned = cleaned,
                 errorClass = preFlight.reasonCode
             )
@@ -242,10 +276,17 @@ object StudioCanaryGuard {
         } catch (t: Throwable) {
             val cleaned = cleanupStagingDir(filesDir)
             val isOom = (t is OutOfMemoryError) || (t.cause is OutOfMemoryError)
+            val code = if (isOom) {
+                EmergencyMedicV2.IncidentCode.STUDIO_OOM.code
+            } else if (inputs.stage == StudioStage.VIDEO_TRANSFORM) {
+                EmergencyMedicV2.IncidentCode.STUDIO_CODEC.code
+            } else {
+                EmergencyMedicV2.IncidentCode.STUDIO_OOM.code
+            }
             GuardedPureOutcome(
                 success = false,
                 oomTrapped = isOom,
-                incidentCode = EmergencyMedicV2.IncidentCode.STUDIO_OOM.code,
+                incidentCode = code,
                 stagingFilesCleaned = cleaned,
                 errorClass = t.javaClass.simpleName
             )

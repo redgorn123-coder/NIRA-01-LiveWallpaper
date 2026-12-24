@@ -69,10 +69,11 @@ import kotlin.math.roundToInt
 class MainActivity : Activity(), SurfaceHolder.Callback {
 
     companion object {
-        private const val APP_VERSION_DISPLAY = "V3.5.8 (VC 29)"
+        private const val APP_VERSION_DISPLAY = "V3.5.9 (VC 30)"
         private const val REQ_IMPORT_PATCH_ZIP = 2101
         private const val REQ_IMPORT_LOCAL_VIDEO = 2102
         private const val REQ_PICK_STUDIO_PHOTO = 2103
+        private const val REQ_PICK_STUDIO_VIDEO = 2104
         private const val REQ_GOOGLE_SIGN_IN = 2301
         private const val REQ_GOOGLE_REAUTH_DELETE = 2302
 
@@ -494,6 +495,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         }
         if (requestCode == REQ_PICK_STUDIO_PHOTO && resultCode == RESULT_OK) {
             data?.data?.let { uri: Uri -> openPhotoStudioForPickedUri(uri) }
+            return
+        }
+        if (requestCode == REQ_PICK_STUDIO_VIDEO && resultCode == RESULT_OK) {
+            data?.data?.let { uri: Uri -> openVideoStudioForPickedUri(uri) }
             return
         }
         if (requestCode == REQ_GOOGLE_SIGN_IN) {
@@ -1333,33 +1338,38 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     }
 
     private fun openCustomStudioPreviewDialog(record: CustomStudioThemeStore.CustomStudioPackRecord) {
+        val mixer = record.mixerState.sanitized()
+        val wantsChar25d = mixer.subjectMode == StudioLayerMixerSpec.SUBJECT_CHARACTER_25D
+        val wantsOverlayOnVideo = mixer.hudEnergyBarEnabled ||
+            mixer.auraPedestalEnabled ||
+            mixer.depthClockEnabled ||
+            mixer.weatherFxEnabled
         CustomStudioPreviewUiBinder.showCustomStudioPreviewDialog(
             activity = this@MainActivity,
             record = record,
             onLivePreviewClick = { chosen: ThemeSetManifest ->
                 draftThemeMode = chosen.linkedEngineMode
                 draftThemeId = chosen.themeId
-                draftShowChar = false
-                draftVideoHud = false
+                draftShowChar = wantsChar25d
+                draftVideoHud = wantsOverlayOnVideo
                 hasUnappliedThemeDraft = (draftThemeId != WallpaperPrefs.getActiveThemeId(this@MainActivity))
-                if (::videoHudOverlaySwitch.isInitialized) setSwitchCheckedSilently(videoHudOverlaySwitch, false)
-                if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, false)
+                if (::videoHudOverlaySwitch.isInitialized) setSwitchCheckedSilently(videoHudOverlaySwitch, wantsOverlayOnVideo)
+                if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, wantsChar25d)
                 activeCarouselIndex = themeModeToCarouselIndex(chosen.linkedEngineMode)
                 pushDraftToPreviewRenderer()
-                reconcilePreviewEngine(forceRestart = false)
+                reconcilePreviewEngine(forceRestart = true)
                 selectNavTab(NAV_THEMES)
                 refreshAllUi()
             },
             onApplyThemeClick = { chosen: ThemeSetManifest ->
                 ThemeLaunchCatalogV357.applyLaunchThemeToLocalPrefs(this@MainActivity, chosen)
-                WallpaperPrefs.setVideoHudOverlayEnabled(this@MainActivity, false)
-                if (::videoHudOverlaySwitch.isInitialized) setSwitchCheckedSilently(videoHudOverlaySwitch, false)
+                if (::videoHudOverlaySwitch.isInitialized) setSwitchCheckedSilently(videoHudOverlaySwitch, wantsOverlayOnVideo)
                 draftThemeMode = chosen.linkedEngineMode
                 draftThemeId = chosen.themeId
-                draftShowChar = false
-                draftVideoHud = false
+                draftShowChar = wantsChar25d
+                draftVideoHud = wantsOverlayOnVideo
                 hasUnappliedThemeDraft = false
-                if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, false)
+                if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, wantsChar25d)
                 WallpaperPrefs.setDualSceneEnabled(this@MainActivity, true)
                 activeCarouselIndex = themeModeToCarouselIndex(chosen.linkedEngineMode)
                 pushDraftToPreviewRenderer()
@@ -1540,7 +1550,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 refreshAutoCleanControls()
                 notifyWallpaperLocalReload(immediate = true)
                 refreshAllUi()
-            }
+            },
+            onOpenVideoStudioClick = { openStudioVideoPickerSaf() },
+            onOpenMixerGlslClick = { openProceduralMixerStudio() }
         )
         val v357DownloadsHost = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -3794,6 +3806,85 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         PhotoStudioUiBinder.showPhotoStudioWizardDialog(
             activity = this,
             photoUri = uri,
+            onThemeSaved = { savedRecord: CustomStudioThemeStore.CustomStudioPackRecord ->
+                refreshVaultCacheList()
+                refreshAutoCleanControls()
+                myStudioLibraryHandles?.refresh()
+                selectNavTab(NAV_WIDGETS)
+                selectLibrarySubModeAction?.invoke(1)
+                openCustomStudioPreviewDialog(savedRecord)
+            }
+        )
+    }
+
+    /**
+     * Queue 4B Zero-Permission Local Video Picker (Android 13+ Photo Picker with SAF ACTION_OPEN_DOCUMENT fallback).
+     */
+    private fun openStudioVideoPickerSaf() {
+        if (patchBusy) return
+        try {
+            val pickerIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).apply {
+                    this.type = "video/*"
+                }
+            } else {
+                Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    this.type = "video/*"
+                    putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("video/mp4", "video/webm", "video/quicktime"))
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+            }
+            @Suppress("DEPRECATION")
+            startActivityForResult(pickerIntent, REQ_PICK_STUDIO_VIDEO)
+        } catch (_: Throwable) {
+            try {
+                val safFallback = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    this.type = "video/*"
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                @Suppress("DEPRECATION")
+                startActivityForResult(safFallback, REQ_PICK_STUDIO_VIDEO)
+            } catch (_: Throwable) {
+                Toast.makeText(this, getString(R.string.studio_toast_no_video_picker), Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    @androidx.media3.common.util.UnstableApi
+    private fun openVideoStudioForPickedUri(uri: Uri) {
+        VideoMixerStudioUiBinder.showVideoStudioDialog(
+            activity = this,
+            videoUri = uri,
+            onBeforeExportReleaseLease = {
+                setPreviewRenderRunning(false)
+                previewStageRenderer?.releaseHybridVideoForPause()
+                MediaCodecLeaseGuard.releasePreviewLeases("STUDIO_VIDEO_EXPORT")
+            },
+            onAfterExportRestorePreview = {
+                if (!isFinishing && !isDestroyed) {
+                    MediaCodecLeaseGuard.setMainActivityForeground(true)
+                    reconcilePreviewEngine(forceRestart = true)
+                    if (activeNavTab == NAV_THEMES) {
+                        setPreviewRenderRunning(true)
+                    }
+                }
+            },
+            onThemeSaved = { savedRecord: CustomStudioThemeStore.CustomStudioPackRecord ->
+                refreshVaultCacheList()
+                refreshAutoCleanControls()
+                myStudioLibraryHandles?.refresh()
+                selectNavTab(NAV_WIDGETS)
+                selectLibrarySubModeAction?.invoke(1)
+                openCustomStudioPreviewDialog(savedRecord)
+            }
+        )
+    }
+
+    private fun openProceduralMixerStudio() {
+        VideoMixerStudioUiBinder.showProceduralMixerStudioDialog(
+            activity = this,
             onThemeSaved = { savedRecord: CustomStudioThemeStore.CustomStudioPackRecord ->
                 refreshVaultCacheList()
                 refreshAutoCleanControls()

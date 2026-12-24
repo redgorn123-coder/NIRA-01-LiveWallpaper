@@ -237,6 +237,7 @@ class ModularStageRenderer(
     private var progHud = 0
     private var progBar = 0
     private var progStudioCutout = 0
+    private var progStudioProceduralBg = 0
 
     // Hybrid GL & Frame-Driven Fast Path Video Layer 1 (Unit 7 OES + Universal Rotation/PAR Center-Crop)
     @Volatile private var useHybridVideoOes = false
@@ -274,6 +275,11 @@ class ModularStageRenderer(
     private var texCustomStudioCutout = 0
     private var localCustomStudioId: String = ""
     private var localStudioCutoutEnabled: Boolean = true
+    private var activeCustomMixer: StudioLayerMixerSpec.MixerState? = null
+    private var activeCustomSeedParams: StudioProceduralGlslGenerator.SeedUniformParams? = null
+    private var activeCustomVideoSpeed: Float = 1.0f
+    private var activeCustomVideoLoopMode: String = StudioLayerMixerSpec.LOOP_STANDARD
+    private var activeCustomPedestalIntensity: Float = 1.0f
     private var stageImgW = 1080
 
     // V3.5.0 Dual-Scene Pre-Blur Home 350ms Transition & Smart Fit Clock State
@@ -984,7 +990,27 @@ class ModularStageRenderer(
             videoHudOverlay = localVideoHudOverlay,
             characterId = activeCharacter.id
         )
-        activeFxSpec = if (isCustomStudioPhotoActive()) {
+        val mixer = activeCustomMixer
+        activeFxSpec = if (mixer != null && CustomStudioThemeStore.isCustomStudioThemeId(localCustomStudioId)) {
+            val charVis = mixer.subjectMode == StudioLayerMixerSpec.SUBJECT_CHARACTER_25D
+            val pedOn = mixer.auraPedestalEnabled
+            val hudOn = mixer.hudEnergyBarEnabled
+            val fastPass = mixer.hasVideoBackground() &&
+                !charVis &&
+                !pedOn &&
+                !hudOn &&
+                !mixer.depthClockEnabled &&
+                !mixer.weatherFxEnabled &&
+                mixer.proceduralFilterId == StudioProceduralGlslGenerator.FILTER_NONE
+            spec.copy(
+                characterVisible = charVis,
+                pedestalFxEnabled = pedOn,
+                stageRecessEnabled = pedOn && charVis,
+                hudAndBarEnabled = hudOn,
+                isVideoFastPassthrough = fastPass,
+                fxProfileId = "custom_studio_mixer_v2:${mixer.backgroundType.lowercase()}"
+            )
+        } else if (isCustomStudioPhotoActive()) {
             spec.copy(
                 characterVisible = false,
                 pedestalFxEnabled = false,
@@ -999,10 +1025,32 @@ class ModularStageRenderer(
         isVideoFastPassthroughActive = activeFxSpec.isVideoFastPassthrough
     }
 
+    private fun isCustomStudioPackActive(): Boolean {
+        return CustomStudioThemeStore.isCustomStudioThemeId(localCustomStudioId) && activeCustomMixer != null
+    }
+
     private fun isCustomStudioPhotoActive(): Boolean {
+        val mixer = activeCustomMixer
+        if (mixer != null && CustomStudioThemeStore.isCustomStudioThemeId(localCustomStudioId)) {
+            return mixer.backgroundType == StudioLayerMixerSpec.BG_STATIC_PHOTO
+        }
         return localThemeMode != WallpaperPrefs.THEME_USER_VIDEO &&
             localThemeMode != WallpaperPrefs.THEME_LIVE_SHADER &&
             CustomStudioThemeStore.isCustomStudioThemeId(localCustomStudioId)
+    }
+
+    private fun isCustomStudioProceduralActive(): Boolean {
+        val mixer = activeCustomMixer
+        return mixer != null &&
+            CustomStudioThemeStore.isCustomStudioThemeId(localCustomStudioId) &&
+            mixer.hasProceduralBackground()
+    }
+
+    private fun isCustomStudioVideoActive(): Boolean {
+        val mixer = activeCustomMixer
+        return mixer != null &&
+            CustomStudioThemeStore.isCustomStudioThemeId(localCustomStudioId) &&
+            mixer.hasVideoBackground()
     }
 
     private fun refreshLocalSettingsOnGlThread() {
@@ -1021,6 +1069,35 @@ class ModularStageRenderer(
                 if (CustomStudioThemeStore.isCustomStudioThemeId(activeSetId)) activeSetId else ""
             }
         }
+        val customRecord = if (CustomStudioThemeStore.isCustomStudioThemeId(localCustomStudioId)) {
+            CustomStudioThemeStore.loadCustomPack(context, localCustomStudioId)
+        } else {
+            null
+        }
+        activeCustomMixer = customRecord?.mixerState?.sanitized()
+        if (activeCustomMixer != null) {
+            val m = activeCustomMixer!!
+            activeCustomSeedParams = if (m.hasProceduralBackground()) {
+                StudioProceduralGlslGenerator.computeSeedParams(
+                    presetId = m.proceduralPresetId,
+                    seed = m.proceduralSeed,
+                    filterId = m.proceduralFilterId
+                )
+            } else {
+                null
+            }
+            activeCustomVideoSpeed = m.videoConfig?.playbackSpeed ?: 1.0f
+            activeCustomVideoLoopMode = m.videoConfig?.loopMode ?: StudioLayerMixerSpec.LOOP_STANDARD
+            activeCustomPedestalIntensity = m.auraPedestalIntensity
+            if (m.hasVideoBackground()) {
+                localThemeMode = WallpaperPrefs.THEME_USER_VIDEO
+            }
+        } else {
+            activeCustomSeedParams = null
+            activeCustomVideoSpeed = 1.0f
+            activeCustomVideoLoopMode = StudioLayerMixerSpec.LOOP_STANDARD
+            activeCustomPedestalIntensity = 1.0f
+        }
         localStudioCutoutEnabled = WallpaperPrefs.isStudioCutoutEnabled(context)
         localFpsProfile = WallpaperPrefs.getLocalFpsProfile(context)
         localGfxQuality = WallpaperPrefs.getDeviceGraphicsQuality(context)
@@ -1034,7 +1111,7 @@ class ModularStageRenderer(
         localColorDriveMode = WallpaperPrefs.getColorDriveMode(context)
         localThemeAccentArgb = if (overrides != null) {
             if (CustomStudioThemeStore.isCustomStudioThemeId(overrides.activeThemeId)) {
-                CustomStudioThemeStore.loadCustomPack(context, overrides.activeThemeId)?.manifest?.sharedTokens?.primaryArgb
+                customRecord?.manifest?.sharedTokens?.primaryArgb
                     ?: ThemeCatalog.getActiveTheme(context).accentArgb
             } else {
                 ThemeCatalog.listAllThemes(context)
@@ -1045,20 +1122,19 @@ class ModularStageRenderer(
         } else {
             ThemeCatalog.getActiveTheme(context).accentArgb
         }
-        localWeatherFxEnabled = WallpaperPrefs.isWeatherFxEnabled(context)
+        localWeatherFxEnabled = activeCustomMixer?.weatherFxEnabled ?: WallpaperPrefs.isWeatherFxEnabled(context)
         localQuickEcoActive = WallpaperPrefs.isQuickEcoModeActive(context)
-        localDepthClockEnabled = WallpaperPrefs.isDepthClockEnabled(context)
+        localDepthClockEnabled = activeCustomMixer?.depthClockEnabled ?: WallpaperPrefs.isDepthClockEnabled(context)
         localDepthClockStyle = WallpaperPrefs.getDepthClockStyle(context)
         localDepthClockScale = WallpaperPrefs.getDepthClockScale(context)
-        activeThemeSet = if (CustomStudioThemeStore.isCustomStudioThemeId(localCustomStudioId)) {
-            CustomStudioThemeStore.loadCustomPack(context, localCustomStudioId)?.manifest
-                ?: ThemeLaunchCatalogV357.getActiveThemeSet(context)
+        activeThemeSet = if (customRecord != null) {
+            customRecord.manifest
         } else {
             ThemeLaunchCatalogV357.getActiveThemeSet(context)
         }
         localHomeBlurEnabled = WallpaperPrefs.isHomeBlurEnabled(context)
-        localLockClockMode = WallpaperPrefs.getLockClockMode(context)
-        localDepthClockYPct = WallpaperPrefs.getDepthClockYPct(context)
+        localLockClockMode = activeCustomMixer?.depthClockMode ?: WallpaperPrefs.getLockClockMode(context)
+        localDepthClockYPct = activeCustomMixer?.depthClockYPct ?: WallpaperPrefs.getDepthClockYPct(context)
         localUseFahrenheit = TemperatureUnitHelper.isFahrenheit(context)
         activeWeatherSnapshot = WeatherStateStore.getCachedSnapshot(context)
         activeNightState = NightModeScheduler.evaluateNightState(context)
@@ -1217,9 +1293,17 @@ class ModularStageRenderer(
         refreshLocalSettingsOnGlThread()
 
         val desiredStageAsset = WallpaperPrefs.getSelectedStageAsset(context)
-        val desiredVideoRel = WallpaperPrefs.getLocalVideoPath(context)
-        val wantHybridOes = (localThemeMode == WallpaperPrefs.THEME_USER_VIDEO) &&
-            desiredVideoRel.isNotEmpty() &&
+        val customVideoFile = if (isCustomStudioVideoActive()) {
+            CustomStudioThemeStore.resolveVideoBgFile(context, localCustomStudioId)
+        } else {
+            null
+        }
+        val desiredVideoRel = if (customVideoFile != null) {
+            "custom_studio/$localCustomStudioId/${CustomStudioThemeStore.FILE_VIDEO_BG}"
+        } else {
+            WallpaperPrefs.getLocalVideoPath(context)
+        }
+        val wantHybridOes = ((localThemeMode == WallpaperPrefs.THEME_USER_VIDEO && desiredVideoRel.isNotEmpty()) || customVideoFile != null) &&
             !forcePosterOrShaderFallback
         val ownsLeaseNow = (MediaCodecLeaseGuard.getActiveOwner() == hybridOwnerTag) && (hybridVideoPlayer != null)
         val stageNeedsReload = patchChanged ||
@@ -1233,14 +1317,18 @@ class ModularStageRenderer(
         if (stageNeedsReload) {
             loadStageTextureInternal()
         } else if (useHybridVideoOes) {
-            filamentStatusTag = if (isVideoFastPassthroughActive) {
+            filamentStatusTag = if (isCustomStudioVideoActive()) {
+                "CustomVideoOES (Unit7 • ${activeCustomVideoLoopMode})"
+            } else if (isVideoFastPassthroughActive) {
                 "VideoFastOES (FrameDriven • Unit7)"
             } else {
                 "HybridGL+VideoOES (2.5D Overlay • Unit7)"
             }
         }
 
-        val desiredCharId = WallpaperPrefs.getSelectedCharacterId(context)
+        val desiredCharId = activeCustomMixer?.takeIf {
+            it.subjectMode == StudioLayerMixerSpec.SUBJECT_CHARACTER_25D
+        }?.characterId ?: WallpaperPrefs.getSelectedCharacterId(context)
         val charNeedsReload = patchChanged ||
             (texChar == 0 && !useFilament3D) ||
             !desiredCharId.equals(loadedCharacterIdKey, ignoreCase = true) ||
@@ -1296,6 +1384,7 @@ class ModularStageRenderer(
         progHud = compileProgram("HOLO_HUD", GlShaderLib.QUAD_VERT, GlShaderLib.HOLO_HUD_FRAG)
         progBar = compileProgram("ENERGY_BAR", GlShaderLib.QUAD_VERT, GlShaderLib.ENERGY_BAR_FRAG)
         progStudioCutout = compileProgram("STUDIO_CUTOUT", GlShaderLib.QUAD_VERT, GlShaderLib.STUDIO_CUTOUT_FRAG)
+        progStudioProceduralBg = compileProgram("STUDIO_PROC_BG", GlShaderLib.QUAD_VERT, GlShaderLib.STUDIO_PROCEDURAL_BG_FRAG)
 
         texDummyTransparent = create1x1TransparentTexture()
         lastLoadedPatchTs = WallpaperPrefs.getActivePatchUpdatedAt(context)
@@ -1397,6 +1486,85 @@ class ModularStageRenderer(
         activeStage = StageManifest.loadForStageAsset(context, stagePath)
 
         hybridBypassedToFallback = false
+        // Queue 4B Local-Only Custom Video Studio Fast-Load Path (100% Offline, Unit 7 OES + poster.webp + home_bg_blur.png)
+        if (isCustomStudioVideoActive()) {
+            texStageBlurred = deleteTextureSafe(texStageBlurred)
+            val posterFile = CustomStudioThemeStore.resolvePosterWebpFile(context, localCustomStudioId)
+            val posterBmp = CustomStudioThemeStore.decodeBoundedFileBitmap(posterFile, maxDim = 1600)
+            if (posterBmp != null) {
+                stageImgW = posterBmp.width.coerceAtLeast(1)
+                stageImgH = posterBmp.height.coerceAtLeast(1)
+                texStage = uploadPremultipliedTexture(posterBmp, generateMipmap = true)
+                val blurBmp = CustomStudioThemeStore.decodeBoundedFileBitmap(
+                    CustomStudioThemeStore.resolveHomeBlurFile(context, localCustomStudioId),
+                    maxDim = 960
+                ) ?: buildPreBlurredStageBitmap(posterBmp, activeThemeSet.homeScreen.blurRadius)
+                if (blurBmp != null) {
+                    texStageBlurred = uploadPremultipliedTexture(blurBmp, generateMipmap = false)
+                    if (!blurBmp.isRecycled) blurBmp.recycle()
+                }
+                if (!posterBmp.isRecycled) posterBmp.recycle()
+            } else {
+                val fallbackBmp = CharacterBitmapLoader.loadStageBitmap(context, stagePath)
+                stageImgW = fallbackBmp.width.coerceAtLeast(1)
+                stageImgH = fallbackBmp.height.coerceAtLeast(1)
+                texStage = uploadPremultipliedTexture(fallbackBmp, generateMipmap = true)
+                CharacterBitmapLoader.recycleIfUncached(fallbackBmp)
+            }
+            val customVideoFile = CustomStudioThemeStore.resolveVideoBgFile(context, localCustomStudioId)
+            val customVideoKey = "custom_studio/$localCustomStudioId/${CustomStudioThemeStore.FILE_VIDEO_BG}"
+            MediaCodecLeaseGuard.tryRecoverMemoryPressureIfHealthy(context, forceNow = false)
+            val blockedByGuard = MediaCodecLeaseGuard.shouldBlockHybridGl() ||
+                EmergencyMedicV2.isLayerShed(EmergencyMedicV2.SHED_VIDEO_OES)
+            if (!forcePosterOrShaderFallback && !blockedByGuard && customVideoFile != null && progStageVideoOes != 0) {
+                initHybridVideoPlayer(Uri.fromFile(customVideoFile), customVideoFile)
+                filamentStatusTag = "CustomVideoOES (Unit7 • $activeCustomVideoLoopMode)"
+            } else {
+                hybridBypassedToFallback = true
+                filamentStatusTag = "CustomVideoPosterFallback"
+            }
+            loadedStageAssetKey = stagePath
+            loadedThemeModeKey = localThemeMode
+            loadedVideoPathKey = customVideoKey
+            loadedCustomStudioIdKey = localCustomStudioId
+            return
+        }
+
+        // Queue 4B Local-Only Procedural GLSL Studio Fast-Load Path (0 Texture Samplers + Pre-Baked Poster Fallback)
+        if (isCustomStudioProceduralActive()) {
+            texStageBlurred = deleteTextureSafe(texStageBlurred)
+            val lockBmp = CustomStudioThemeStore.decodeBoundedFileBitmap(
+                CustomStudioThemeStore.resolveLockBgFile(context, localCustomStudioId),
+                maxDim = 960
+            )
+            if (lockBmp != null) {
+                stageImgW = lockBmp.width.coerceAtLeast(1)
+                stageImgH = lockBmp.height.coerceAtLeast(1)
+                texStage = uploadPremultipliedTexture(lockBmp, generateMipmap = false)
+                val blurBmp = CustomStudioThemeStore.decodeBoundedFileBitmap(
+                    CustomStudioThemeStore.resolveHomeBlurFile(context, localCustomStudioId),
+                    maxDim = 540
+                )
+                if (blurBmp != null) {
+                    texStageBlurred = uploadPremultipliedTexture(blurBmp, generateMipmap = false)
+                    if (!blurBmp.isRecycled) blurBmp.recycle()
+                }
+                if (!lockBmp.isRecycled) lockBmp.recycle()
+            } else {
+                val fallbackBmp = CharacterBitmapLoader.loadStageBitmap(context, stagePath)
+                stageImgW = fallbackBmp.width.coerceAtLeast(1)
+                stageImgH = fallbackBmp.height.coerceAtLeast(1)
+                texStage = uploadPremultipliedTexture(fallbackBmp, generateMipmap = false)
+                CharacterBitmapLoader.recycleIfUncached(fallbackBmp)
+            }
+            loadedStageAssetKey = stagePath
+            loadedThemeModeKey = localThemeMode
+            loadedVideoPathKey = ""
+            loadedCustomStudioIdKey = localCustomStudioId
+            filamentStatusTag = "CustomGLSL (0 Samplers • ${activeCustomSeedParams?.presetId ?: "GRID"})"
+            return
+        }
+
         // Queue 4A Local-Only Photo Studio Fast-Load Path (100% Offline, <= 2 Texture Samplers)
         if (isCustomStudioPhotoActive()) {
             texStageBlurred = deleteTextureSafe(texStageBlurred)
@@ -1416,7 +1584,9 @@ class ModularStageRenderer(
                     texStageBlurred = uploadPremultipliedTexture(blurBmp, generateMipmap = false)
                     if (!blurBmp.isRecycled) blurBmp.recycle()
                 }
-                if (localStudioCutoutEnabled) {
+                val wantCutout = activeCustomMixer?.let { it.subjectMode == StudioLayerMixerSpec.SUBJECT_CUSTOM_CUTOUT }
+                    ?: localStudioCutoutEnabled
+                if (wantCutout) {
                     val cutoutBmp = CustomStudioThemeStore.decodeBoundedFileBitmap(
                         CustomStudioThemeStore.resolveCutoutFgFile(context, localCustomStudioId),
                         maxDim = 1600
@@ -1602,6 +1772,10 @@ class ModularStageRenderer(
                         .build()
                     player.repeatMode = Player.REPEAT_MODE_ONE
                     player.volume = 0f
+                    val targetSpeed = StudioLayerMixerSpec.clampPlaybackSpeed(activeCustomVideoSpeed)
+                    if (abs(targetSpeed - 1.0f) > 0.01f) {
+                        player.setPlaybackSpeed(targetSpeed)
+                    }
                     player.addListener(object : Player.Listener {
                         override fun onVideoSizeChanged(videoSize: VideoSize) {
                             if (videoSize.width > 0 && videoSize.height > 0) {
@@ -2294,8 +2468,16 @@ class ModularStageRenderer(
         GLES20.glViewport(0, 0, surfaceWidth, surfaceHeight)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
 
-        // 0ms Poster-First Layer 1: draws poster.webp until video frame 0 is ready, then seamless OES video on Unit 7!
-        if (canDrawOesVideo) {
+        // Layer 1: Procedural GLSL (0 Samplers) OR 0ms Poster-First Video OES (Unit 7) OR Static Stage (<= 2 Samplers)
+        val showPreBlurredHomeForCustomVideo = isCustomStudioVideoActive() &&
+            !isPreviewMode &&
+            !keyguardLockedLive &&
+            localHomeBlurEnabled &&
+            homeBlurProgress > 0.85f &&
+            texStageBlurred != 0
+        if (isCustomStudioProceduralActive() && progStudioProceduralBg != 0 && activeCustomSeedParams != null) {
+            drawLayer1StudioProceduralBg(activeCustomSeedParams!!)
+        } else if (canDrawOesVideo && !showPreBlurredHomeForCustomVideo) {
             drawLayer1StageVideoOes(stage, fxSpec.characterVisible, fxSpec.pedestalFxEnabled)
         } else {
             drawLayer1Stage(stage, fxSpec.characterVisible, fxSpec.pedestalFxEnabled)
@@ -2305,16 +2487,20 @@ class ModularStageRenderer(
             drawLayer2PedestalBack(aspect, lowBatPulse, cfg, stage)
         }
         val shedMaskNow = EmergencyMedicV2.getActiveEphemeralShedMask()
-        // V3.5.0 Smart Fit Clock Gate
+        // V3.5.0 Smart Fit Clock Gate (honors 6-Layer Mixer depth clock toggle independently of HUD)
         val allowDepthClockNow = (localLockClockMode == ThemeSetManifest.CLOCK_MODE_DEPTH_CLOCK) &&
             (keyguardLockedLive || isPreviewMode) &&
             homeBlurProgress < 0.35f &&
             (shedMaskNow and EmergencyMedicV2.SHED_DEPTH_CLOCK) == 0
-        if (fxSpec.hudAndBarEnabled && localDepthClockEnabled && allowDepthClockNow && !activeDualScene.isLockScreenActive) {
+        val depthClockAllowedByParent = if (isCustomStudioPackActive()) localDepthClockEnabled else (fxSpec.hudAndBarEnabled && localDepthClockEnabled)
+        if (depthClockAllowedByParent && allowDepthClockNow && !activeDualScene.isLockScreenActive) {
             drawLayer15DepthClock(aspect, motionState)
         }
-        // Queue 4A Local-Only Photo Studio Cutout Foreground Pass (1 Sampler on Unit 0, layered OVER Depth Clock!)
-        if (isCustomStudioPhotoActive() && texCustomStudioCutout != 0 && progStudioCutout != 0) {
+        // Queue 4A/4B Local-Only Studio Cutout Foreground Pass (1 Sampler on Unit 0, layered OVER Depth Clock!)
+        val drawCutoutNow = (activeCustomMixer?.subjectMode == StudioLayerMixerSpec.SUBJECT_CUSTOM_CUTOUT || isCustomStudioPhotoActive()) &&
+            texCustomStudioCutout != 0 &&
+            progStudioCutout != 0
+        if (drawCutoutNow) {
             drawLayer3CustomStudioCutout()
         }
         // Layer 3 Character (ephemeral RAM shedding preserves theme/colors/clock when BMP/RAM pressured)
@@ -2334,7 +2520,7 @@ class ModularStageRenderer(
         if ((shedMaskNow and EmergencyMedicV2.SHED_WEATHER_FX) == 0) {
             drawLayer35WeatherFx()
         }
-        // Layer 4 HUD & Energy Bar: independent toggle on THEME_USER_VIDEO!
+        // Layer 4 HUD & Energy Bar: independent toggle on THEME_USER_VIDEO & 6-Layer Mixer!
         if (fxSpec.hudAndBarEnabled) {
             drawLayer4HudAndBar(aspect, lowBatPulse, cfg)
         }
@@ -2349,6 +2535,34 @@ class ModularStageRenderer(
                 isHybridVideoFrameReady = !isHybridDesired || canDrawOesVideo
             )
         }
+    }
+
+    /**
+     * Queue 4B Layer 1 Procedural GLSL Background & Filter Pass (STRICTLY 0 Texture Samplers).
+     */
+    private fun drawLayer1StudioProceduralBg(params: StudioProceduralGlslGenerator.SeedUniformParams) {
+        if (progStudioProceduralBg == 0) return
+        GLES20.glDisable(GLES20.GL_BLEND)
+        GLES20.glUseProgram(progStudioProceduralBg)
+        GLES20.glUniform4f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uRect"), -1f, -1f, 1f, 1f)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uTime"), elapsedSec)
+        GLES20.glUniform2f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uResolution"), surfaceWidth.toFloat(), surfaceHeight.toFloat())
+        GLES20.glUniform2f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uParallaxOffset"), effectiveGyroBuf[0], effectiveGyroBuf[1])
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uPresetId"), params.presetIndex.toFloat())
+        GLES20.glUniform4f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uSeedVec"), params.seedA, params.seedB, params.seedC, params.seedD)
+        GLES20.glUniform3f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uColorA"), params.colorAR(), params.colorAG(), params.colorAB())
+        GLES20.glUniform3f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uColorB"), params.colorBR(), params.colorBG(), params.colorBB())
+        GLES20.glUniform3f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uColorC"), params.colorCR(), params.colorCG(), params.colorCB())
+        GLES20.glUniform3f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uFilterTint"), params.filterR(), params.filterG(), params.filterB())
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uFilterStrength"), params.filterStrength)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uSpeedScale"), params.speedScale)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uDensityScale"), params.densityScale)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uHomeBlurProgress"), homeBlurProgress)
+        val effNightDim = max(activeNightState.dimFactor, activeDualScene.extraStageDim)
+        val effAmoled = if (localAmoledDim || activeNightState.isNightActive || activeDualScene.forceAmoled) 1.0f else 0.0f
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uAmoledDim"), effAmoled)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uNightDim"), effNightDim)
+        drawBoundQuad(progStudioProceduralBg)
     }
 
     private fun drawLayer3CustomStudioCutout() {
@@ -2404,6 +2618,13 @@ class ModularStageRenderer(
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uStageRingDim"), if (pedestalFxEnabled) localStageRingDim else 0.0f)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uAmoledDim"), effAmoled)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uNightDim"), effNightDim)
+        val videoFilter = StudioProceduralGlslGenerator.findFilter(activeCustomMixer?.proceduralFilterId)
+        val fR = ((videoFilter.tintRgb24 ushr 16) and 0xFF) / 255f
+        val fG = ((videoFilter.tintRgb24 ushr 8) and 0xFF) / 255f
+        val fB = (videoFilter.tintRgb24 and 0xFF) / 255f
+        GLES20.glUniform3f(GLES20.glGetUniformLocation(progStageVideoOes, "uFilterTint"), fR, fG, fB)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uFilterStrength"), if (isCustomStudioVideoActive()) videoFilter.strength else 0.0f)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uLoopSeamFade"), 0.0f)
 
         // Strictly isolated on GL_TEXTURE7 (Units 0..6 unbound before OES draw -> <= 8 total units)
         for (unitIdx in 0 until VIDEO_OES_TEX_UNIT_INDEX) {
@@ -2452,7 +2673,7 @@ class ModularStageRenderer(
         GLES20.glUniform3f(GLES20.glGetUniformLocation(progStage, "uAmbientTint"), phase.tintR, phase.tintG, phase.tintB)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uAmbientStrength"), if (pedestalFxEnabled) ambStrength else 0.0f)
 
-        val hasBlurTex = texStageBlurred != 0 && (pedestalFxEnabled || isCustomStudioPhotoActive())
+        val hasBlurTex = texStageBlurred != 0 && (pedestalFxEnabled || isCustomStudioPackActive() || isCustomStudioPhotoActive())
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uHomeBlurProgress"), if (hasBlurTex) homeBlurProgress else 0.0f)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uHomeDimAlpha"), activeThemeSet.homeScreen.dimOverlayAlpha)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
@@ -2495,7 +2716,7 @@ class ModularStageRenderer(
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestal, "uChargeBlend"), chargeBlend)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestal, "uLowBatPulse"), lowBatPulse)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestal, "uFloorGlowCap"), stage.floorGlowCap)
-        val surgeGain = motionBus.state.energyPulseGain
+        val surgeGain = motionBus.state.energyPulseGain * activeCustomPedestalIntensity
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestal, "uRingGain"), stage.ringGain * surgeGain)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestal, "uPillarStrength"), cfg.pillarStrength * surgeGain)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestal, "uSparkSize"), cfg.sparkSize)
@@ -2672,9 +2893,9 @@ class ModularStageRenderer(
         GLES20.glUniform3f(GLES20.glGetUniformLocation(progPedestalFront, "uAuraColor"), smoothRgb[0], smoothRgb[1], smoothRgb[2])
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestalFront, "uChargeBlend"), chargeBlend)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestalFront, "uLowBatPulse"), lowBatPulse)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestalFront, "uRingGain"), stage.ringGain)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestalFront, "uRingGain"), stage.ringGain * activeCustomPedestalIntensity)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestalFront, "uSparkSize"), cfg.sparkSize)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestalFront, "uSparkIntensity"), cfg.sparkIntensity)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestalFront, "uSparkIntensity"), cfg.sparkIntensity * activeCustomPedestalIntensity)
         GLES20.glUniform2f(GLES20.glGetUniformLocation(progPedestalFront, "uTapPos"), tapPosX, tapPosY)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestalFront, "uTapAge"), tapAge)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestalFront, "uShowCharacter"), if (effectiveShowChar) 1.0f else 0.0f)
@@ -2937,7 +3158,7 @@ class ModularStageRenderer(
             texDummyTransparent = deleteTextureSafe(texDummyTransparent)
             texHud = deleteTextureSafe(texHud)
             texDepthClock = deleteTextureSafe(texDepthClock)
-            val progs = intArrayOf(progStage, progStageVideoOes, progPedestal, progPedestalFront, progCharacter, progOesChar, progWeatherFx, progHud, progBar, progStudioCutout)
+            val progs = intArrayOf(progStage, progStageVideoOes, progPedestal, progPedestalFront, progCharacter, progOesChar, progWeatherFx, progHud, progBar, progStudioCutout, progStudioProceduralBg)
             for (p in progs) {
                 if (p != 0) GLES20.glDeleteProgram(p)
             }
@@ -2952,6 +3173,7 @@ class ModularStageRenderer(
         progHud = 0
         progBar = 0
         progStudioCutout = 0
+        progStudioProceduralBg = 0
 
         hudRenderer?.release()
         hudRenderer = null

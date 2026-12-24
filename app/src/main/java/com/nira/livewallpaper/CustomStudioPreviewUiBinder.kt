@@ -220,12 +220,15 @@ object CustomStudioPreviewUiBinder {
             NiraUiTokens.applyTitleStyle(this, sizeSp = 15.5f)
         })
         titleCol.addView(TextView(activity).apply {
-            val modeTag = if (record.hasCutout) {
-                activity.getString(R.string.studio_badge_cutout_ready)
-            } else {
-                activity.getString(R.string.studio_badge_fullbleed)
+            val modeTag = when {
+                record.hasVideoBackground -> activity.getString(R.string.studio_badge_custom_video)
+                record.hasProceduralBackground -> activity.getString(R.string.studio_badge_custom_glsl)
+                record.hasCutout -> activity.getString(R.string.studio_badge_cutout_ready)
+                else -> activity.getString(R.string.studio_badge_fullbleed)
             }
-            text = "$modeTag • Blur ${themeSet.homeScreen.blurRadius}px • Dim 0% • Local-Only"
+            val preferThai = LocalePrefHelper.isThaiEffective(activity)
+            val mixerSummary = record.mixerState.summaryBadge(preferThai)
+            text = "$modeTag • $mixerSummary • Blur ${themeSet.homeScreen.blurRadius}px • Local-Only"
             NiraUiTokens.applyCaptionStyle(this, sizeSp = 10f, color = themeSet.sharedTokens.primaryArgb)
         })
         topRow.addView(titleCol)

@@ -517,5 +517,43 @@
     <string name="studio_delete_dialog_msg">Remove \"%1$s\" from My Studio? Your other videos and downloaded packs will stay untouched.</string>
     <string name="studio_btn_delete_confirm">Delete</string>
     <string name="studio_toast_deleted">Deleted custom theme \"%1$s\"</string>
+
+    <!-- V3.5.9 (VC 30) Queue 4B: Local-Only Video Studio (Media3), 6-Layer Mixer & Procedural GLSL (Custom Terminology) -->
+    <string name="studio_cta_video_studio">+ Custom Video Studio (5–15s Loop • Media3)</string>
+    <string name="studio_cta_mixer_glsl">🎨 6-Layer Custom Mixer &amp; GLSL Studio (0 Samplers)</string>
+    <string name="studio_video_dialog_title">Custom Video Studio (Local-Only • Media3)</string>
+    <string name="studio_video_meta_format">Source: %1$dx%2$d • %3$.1fs • Mute Audio • 9:16 ≤1080p 30fps</string>
+    <string name="studio_video_trim_start_format">Trim Start: %1$.1fs</string>
+    <string name="studio_video_trim_len_format">Clip Length (5–15s): %1$.1fs</string>
+    <string name="studio_video_speed_format">Playback Speed (0.5x–1.25x): %1$.2fx</string>
+    <string name="studio_video_loop_label">Loop Mode:</string>
+    <string name="studio_video_loop_standard">Standard</string>
+    <string name="studio_video_loop_crossfade">Crossfade</string>
+    <string name="studio_video_loop_pingpong">Ping-Pong</string>
+    <string name="studio_video_btn_export">✓ Export Custom Video Pack</string>
+    <string name="studio_video_btn_cancel_export">Cancel Export</string>
+    <string name="studio_video_default_name">My Custom Video</string>
+    <string name="studio_video_name_hint">Custom video theme name (e.g. Rainy Drive)</string>
+    <string name="studio_toast_no_video_picker">No video picker available on this device.</string>
+    <string name="studio_toast_video_probe_failed">Could not read selected video safely. Please try another clip.</string>
+    <string name="studio_mixer_dialog_title">6-Layer Custom Mixer &amp; Procedural GLSL</string>
+    <string name="studio_mixer_card_title">6-Layer Composition (Max 1 Video Layer at Layer 1)</string>
+    <string name="studio_mixer_l1_label">Layer 1 • Procedural GLSL Scene &amp; Filter (0 Samplers)</string>
+    <string name="studio_mixer_btn_randomize">🎲 Randomize Seed</string>
+    <string name="studio_mixer_seed_format">Seed #%1$d • %2$s</string>
+    <string name="studio_mixer_l15_depth_clock">Layer 1.5 • Depth Clock (Behind Subject)</string>
+    <string name="studio_mixer_l2_pedestal">Layer 2 • Aura Pedestal Ring</string>
+    <string name="studio_mixer_l2_intensity_format">Pedestal Intensity: %1$d%%</string>
+    <string name="studio_mixer_l3_subject">Layer 3 • Subject Layer:</string>
+    <string name="studio_mixer_subject_none">None (Clean)</string>
+    <string name="studio_mixer_subject_char25d">2.5D NIRA 01</string>
+    <string name="studio_mixer_l35_weather">Layer 3.5 • Weather / Foreground FX</string>
+    <string name="studio_mixer_l4_hud">Layer 4 • HUD &amp; Bottom Energy Bar</string>
+    <string name="studio_mixer_default_name">My Custom GLSL</string>
+    <string name="studio_mixer_name_hint">Custom theme name (e.g. Neon Aurora Grid)</string>
+    <string name="studio_mixer_btn_save">✓ Save Custom 6-Layer Pack</string>
+    <string name="studio_badge_custom_video">Custom Video 9:16</string>
+    <string name="studio_badge_custom_glsl">Custom GLSL 0-Tex</string>
+    <string name="studio_preview_mixer_format">6-Layer Mixer: %1$s</string>
 </resources>
 <!-- EOF_VERIFIED: strings.xml -->

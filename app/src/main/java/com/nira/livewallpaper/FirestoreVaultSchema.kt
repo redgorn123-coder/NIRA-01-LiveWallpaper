@@ -127,7 +127,12 @@ data class Modular10SlotsConfig(
             WallpaperPrefs.KEY_R2_CATALOG_URL,
             WallpaperPrefs.KEY_R2_LAST_SYNC_STATUS,
             WallpaperPrefs.KEY_ACTIVE_CUSTOM_STUDIO_ID,
-            WallpaperPrefs.KEY_STUDIO_CUTOUT_ENABLED
+            WallpaperPrefs.KEY_STUDIO_CUTOUT_ENABLED,
+            WallpaperPrefs.KEY_STUDIO_PROCEDURAL_PRESET,
+            WallpaperPrefs.KEY_STUDIO_PROCEDURAL_SEED,
+            WallpaperPrefs.KEY_STUDIO_VIDEO_LOOP_MODE,
+            WallpaperPrefs.KEY_STUDIO_VIDEO_SPEED,
+            WallpaperPrefs.KEY_STUDIO_MIXER_PEDESTAL_INTENSITY
         )
 
         val READ_ONLY_COLLECTIONS: Set<String> = setOf(

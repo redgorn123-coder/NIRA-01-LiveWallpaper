@@ -748,14 +748,42 @@ object ThemeLaunchCatalogV357 {
     fun applyLaunchThemeToLocalPrefs(context: Context, item: ThemeSetManifest) {
         item.applySharedTokensToLocalPrefs(context)
         if (CustomStudioThemeStore.isCustomStudioThemeId(item.themeId)) {
+            val rec = CustomStudioThemeStore.loadCustomPack(context, item.themeId)
+            val mixer = rec?.mixerState?.sanitized()
+                ?: StudioLayerMixerSpec.defaultForPhotoPack(item.lockScreen.fgCutoutAsset.isNotBlank())
             WallpaperPrefs.setActiveCustomStudioId(context, item.themeId)
-            WallpaperPrefs.setStudioCutoutEnabled(context, item.lockScreen.fgCutoutAsset.isNotBlank())
+            WallpaperPrefs.setStudioCutoutEnabled(
+                context,
+                mixer.subjectMode == StudioLayerMixerSpec.SUBJECT_CUSTOM_CUTOUT
+            )
+            WallpaperPrefs.setStudioProceduralPreset(context, mixer.proceduralPresetId)
+            WallpaperPrefs.setStudioProceduralSeed(context, mixer.proceduralSeed)
+            WallpaperPrefs.setStudioMixerPedestalIntensity(context, mixer.auraPedestalIntensity)
+            mixer.videoConfig?.let { vc: StudioLayerMixerSpec.VideoLayerConfig ->
+                WallpaperPrefs.setStudioVideoLoopMode(context, vc.loopMode)
+                WallpaperPrefs.setStudioVideoSpeed(context, vc.playbackSpeed)
+            }
             WallpaperPrefs.setColorDriveMode(context, WallpaperPrefs.COLOR_DRIVE_THEME)
             WallpaperPrefs.setWidgetAccentMode(context, WallpaperPrefs.COLOR_DRIVE_THEME)
-            WallpaperPrefs.setLockClockMode(context, item.lockScreen.clockModeDefault)
-            if (item.lockScreen.clockModeDefault == ThemeSetManifest.CLOCK_MODE_DEPTH_CLOCK) {
-                WallpaperPrefs.setDepthClockEnabled(context, true)
+            WallpaperPrefs.setDepthClockEnabled(context, mixer.depthClockEnabled)
+            WallpaperPrefs.setLockClockMode(context, mixer.depthClockMode)
+            WallpaperPrefs.setDepthClockYPct(context, mixer.depthClockYPct)
+            WallpaperPrefs.setWeatherFxEnabled(context, mixer.weatherFxEnabled)
+            val needsOverlayOnVideo = mixer.hudEnergyBarEnabled ||
+                mixer.auraPedestalEnabled ||
+                mixer.depthClockEnabled ||
+                mixer.weatherFxEnabled
+            WallpaperPrefs.setVideoHudOverlayEnabled(context, needsOverlayOnVideo)
+            if (mixer.subjectMode == StudioLayerMixerSpec.SUBJECT_CHARACTER_25D) {
+                WallpaperPrefs.setSelectedCharacterId(context, mixer.characterId)
             }
+            WallpaperPrefs.setShowCharacterForMode(
+                context = context,
+                themeMode = item.linkedEngineMode,
+                enabled = (mixer.subjectMode == StudioLayerMixerSpec.SUBJECT_CHARACTER_25D),
+                syncLegacyKey = true
+            )
+            return
         } else {
             WallpaperPrefs.setActiveCustomStudioId(context, "")
         }
