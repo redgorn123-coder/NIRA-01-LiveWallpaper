@@ -166,6 +166,13 @@ object CloudflareReceiptVerifier : PurchaseVerifier {
         catalogManifests: List<ThemeSetManifest> = ThemeLaunchCatalogV357.listStaticLaunchManifests()
     ): NoBlackoutDecision {
         val cleanId = activeThemeSetId.trim().ifEmpty { ThemeLaunchCatalogV357.ID_CYBER_AI_SET_01 }
+        if (CustomStudioThemeStore.isCustomStudioThemeId(cleanId)) {
+            return NoBlackoutDecision(
+                fallbackApplied = false,
+                resolvedThemeSetId = cleanId,
+                reasonCode = "USER_CUSTOM_STUDIO_PRESERVED"
+            )
+        }
         val activeManifest = catalogManifests.firstOrNull { m: ThemeSetManifest ->
             m.themeId.equals(cleanId, ignoreCase = true)
         }
@@ -197,7 +204,7 @@ object CloudflareReceiptVerifier : PurchaseVerifier {
 
     /**
      * Reconciles live local prefs after an entitlement refresh or subscription expiry so the
-     * wallpaper engine never enters a black-screen state and never deletes local user videos.
+     * wallpaper engine never enters a black-screen state and never deletes local user videos or studio packs.
      */
     fun reconcileActiveThemeNoBlackout(
         context: Context,
@@ -214,6 +221,15 @@ object CloudflareReceiptVerifier : PurchaseVerifier {
             )
         }
         val activeId = WallpaperPrefs.getActiveThemeSetId(appCtx)
+        if (CustomStudioThemeStore.isCustomStudioThemeId(activeId) &&
+            CustomStudioThemeStore.loadCustomPack(appCtx, activeId) != null
+        ) {
+            return NoBlackoutDecision(
+                fallbackApplied = false,
+                resolvedThemeSetId = activeId,
+                reasonCode = "USER_CUSTOM_STUDIO_PRESERVED"
+            )
+        }
         val allSets = ThemeLaunchCatalogV357.listAllLaunchSets(appCtx)
         val decision = evaluateNoBlackoutFallback(activeId, entitlements, allSets)
         if (decision.fallbackApplied) {

@@ -108,6 +108,10 @@ object ThemeCatalog {
 
     fun getActiveTheme(context: Context): ThemeBundleManifest {
         val id = WallpaperPrefs.getActiveThemeId(context)
+        if (CustomStudioThemeStore.isCustomStudioThemeId(id)) {
+            val rec = CustomStudioThemeStore.loadCustomPack(context, id)
+            if (rec != null) return CustomStudioThemeStore.toThemeBundleManifest(rec)
+        }
         val all = listAllThemes(context)
         return all.firstOrNull { item: ThemeBundleManifest -> item.themeId.equals(id, ignoreCase = true) }
             ?: all.first()

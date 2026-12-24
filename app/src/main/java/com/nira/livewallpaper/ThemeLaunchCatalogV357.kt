@@ -632,6 +632,10 @@ object ThemeLaunchCatalogV357 {
 
     fun getActiveThemeSet(context: Context): ThemeSetManifest {
         val activeId = WallpaperPrefs.getActiveThemeSetId(context)
+        if (CustomStudioThemeStore.isCustomStudioThemeId(activeId)) {
+            val customRec = CustomStudioThemeStore.loadCustomPack(context, activeId)
+            if (customRec != null) return customRec.manifest
+        }
         val all = listAllLaunchSets(context)
         return all.firstOrNull { item: ThemeSetManifest ->
             item.themeId.equals(activeId, ignoreCase = true)
@@ -743,6 +747,18 @@ object ThemeLaunchCatalogV357 {
      */
     fun applyLaunchThemeToLocalPrefs(context: Context, item: ThemeSetManifest) {
         item.applySharedTokensToLocalPrefs(context)
+        if (CustomStudioThemeStore.isCustomStudioThemeId(item.themeId)) {
+            WallpaperPrefs.setActiveCustomStudioId(context, item.themeId)
+            WallpaperPrefs.setStudioCutoutEnabled(context, item.lockScreen.fgCutoutAsset.isNotBlank())
+            WallpaperPrefs.setColorDriveMode(context, WallpaperPrefs.COLOR_DRIVE_THEME)
+            WallpaperPrefs.setWidgetAccentMode(context, WallpaperPrefs.COLOR_DRIVE_THEME)
+            WallpaperPrefs.setLockClockMode(context, item.lockScreen.clockModeDefault)
+            if (item.lockScreen.clockModeDefault == ThemeSetManifest.CLOCK_MODE_DEPTH_CLOCK) {
+                WallpaperPrefs.setDepthClockEnabled(context, true)
+            }
+        } else {
+            WallpaperPrefs.setActiveCustomStudioId(context, "")
+        }
         val desc = findDescriptor(item.themeId)
         val charId = desc?.linkedCharacterId
         if (!charId.isNullOrBlank() && item.showCharacterOnStage) {

@@ -135,6 +135,10 @@ object WallpaperPrefs {
     const val KEY_R2_CATALOG_URL = "local_r2_theme_catalog_url"
     const val KEY_R2_LAST_SYNC_STATUS = "local_r2_last_sync_status"
 
+    // V3.5.8 Local-Only Photo Studio Keys (Never Synced to Cloud Firestore)
+    const val KEY_ACTIVE_CUSTOM_STUDIO_ID = "local_active_custom_studio_id"
+    const val KEY_STUDIO_CUTOUT_ENABLED = "local_studio_cutout_enabled"
+
     const val WIDGET_GLASS_AMOLED = "amoled_solid"
     const val WIDGET_GLASS_FROST_65 = "frost_65"
     const val WIDGET_GLASS_CLEAR_30 = "clear_30"
@@ -156,7 +160,7 @@ object WallpaperPrefs {
     const val FALLBACK_CHARACTER_ID = "nira_01"
     const val DEFAULT_STAGE_ASSET = "stages/cyberlab_calm.png"
     const val DEFAULT_SHOW_CHARACTER = true
-    const val DEFAULT_PATCH_VERSION = "Bundled V3.5.7"
+    const val DEFAULT_PATCH_VERSION = "Bundled V3.5.8"
     const val DEFAULT_PATCH_MANIFEST_URL = "https://redgorn123-coder.github.io/NIRA-01-LiveWallpaper/patch_manifest.json"
 
     // Local-Only 3D Resolution Quality ("low" | "medium" | "high")
@@ -193,7 +197,8 @@ object WallpaperPrefs {
     fun migrateV311DefaultsIfNeeded(context: Context) {
         val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
         val curPatchVer = prefs.getString(KEY_ACTIVE_PATCH_VERSION, "").orEmpty()
-        if (curPatchVer.equals("Bundled V3.5.6", ignoreCase = true) ||
+        if (curPatchVer.equals("Bundled V3.5.7", ignoreCase = true) ||
+            curPatchVer.equals("Bundled V3.5.6", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.5.5", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.5.4", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.5.3", ignoreCase = true) ||
@@ -1513,6 +1518,35 @@ object WallpaperPrefs {
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_R2_LAST_SYNC_STATUS, status.trim().take(48))
+            .apply()
+    }
+
+    // --- V3.5.8 Local-Only Photo Studio Accessors (Never Synced to Cloud Firestore) ---
+
+    fun getActiveCustomStudioId(context: Context): String {
+        val raw = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_ACTIVE_CUSTOM_STUDIO_ID, "")?.trim().orEmpty()
+        return if (CustomStudioThemeStore.isCustomStudioThemeId(raw)) raw else ""
+    }
+
+    fun setActiveCustomStudioId(context: Context, customId: String) {
+        val clean = customId.trim()
+        val safe = if (CustomStudioThemeStore.isCustomStudioThemeId(clean)) clean else ""
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_ACTIVE_CUSTOM_STUDIO_ID, safe)
+            .apply()
+    }
+
+    fun isStudioCutoutEnabled(context: Context): Boolean {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_STUDIO_CUTOUT_ENABLED, true)
+    }
+
+    fun setStudioCutoutEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_STUDIO_CUTOUT_ENABLED, enabled)
             .apply()
     }
 
