@@ -133,7 +133,12 @@ data class Modular10SlotsConfig(
             WallpaperPrefs.KEY_STUDIO_VIDEO_LOOP_MODE,
             WallpaperPrefs.KEY_STUDIO_VIDEO_SPEED,
             WallpaperPrefs.KEY_STUDIO_MIXER_PEDESTAL_INTENSITY,
-            WallpaperPrefs.KEY_CHAR_AURA_FX_OVERRIDES_JSON
+            WallpaperPrefs.KEY_CHAR_AURA_FX_OVERRIDES_JSON,
+            WallpaperPrefs.KEY_COMPANION_ENABLED,
+            WallpaperPrefs.KEY_COMPANION_ACTIVE_ID,
+            WallpaperPrefs.KEY_COMPANION_SIZE_MM,
+            WallpaperPrefs.KEY_COMPANION_HIDE_LOCKSCREEN,
+            WallpaperPrefs.KEY_COMPANION_RESET_STAMP
         )
 
         val READ_ONLY_COLLECTIONS: Set<String> = setOf(

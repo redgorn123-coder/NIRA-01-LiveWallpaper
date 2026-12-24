@@ -412,12 +412,21 @@ class ModularCharacterFx5Test {
             Modular10SlotsConfig.LOCAL_ONLY_EXCLUDED_KEYS.contains(WallpaperPrefs.KEY_CHAR_AURA_FX_OVERRIDES_JSON)
         )
 
-        // 2. Version Bump V3.6.0 / VC 31
+        // 2. Version Bump V3.6.0+ / VC >= 31 (forward-compatible matching StudioVideoMixer4BTest)
         val appGradle = resolveAppFile("build.gradle.kts").readText(Charsets.UTF_8)
-        assertTrue("versionCode must be 31", appGradle.contains("versionCode = 31"))
-        assertTrue("versionName must be 3.6.0", appGradle.contains("versionName = \"3.6.0\""))
+        val vcMatch = Regex("versionCode\\s*=\\s*(\\d+)").find(appGradle)
+        assertNotNull("versionCode must be declared in app/build.gradle.kts", vcMatch)
+        val vcVal = vcMatch!!.groupValues[1].toInt()
+        assertTrue("versionCode must be >= 31 (found $vcVal)", vcVal >= 31)
+        assertTrue(
+            "versionName must be valid SemVer",
+            Regex("versionName\\s*=\\s*\"\\d+\\.\\d+\\.\\d+\"").containsMatchIn(appGradle)
+        )
         val mainActSrc = resolveAppFile("src/main/java/com/nira/livewallpaper/MainActivity.kt").readText(Charsets.UTF_8)
-        assertTrue("MainActivity APP_VERSION_DISPLAY must be V3.6.0 (VC 31)", mainActSrc.contains("V3.6.0 (VC 31)"))
+        assertTrue(
+            "MainActivity APP_VERSION_DISPLAY must declare V3.x.y (VC >= 31)",
+            Regex("APP_VERSION_DISPLAY\\s*=\\s*\"V\\d+\\.\\d+\\.\\d+ \\(VC \\d+\\)\"").containsMatchIn(mainActSrc)
+        )
 
         // 3. R8 ProGuard keep rules for all Queue 5 classes
         val proguard = resolveAppFile("proguard-rules.pro").readText(Charsets.UTF_8)

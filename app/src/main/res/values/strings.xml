@@ -578,5 +578,25 @@
     <string name="char_aura_badge_custom">Custom Override</string>
     <string name="char_aura_toast_reset">Reset %1$s Aura &amp; FX to character default</string>
     <string name="char_aura_preview_badge_format">Character Aura: %1$s (%2$s)</string>
+
+    <!-- V3.6.1 (VC 32) Queue 5B: Mini Companion 30 mm (2.5D Cutout Rig 60 FPS) & MVP Companion Vault -->
+    <string name="companion_tab_title">Mini Companion (30 mm Rig)</string>
+    <string name="companion_toggle_title">Show Mini Companion on Home Screen</string>
+    <string name="companion_size_label">Physical Height: %1$s cm</string>
+    <string name="companion_badge_active">Active</string>
+    <string name="companion_badge_builtin">Built-in</string>
+    <string name="companion_badge_custom">Custom</string>
+    <string name="companion_badge_60fps">60 FPS Rig</string>
+    <string name="companion_action_equip">Equip</string>
+    <string name="companion_action_tune">Tune</string>
+    <string name="companion_hide_lockscreen">Hide on Lock Screen</string>
+    <string name="companion_drawer_title">Quick Tune Drawer</string>
+    <string name="companion_action_reset_pos">Reset Position</string>
+    <string name="companion_toast_reset_pos">Mini Companion position reset to Safe Floor center</string>
+    <string name="companion_status_on_format">ON • %1$s • %2$s cm • 1 Draw Call</string>
+    <string name="companion_status_off">OFF • 0 MB GPU RAM Overhead</string>
+    <string name="companion_empty_slot_title">Empty Slot</string>
+    <string name="companion_empty_slot_sub">More Companions in Store</string>
+    <string name="companion_empty_slot_toast">Companion Store packs coming soon</string>
 </resources>
 <!-- EOF_VERIFIED: strings.xml -->

@@ -99,6 +99,8 @@ object SmartCacheCleaner {
         }
         // Queue 4A Tier B Protection: User's Local-Only Photo Studio themes are NEVER evicted by LRU!
         protected.add(CustomStudioThemeStore.VAULT_SLOT_DIR)
+        // Queue 5B Protection: Mini Companion packs under nira_vault/companions/ are NEVER evicted by LRU!
+        protected.add(com.nira.livewallpaper.companion.rig.CompanionVaultRepository.VAULT_COMPANIONS_DIR)
         val accMap = WallpaperPrefs.getEquippedAccessoriesMap(context)
         for ((_, accId) in accMap) {
             if (accId.isNotBlank()) {

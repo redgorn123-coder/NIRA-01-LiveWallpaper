@@ -37,9 +37,15 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import com.nira.livewallpaper.companion.rig.CompanionPhysicsController
+import com.nira.livewallpaper.companion.rig.CompanionRigAnimator
+import com.nira.livewallpaper.companion.rig.CompanionRigRenderer
+import com.nira.livewallpaper.companion.rig.CompanionVaultRepository
+import com.nira.livewallpaper.companion.rig.RigAtlasLoader
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
@@ -344,6 +350,16 @@ class ModularStageRenderer(
     private var localDepthClockScale: Float = 1.0f
     private var localUseFahrenheit: Boolean = false
 
+    // V3.6.1 Queue 5B Mini Companion 30 mm Cutout Rig (1 Batched Draw Call, GL_TEXTURE0, 0 MB when OFF)
+    private val companionPhysics: CompanionPhysicsController = CompanionPhysicsController()
+    private val companionAnimator: CompanionRigAnimator = CompanionRigAnimator()
+    private val companionRenderer: CompanionRigRenderer = CompanionRigRenderer()
+    @Volatile private var localCompanionEnabled: Boolean = false
+    private var localCompanionId: String = RigAtlasLoader.BUILTIN_COMPANION_ID
+    private var localCompanionSizeMm: Float = CompanionPhysicsController.DEFAULT_HEIGHT_MM
+    private var localCompanionHideOnLockScreen: Boolean = true
+    private var lastAppliedCompanionResetStamp: Long = 0L
+
     private val powerManager: PowerManager? by lazy {
         context.applicationContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
     }
@@ -473,7 +489,7 @@ class ModularStageRenderer(
             val targetFps = computeTargetFps(frameStartMs)
             lastAppliedTargetFps = targetFps
             applyLtpoSurfaceRateIfChanged(targetFps.toFloat())
-            val targetPeriodMs = (1000L / targetFps.coerceAtLeast(15)).coerceAtLeast(8L)
+            val targetPeriodMs = (1000L / targetFps.coerceAtLeast(12)).coerceAtLeast(8L)
             val renderElapsedMs = (SystemClock.uptimeMillis() - frameStartMs).coerceAtLeast(0L)
             val delayMs = (targetPeriodMs - renderElapsedMs).coerceAtLeast(1L)
             glHandler?.postDelayed(this, delayMs)
@@ -597,6 +613,7 @@ class ModularStageRenderer(
         glHandler?.post {
             surfaceWidth = width.coerceAtLeast(1)
             surfaceHeight = height.coerceAtLeast(1)
+            configureCompanionViewportOnGlThread()
             if (isInitialized) {
                 GLES20.glViewport(0, 0, surfaceWidth, surfaceHeight)
                 if (useFilament3D) {
@@ -723,6 +740,101 @@ class ModularStageRenderer(
             activeCharHasAuraOverride = hasOverride
             fxSpecDirty = true
             recomputeActiveFxSpecOnGlThread()
+            if (isVisible && isInitialized) {
+                renderFrame()
+            }
+        }
+    }
+
+    /** Thread-safe O(1) hit test against the 30 mm Mini Companion bounding box (Main Thread safe). */
+    fun isCompanionHit(xPx: Float, yPx: Float): Boolean {
+        if (!localCompanionEnabled) return false
+        return companionPhysics.hitTest(xPx, yPx)
+    }
+
+    fun onCompanionTap(xPx: Float, yPx: Float) {
+        if (!localCompanionEnabled) return
+        triggerActiveBurstInternal()
+        glHandler?.post {
+            if (!isInitialized || !localCompanionEnabled || isCompanionSuppressedForLockScreen()) return@post
+            if (companionPhysics.hitTest(xPx, yPx)) {
+                companionPhysics.onTapInsideBounds()
+                if (isVisible) renderFrame()
+            }
+        }
+    }
+
+    fun onCompanionDragStart(xPx: Float, yPx: Float) {
+        if (!localCompanionEnabled) return
+        triggerActiveBurstInternal()
+        glHandler?.post {
+            if (!isInitialized || !localCompanionEnabled || isCompanionSuppressedForLockScreen()) return@post
+            companionPhysics.onDragStart(xPx, yPx)
+            if (isVisible) renderFrame()
+        }
+    }
+
+    fun onCompanionDragMove(xPx: Float, yPx: Float) {
+        if (!localCompanionEnabled) return
+        triggerActiveBurstInternal()
+        glHandler?.post {
+            if (!isInitialized || !localCompanionEnabled || isCompanionSuppressedForLockScreen()) return@post
+            companionPhysics.onDragMove(xPx, yPx)
+            if (isVisible) renderFrame()
+        }
+    }
+
+    fun onCompanionDragRelease(velXPxPerSec: Float, velYPxPerSec: Float) {
+        if (!localCompanionEnabled) return
+        triggerActiveBurstInternal()
+        glHandler?.post {
+            if (!isInitialized || !localCompanionEnabled) return@post
+            companionPhysics.onDragRelease(velXPxPerSec, velYPxPerSec)
+            if (isVisible) renderFrame()
+        }
+    }
+
+    fun onCompanionDragCancel() {
+        glHandler?.post {
+            if (!isInitialized) return@post
+            companionPhysics.onDragCancel()
+            if (isVisible) renderFrame()
+        }
+    }
+
+    fun setCompanionEnabledLive(enabled: Boolean) {
+        triggerActiveBurstInternal()
+        glHandler?.post {
+            localCompanionEnabled = enabled
+            fxSpecDirty = true
+            recomputeActiveFxSpecOnGlThread()
+            if (isInitialized) {
+                syncCompanionAtlasOnGlThread()
+                if (isVisible) {
+                    syncRenderLoopForVisibilityOnGlThread()
+                }
+            }
+        }
+    }
+
+    fun setCompanionSizeMmLive(sizeMm: Float) {
+        val safe = CompanionPhysicsController.clampHeightMm(sizeMm)
+        triggerActiveBurstInternal()
+        glHandler?.post {
+            localCompanionSizeMm = safe
+            configureCompanionViewportOnGlThread()
+            if (isVisible && isInitialized) {
+                renderFrame()
+            }
+        }
+    }
+
+    fun resetCompanionPositionLive() {
+        triggerActiveBurstInternal()
+        glHandler?.post {
+            lastAppliedCompanionResetStamp = CompanionVaultRepository.getResetPositionStamp(context)
+            companionPhysics.resetPositionToSafeFloorCenter()
+            companionAnimator.reset()
             if (isVisible && isInitialized) {
                 renderFrame()
             }
@@ -1077,6 +1189,12 @@ class ModularStageRenderer(
             hasUserOverride = activeCharHasAuraOverride,
             mixerAllowsAura = mixerAllowsAura
         )
+        val resolvedSpec = if (localCompanionEnabled && activeFxSpec.isVideoFastPassthrough) {
+            activeFxSpec.copy(isVideoFastPassthrough = false)
+        } else {
+            activeFxSpec
+        }
+        activeFxSpec = resolvedSpec
         isVideoFastPassthroughActive = activeFxSpec.isVideoFastPassthrough
         fxSpecDirty = false
     }
@@ -1206,10 +1324,52 @@ class ModularStageRenderer(
         )
         activeCharAuraSpec = resolvedAuraPair.first
         activeCharHasAuraOverride = resolvedAuraPair.second
+
+        // Queue 5B Local-Only Mini Companion settings (0 MB GPU RAM when disabled)
+        localCompanionEnabled = CompanionVaultRepository.isEnabled(context)
+        localCompanionId = CompanionVaultRepository.getActiveCompanionId(context)
+        localCompanionSizeMm = CompanionVaultRepository.getSizeMm(context)
+        localCompanionHideOnLockScreen = CompanionVaultRepository.isHideOnLockScreen(context)
+        val resetStamp = CompanionVaultRepository.getResetPositionStamp(context)
+        configureCompanionViewportOnGlThread()
+        if (resetStamp != 0L && resetStamp != lastAppliedCompanionResetStamp) {
+            lastAppliedCompanionResetStamp = resetStamp
+            companionPhysics.resetPositionToSafeFloorCenter()
+            companionAnimator.reset()
+        }
+        if (isInitialized) {
+            syncCompanionAtlasOnGlThread()
+        }
+
         fxSpecDirty = true
         recomputeActiveFxSpecOnGlThread()
         if (!localParallaxEnabled) {
             filamentRenderer?.setTargetParallaxDeg(0f)
+        }
+    }
+
+    private fun isCompanionSuppressedForLockScreen(): Boolean {
+        if (!localCompanionHideOnLockScreen) return false
+        return !isPreviewMode && (keyguardLockedLive || engineRoleHint == DualSceneController.ROLE_LOCK)
+    }
+
+    private fun configureCompanionViewportOnGlThread() {
+        val dm = context.resources.displayMetrics
+        val heightPx = CompanionPhysicsController.computePhysicalHeightPx(localCompanionSizeMm, dm)
+        companionPhysics.configureViewport(
+            widthPx = surfaceWidth,
+            heightPx = surfaceHeight,
+            density = dm.density,
+            physicalHeightPx = heightPx
+        )
+    }
+
+    private fun syncCompanionAtlasOnGlThread() {
+        if (localCompanionEnabled) {
+            companionRenderer.ensureAtlasLoaded(context, localCompanionId)
+        } else {
+            companionRenderer.releaseAtlasTexture()
+            companionPhysics.setInteractive(false)
         }
     }
 
@@ -1265,16 +1425,20 @@ class ModularStageRenderer(
 
     private fun computeTargetFps(nowMs: Long): Int {
         pollThermalGuardIfNeeded(nowMs)
+        val companionActiveNow = localCompanionEnabled && !isCompanionSuppressedForLockScreen()
+        val companionRecFps = if (companionActiveNow) companionPhysics.recommendedFps(isVisible) else 0
+        val companionNeedsSmooth60 = companionRecFps >= CompanionPhysicsController.FPS_ACTIVE
         val hasActiveVfx = activeAnimator.isGreetingActive() ||
             abs(chargeScanDir) > 0.1f ||
             tapAge < 1.0f ||
             motionBus.isBurstActive(nowMs) ||
-            nowMs < activeBurstUntilMs
+            nowMs < activeBurstUntilMs ||
+            companionNeedsSmooth60
         val gyroMoved = localGyroEnabled && (gyroController?.isRecentlyMoved(nowMs, IDLE_THROTTLE_MS) == true)
         val isIdle = !useHybridVideoOes && !hasActiveVfx && !gyroMoved && (nowMs - lastActivityMs) >= IDLE_THROTTLE_MS
         if (localQuickEcoActive) return 20
         val lowBatUnplugged = targetBatteryPercent < 20 && !targetCharging
-        val resolved = LtpoFrameRateController.resolveGlTargetFps(
+        var resolved = LtpoFrameRateController.resolveGlTargetFps(
             fpsProfile = localFpsProfile,
             hwMaxHz = displayMaxHz,
             isIdle = isIdle,
@@ -1282,6 +1446,11 @@ class ModularStageRenderer(
             thermalThrottled = thermalThrottled,
             lowBatteryUnplugged = lowBatUnplugged
         )
+        if (companionNeedsSmooth60 && !thermalThrottled && !lowBatUnplugged) {
+            resolved = max(resolved, min(CompanionPhysicsController.FPS_ACTIVE, displayMaxHz))
+        } else if (companionActiveNow && isIdle && companionRecFps == CompanionPhysicsController.FPS_SLEEP) {
+            resolved = min(resolved, CompanionPhysicsController.FPS_SLEEP)
+        }
         val cappedByNight = if (activeNightState.isNightActive) {
             resolved.coerceAtMost(NightModeScheduler.NIGHT_MAX_FPS_CAP)
         } else {
@@ -1478,6 +1647,13 @@ class ModularStageRenderer(
         )
         dcr.updateIfNeeded(ms.clockFormatted, ms.dateShortFormatted, localDepthClockStyle, "")
         texDepthClock = uploadPremultipliedTexture(dcr.bitmap, generateMipmap = false)
+
+        // Queue 5B Mini Companion: configure viewport; skip GL atlas allocation completely when OFF (0 MB GPU RAM)
+        configureCompanionViewportOnGlThread()
+        companionAnimator.reset()
+        if (localCompanionEnabled) {
+            companionRenderer.ensureAtlasLoaded(context, localCompanionId)
+        }
     }
 
     /**
@@ -2613,6 +2789,41 @@ class ModularStageRenderer(
             )
         }
         val shedMaskNow = EmergencyMedicV2.getActiveEphemeralShedMask()
+        // Queue 5B Layer 1.25 Mini Companion 30 mm (strictly ABOVE Layer 1 Stage/Video/GLSL & BELOW Layer 1.5 Depth Clock)
+        val companionSuppressedForLock = isCompanionSuppressedForLockScreen()
+        val drawCompanionNow = localCompanionEnabled && !companionSuppressedForLock
+        companionPhysics.setInteractive(drawCompanionNow)
+        if (drawCompanionNow) {
+            if (!companionRenderer.isAtlasLoaded()) {
+                companionRenderer.ensureAtlasLoaded(context, localCompanionId)
+            }
+            companionPhysics.step(dt)
+            if (companionPhysics.consumeLandingSquashFlag()) {
+                companionAnimator.triggerLandingSquash()
+            }
+            val companionPose = companionAnimator.update(
+                dtSec = dt,
+                state = companionPhysics.state,
+                facingSign = companionPhysics.facingSign,
+                velXPxPerSec = companionPhysics.velX,
+                velYPxPerSec = companionPhysics.velY,
+                strideLengthPx = companionPhysics.getStrideLengthPx(),
+                dragSwingDeg = companionPhysics.dragSwingDeg,
+                tapReactProgress = companionPhysics.tapReactProgress
+            )
+            companionRenderer.render(
+                surfaceWidth = surfaceWidth,
+                surfaceHeight = surfaceHeight,
+                anchorXPx = companionPhysics.posX,
+                anchorYPx = companionPhysics.posY,
+                companionHeightPx = companionPhysics.companionHeightPx,
+                pose = companionPose,
+                drawOrder = companionAnimator.getActiveDrawOrder(),
+                nightDimFactor = max(activeNightState.dimFactor, activeDualScene.extraStageDim)
+            )
+        } else if (!localCompanionEnabled && companionRenderer.isAtlasLoaded()) {
+            companionRenderer.releaseAtlasTexture()
+        }
         // V3.5.0 Smart Fit Clock Gate (honors 6-Layer Mixer depth clock toggle independently of HUD)
         val allowDepthClockNow = (localLockClockMode == ThemeSetManifest.CLOCK_MODE_DEPTH_CLOCK) &&
             (keyguardLockedLive || isPreviewMode) &&
@@ -3372,11 +3583,13 @@ class ModularStageRenderer(
             texDummyTransparent = deleteTextureSafe(texDummyTransparent)
             texHud = deleteTextureSafe(texHud)
             texDepthClock = deleteTextureSafe(texDepthClock)
+            companionRenderer.releaseGl()
             val progs = intArrayOf(progStage, progStageVideoOes, progPedestal, progPedestalFront, progCharacter, progOesChar, progWeatherFx, progHud, progBar, progStudioCutout, progStudioProceduralBg, progCharAuraFx)
             for (p in progs) {
                 if (p != 0) GLES20.glDeleteProgram(p)
             }
         }
+        companionPhysics.setInteractive(false)
         progStage = 0
         progStageVideoOes = 0
         progPedestal = 0

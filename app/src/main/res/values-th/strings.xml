@@ -578,5 +578,25 @@
     <string name="char_aura_badge_custom">ปรับแต่งเอง (Custom)</string>
     <string name="char_aura_toast_reset">คืนค่าออร่าและเอฟเฟกต์ของ %1$s เป็นค่าเริ่มต้นแล้ว</string>
     <string name="char_aura_preview_badge_format">ออร่าตัวละคร: %1$s (%2$s)</string>
+
+    <!-- V3.6.1 (VC 32) Queue 5B: Mini Companion 30 mm (2.5D Cutout Rig 60 FPS) & MVP Companion Vault -->
+    <string name="companion_tab_title">มินิคอมพาเนียน (ริก 30 มม.)</string>
+    <string name="companion_toggle_title">แสดงมินิคอมพาเนียนบนหน้าโฮม</string>
+    <string name="companion_size_label">ความสูงจริงบนจอ: %1$s ซม.</string>
+    <string name="companion_badge_active">ใช้งานอยู่</string>
+    <string name="companion_badge_builtin">ติดเครื่อง</string>
+    <string name="companion_badge_custom">ปรับแต่งเอง (Custom)</string>
+    <string name="companion_badge_60fps">ริก 60 FPS</string>
+    <string name="companion_action_equip">ติดตั้ง</string>
+    <string name="companion_action_tune">ปรับแต่ง</string>
+    <string name="companion_hide_lockscreen">ซ่อนบนหน้าจอล็อก</string>
+    <string name="companion_drawer_title">แถบปรับแต่งด่วน</string>
+    <string name="companion_action_reset_pos">รีเซ็ตตำแหน่ง</string>
+    <string name="companion_toast_reset_pos">รีเซ็ตตำแหน่งมินิคอมพาเนียนกลับกลางพื้นปลอดภัยแล้ว</string>
+    <string name="companion_status_on_format">เปิดใช้งาน • %1$s • %2$s ซม. • 1 Draw Call</string>
+    <string name="companion_status_off">ปิดใช้งาน • ใช้หน่วยความจำ GPU 0 MB</string>
+    <string name="companion_empty_slot_title">ช่องว่างเพิ่มเติม</string>
+    <string name="companion_empty_slot_sub">รองรับชุดคอมพาเนียนในร้านค้า</string>
+    <string name="companion_empty_slot_toast">ชุดคอมพาเนียนใหม่จะเปิดให้เลือกในสโตร์เร็วๆ นี้</string>
 </resources>
 <!-- EOF_VERIFIED: strings.xml -->

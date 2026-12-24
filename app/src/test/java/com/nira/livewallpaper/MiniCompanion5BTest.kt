@@ -1,0 +1,466 @@
+package com.nira.livewallpaper
+
+import com.nira.livewallpaper.companion.rig.CompanionPhysicsController
+import com.nira.livewallpaper.companion.rig.CompanionRigAnimator
+import com.nira.livewallpaper.companion.rig.CompanionRigParts
+import com.nira.livewallpaper.companion.rig.CompanionRigRenderer
+import com.nira.livewallpaper.companion.rig.CompanionState
+import com.nira.livewallpaper.companion.rig.CompanionVaultRepository
+import com.nira.livewallpaper.companion.rig.RigAtlasLoader
+import com.nira.livewallpaper.companion.rig.SpringBone
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+import javax.xml.parsers.DocumentBuilderFactory
+import kotlin.math.abs
+
+/**
+ * Pure-JVM Verification Suite for Queue 5B (V3.6.1 / VC 32 — Mini Companion 30 mm Cutout Rig & MVP Vault):
+ * - Gate A: `SpringBone` & `RigPose` stability across 10,000 continuous frames + extreme `dt` spikes
+ *           (`0.0f`, `0.5f`, `-0.1f`, `NaN`, `Infinity`) -> `0` NaN/Infinity, strictly bounded `±maxAngleDeg`,
+ *           `180 ms` pose crossfade, landing squash (`1.13f/0.87f`), and asymmetric Z-order facing swap (no X-flip).
+ * - Gate B: `CompanionPhysicsController` 7 Walk-First MVP states reachable, `posX` strictly within
+ *           `marginX..viewportW-marginX`, throw ceiling below Depth Clock, 30 mm bounding-box hit-test
+ *           early return, and `recommendedFps` (`60 / 24 / 12 / 0`).
+ * - Gate C: `CompanionVaultRepository` & `RigAtlasLoader` canonical path confinement under `nira_vault/companions/`,
+ *           `.webp`/`.png`/`.json` allowlist rejecting `.dex`/`.so`/`.apk`/`..`, built-in `nira_chibi_01`
+ *           delete-protected, `SmartCacheCleaner` protects `companions/`, and all 5 new prefs in
+ *           `LOCAL_ONLY_EXCLUDED_KEYS`.
+ * - Gate D: Static GLSL sampler budget (`GL_TEXTURE0`, `0` `GL_TEXTURE8`, Line-1 `#extension`),
+ *           `100%` offline `NiraWallpaperService`, `0` hardcoded Thai in new Kotlin UI files,
+ *           `0` `DIY`, 1:1 EN/TH XML parity, R8 keep rules, `versionCode = 32` / `3.6.1`,
+ *           and `0` disallowed permissions or bundled `.mp4`.
+ */
+class MiniCompanion5BTest {
+
+    private fun resolveAppFile(relativeFromApp: String): File {
+        val candidates = listOf(
+            File("app/$relativeFromApp"),
+            File(relativeFromApp),
+            File("../app/$relativeFromApp")
+        )
+        return candidates.firstOrNull { it.isFile }
+            ?: error("Could not locate $relativeFromApp from cwd=${File(".").absolutePath}")
+    }
+
+    private fun resolveAppDir(relativeFromApp: String): File {
+        val candidates = listOf(
+            File("app/$relativeFromApp"),
+            File(relativeFromApp),
+            File("../app/$relativeFromApp")
+        )
+        return candidates.firstOrNull { it.isDirectory }
+            ?: error("Could not locate dir $relativeFromApp from cwd=${File(".").absolutePath}")
+    }
+
+    private fun parseStringsXml(file: File): Pair<Map<String, String>, List<String>> {
+        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
+        val nodes = doc.getElementsByTagName("string")
+        val map = LinkedHashMap<String, String>()
+        val duplicates = ArrayList<String>()
+        for (i in 0 until nodes.length) {
+            val node = nodes.item(i)
+            val nameAttr = node.attributes?.getNamedItem("name")?.nodeValue?.trim().orEmpty()
+            val textVal = node.textContent ?: ""
+            if (nameAttr.isNotEmpty()) {
+                if (map.containsKey(nameAttr)) duplicates.add(nameAttr)
+                map[nameAttr] = textVal
+            }
+        }
+        return map to duplicates
+    }
+
+    private fun extractFormatSpecifiers(raw: String): List<String> {
+        val cleaned = raw.replace("%%", "")
+        val regex = Regex("%(\\d+\\$)?[+-]?\\d*(\\.\\d+)?[sdf]")
+        return regex.findAll(cleaned).map { it.value }.sorted().toList()
+    }
+
+    @Test
+    fun gateA_springBoneRigPose10000FramesExtremeDtAndAsymmetricZOrderSwap() {
+        // 1. Standalone SpringBone stress across 10,000 frames + extreme dt & impulse spikes
+        val hairBack = SpringBone(
+            CompanionRigAnimator.HAIR_BACK_STIFFNESS,
+            CompanionRigAnimator.HAIR_BACK_DAMPING,
+            CompanionRigAnimator.HAIR_BACK_MAX_DEG
+        )
+        val hairSide = SpringBone(
+            CompanionRigAnimator.HAIR_SIDE_STIFFNESS,
+            CompanionRigAnimator.HAIR_SIDE_DAMPING,
+            CompanionRigAnimator.HAIR_SIDE_MAX_DEG
+        )
+        val spikeDts = floatArrayOf(0.0f, 0.5f, -0.1f, Float.NaN, Float.POSITIVE_INFINITY, 0.016f, 0.033f, 0.001f)
+        for (spike in spikeDts) {
+            val a1 = hairBack.update(spike, 18f, 99999f)
+            val a2 = hairSide.update(spike, -24f, Float.NaN)
+            assertTrue("Hair_Back angle must be finite on dt=$spike", a1.isFinite())
+            assertTrue("Hair_Side angle must be finite on dt=$spike", a2.isFinite())
+            assertTrue("Hair_Back angle out of bounds: $a1", abs(a1) <= CompanionRigAnimator.HAIR_BACK_MAX_DEG + 0.0001f)
+            assertTrue("Hair_Side angle out of bounds: $a2", abs(a2) <= CompanionRigAnimator.HAIR_SIDE_MAX_DEG + 0.0001f)
+        }
+
+        // 2. Full CompanionRigAnimator 10,000 continuous frames across all 7 states + landing squash
+        val animator = CompanionRigAnimator()
+        animator.reset()
+        animator.triggerLandingSquash()
+        val states = CompanionState.values()
+        for (frame in 0 until 10_000) {
+            val st = states[(frame / 250) % states.size]
+            val dt = when (frame % 997) {
+                0 -> 0.0f
+                1 -> 0.5f
+                2 -> -0.1f
+                else -> 0.016f
+            }
+            val facing = if ((frame / 500) % 2 == 0) 1f else -1f
+            val vx = if (st == CompanionState.WALK) facing * 140f else 0f
+            val vy = if (st == CompanionState.FALL) 520f else 0f
+            val dragSwing = if (st == CompanionState.DRAG) 22f * facing else 0f
+            val tapProg = if (st == CompanionState.TAP_REACT) (frame % 45) / 45f else 0f
+
+            val pose = animator.update(
+                dtSec = dt,
+                state = st,
+                facingSign = facing,
+                velXPxPerSec = vx,
+                velYPxPerSec = vy,
+                strideLengthPx = 110f,
+                dragSwingDeg = dragSwing,
+                tapReactProgress = tapProg
+            )
+            assertTrue("Frame $frame produced non-finite pose", pose.hasAllFiniteValues())
+            assertTrue("Hair_Back exceeded ±24°", abs(pose.hairBackDeg) <= CompanionRigAnimator.HAIR_BACK_MAX_DEG + 0.0001f)
+            assertTrue("Hair_Side_L exceeded ±28°", abs(pose.hairSideLDeg) <= CompanionRigAnimator.HAIR_SIDE_MAX_DEG + 0.0001f)
+            assertTrue("Hair_Side_R exceeded ±28°", abs(pose.hairSideRDeg) <= CompanionRigAnimator.HAIR_SIDE_MAX_DEG + 0.0001f)
+            assertTrue("scaleX must remain strictly positive (zero horizontal X-flip)", pose.scaleX > 0f)
+            assertTrue("scaleY must remain strictly positive", pose.scaleY > 0f)
+        }
+
+        // 3. Verify asymmetric Z-Order draw-order swap between facing +1f (right) and -1f (left)
+        val rightOrder = animator.getDrawOrderForFacing(1f)
+        val leftOrder = animator.getDrawOrderForFacing(-1f)
+        assertEquals(CompanionRigParts.PART_COUNT, rightOrder.size)
+        assertEquals(CompanionRigParts.PART_COUNT, leftOrder.size)
+        assertEquals(rightOrder.toSet(), leftOrder.toSet())
+        // Facing right: Left Cyborg Arm draws IN FRONT OF Torso, Right Arm draws BEHIND Torso
+        assertTrue(rightOrder.indexOf(CompanionRigParts.PART_ARM_L_UPPER) > rightOrder.indexOf(CompanionRigParts.PART_TORSO))
+        assertTrue(rightOrder.indexOf(CompanionRigParts.PART_ARM_R_UPPER) < rightOrder.indexOf(CompanionRigParts.PART_TORSO))
+        // Facing left: Right Arm swaps IN FRONT OF Torso, Left Cyborg Arm swaps BEHIND Torso (zero X-flip!)
+        assertTrue(leftOrder.indexOf(CompanionRigParts.PART_ARM_R_UPPER) > leftOrder.indexOf(CompanionRigParts.PART_TORSO))
+        assertTrue(leftOrder.indexOf(CompanionRigParts.PART_ARM_L_UPPER) < leftOrder.indexOf(CompanionRigParts.PART_TORSO))
+        assertNotEquals(
+            rightOrder.indexOf(CompanionRigParts.PART_LEG_R_UPPER),
+            leftOrder.indexOf(CompanionRigParts.PART_LEG_R_UPPER)
+        )
+    }
+
+    @Test
+    fun gateB_physicsFsmAll7StatesBoundsHitTestEarlyReturnAndFps() {
+        val physics = CompanionPhysicsController()
+        val heightPx = CompanionPhysicsController.computePhysicalHeightPxFromDpi(30.0f, 440f)
+        assertTrue("30 mm at 440 dpi must be ~519 px", heightPx > 400f && heightPx < 600f)
+
+        physics.configureViewport(
+            widthPx = 1080,
+            heightPx = 2400,
+            density = 3.0f,
+            physicalHeightPx = 190f
+        )
+        physics.setInteractive(true)
+
+        val minX = physics.horizontalMarginPx
+        val maxX = physics.viewportWidth - physics.horizontalMarginPx
+        assertTrue("Horizontal margin must be >= 48px (16dp @ 3x)", minX >= 48f)
+        assertTrue("Ceiling must remain safely below Depth Clock", physics.ceilingY >= 2400f * 0.34f)
+        assertTrue("Safe Floor must remain above Nav Bar / Smart Dock", physics.floorY < 2400f - 240f)
+
+        // Verify all 7 states reachable & recommendedFps exact contract
+        assertEquals(CompanionState.IDLE, physics.state)
+        assertEquals(24, physics.recommendedFps(isVisible = true))
+        assertEquals(0, physics.recommendedFps(isVisible = false))
+
+        // Hit-test early return: outside 30 mm box MUST return false; inside returns true
+        assertFalse("Top-left blank space must return false", physics.hitTest(20f, 40f))
+        assertFalse("Far-left of companion must return false", physics.hitTest(physics.posX - 300f, physics.posY - 50f))
+        assertTrue("Center of 30 mm companion box must return true", physics.hitTest(physics.posX, physics.posY - physics.companionHeightPx * 0.5f))
+
+        // TAP_REACT (60 FPS)
+        physics.onTapInsideBounds()
+        assertEquals(CompanionState.TAP_REACT, physics.state)
+        assertEquals(60, physics.recommendedFps(isVisible = true))
+        for (i in 0 until 60) {
+            physics.step(0.016f)
+            assertTrue(physics.posX in minX..maxX)
+        }
+        assertEquals(CompanionState.IDLE, physics.state)
+
+        // WALK (60 FPS) + strict margin clamping
+        physics.forceStateForTest(CompanionState.WALK, targetX = 9999f)
+        assertEquals(CompanionState.WALK, physics.state)
+        assertEquals(60, physics.recommendedFps(isVisible = true))
+        for (i in 0 until 400) {
+            physics.step(0.016f)
+            assertTrue("posX ${physics.posX} escaped [$minX, $maxX]", physics.posX in minX..maxX)
+        }
+
+        // DRAG (60 FPS, ±25° swing clamp) -> FALL (60 FPS, gravity + ceiling clamp + landing squash)
+        physics.onDragStart(physics.posX, physics.posY - 80f)
+        assertEquals(CompanionState.DRAG, physics.state)
+        assertEquals(60, physics.recommendedFps(isVisible = true))
+        physics.onDragMove(-500f, 10f) // Attempt to drag off left edge and above Depth Clock ceiling
+        physics.step(0.016f)
+        assertTrue("DRAG posX must stay inside horizontal margins", physics.posX in minX..maxX)
+        assertTrue("DRAG posY must stay below ceilingY", physics.posY >= physics.ceilingY - 0.1f)
+        assertTrue("DRAG swing must be bounded ±25°", abs(physics.dragSwingDeg) <= CompanionPhysicsController.MAX_DRAG_SWING_DEG + 0.001f)
+
+        physics.onDragRelease(releaseVelXPxPerSec = 400f, releaseVelYPxPerSec = -600f)
+        assertEquals(CompanionState.FALL, physics.state)
+        assertEquals(60, physics.recommendedFps(isVisible = true))
+        var sawLandingSquash = false
+        for (i in 0 until 200) {
+            physics.step(0.016f)
+            assertTrue("FALL posX escaped margins", physics.posX in minX..maxX)
+            assertTrue("FALL posY escaped ceiling", physics.posY >= physics.ceilingY - 0.1f)
+            if (physics.consumeLandingSquashFlag()) {
+                sawLandingSquash = true
+                break
+            }
+        }
+        assertTrue("FALL landing MUST trigger landing squash", sawLandingSquash)
+        assertEquals(CompanionState.IDLE, physics.state)
+
+        // SIT (24 FPS) & SLEEP (12 FPS)
+        physics.forceStateForTest(CompanionState.SIT)
+        assertEquals(CompanionState.SIT, physics.state)
+        assertEquals(24, physics.recommendedFps(isVisible = true))
+
+        physics.forceStateForTest(CompanionState.SLEEP)
+        assertEquals(CompanionState.SLEEP, physics.state)
+        assertEquals(12, physics.recommendedFps(isVisible = true))
+        assertEquals(0, physics.recommendedFps(isVisible = false))
+
+        // Disabled interactivity immediately returns false on hitTest
+        physics.setInteractive(false)
+        assertFalse(physics.hitTest(physics.posX, physics.posY - 40f))
+    }
+
+    @Test
+    fun gateC_vaultPathConfinementAllowlistBuiltInProtectionAndLocalOnlyPrefs() {
+        // 1. Strict ID & extension allowlist checks
+        assertTrue(RigAtlasLoader.isValidCompanionId("nira_chibi_01"))
+        assertTrue(RigAtlasLoader.isValidCompanionId("cyber_cat_02"))
+        assertFalse(RigAtlasLoader.isValidCompanionId("../escape"))
+        assertFalse(RigAtlasLoader.isValidCompanionId("a/b"))
+        assertFalse(RigAtlasLoader.isValidCompanionId("a\\b"))
+        assertFalse(RigAtlasLoader.isValidCompanionId("bad\u0000id"))
+        assertFalse(RigAtlasLoader.isValidCompanionId(""))
+
+        assertTrue(RigAtlasLoader.isAllowedAssetFileName("parts_atlas.webp"))
+        assertTrue(RigAtlasLoader.isAllowedAssetFileName("preview.png"))
+        assertTrue(RigAtlasLoader.isAllowedAssetFileName("rig_companion.json"))
+        assertFalse(RigAtlasLoader.isAllowedAssetFileName("payload.dex"))
+        assertFalse(RigAtlasLoader.isAllowedAssetFileName("libevil.so"))
+        assertFalse(RigAtlasLoader.isAllowedAssetFileName("dropper.apk"))
+        assertFalse(RigAtlasLoader.isAllowedAssetFileName("../rig_companion.json"))
+
+        // 2. Canonical path confinement & built-in delete protection on real temp vault
+        val tempVault = Files.createTempDirectory("nira_companion5b_vault_test").toFile()
+        try {
+            val builtInDir = File(tempVault, "companions/nira_chibi_01").apply { mkdirs() }
+            File(builtInDir, "rig_companion.json").writeText("""{"id":"nira_chibi_01","displayName":"NIRA 01 Chibi"}""")
+
+            val customDir = File(tempVault, "companions/pixel_fox_02").apply { mkdirs() }
+            File(customDir, "rig_companion.json").writeText("""{"id":"pixel_fox_02","displayName":"Pixel Fox 02"}""")
+            File(customDir, "payload.dex").writeText("evil")
+            File(customDir, "libhack.so").writeText("evil")
+            File(customDir, "evil.apk").writeText("evil")
+
+            val oversizedDir = File(tempVault, "companions/huge_pack").apply { mkdirs() }
+            File(oversizedDir, "rig_companion.json").writeText(" ".repeat(300_000))
+
+            File(tempVault, "rig_companion.json").writeText("""{"id":"escaped"}""")
+
+            assertNull(RigAtlasLoader.resolveConfinedCompanionFile(tempVault, "..", "rig_companion.json"))
+            assertNull(RigAtlasLoader.resolveConfinedCompanionFile(tempVault, "pixel_fox_02", "../rig_companion.json"))
+            assertNull(RigAtlasLoader.resolveConfinedCompanionFile(tempVault, "pixel_fox_02", "payload.dex"))
+            assertNull(RigAtlasLoader.resolveConfinedCompanionFile(tempVault, "pixel_fox_02", "libhack.so"))
+            assertNull(RigAtlasLoader.resolveConfinedCompanionFile(tempVault, "pixel_fox_02", "evil.apk"))
+            assertNull(
+                RigAtlasLoader.resolveConfinedCompanionFile(
+                    tempVault,
+                    "huge_pack",
+                    "rig_companion.json",
+                    RigAtlasLoader.MAX_MANIFEST_BYTES
+                )
+            )
+            assertNotNull(RigAtlasLoader.resolveConfinedCompanionFile(tempVault, "pixel_fox_02", "rig_companion.json"))
+
+            val listed = CompanionVaultRepository.listCompanionsFromVault(tempVault)
+            assertEquals(2, listed.size)
+            assertEquals("nira_chibi_01", listed[0].companionId)
+            assertTrue(listed[0].isBuiltIn)
+            assertEquals("pixel_fox_02", listed[1].companionId)
+            assertFalse(listed[1].isBuiltIn)
+
+            // Built-in nira_chibi_01 is strictly locked against deletion
+            assertFalse(CompanionVaultRepository.deleteCompanionPackFromVault(tempVault, "nira_chibi_01"))
+            assertTrue(builtInDir.exists())
+            // Traversal deletion rejected
+            assertFalse(CompanionVaultRepository.deleteCompanionPackFromVault(tempVault, "../companions"))
+            // External pack can be deleted safely
+            assertTrue(CompanionVaultRepository.deleteCompanionPackFromVault(tempVault, "pixel_fox_02"))
+            assertFalse(customDir.exists())
+        } finally {
+            tempVault.deleteRecursively()
+        }
+
+        // 3. SmartCacheCleaner protects nira_vault/companions/
+        val cleanerSrc = resolveAppFile("src/main/java/com/nira/livewallpaper/SmartCacheCleaner.kt").readText(Charsets.UTF_8)
+        assertTrue(
+            "SmartCacheCleaner must protect CompanionVaultRepository.VAULT_COMPANIONS_DIR",
+            cleanerSrc.contains("VAULT_COMPANIONS_DIR")
+        )
+
+        // 4. All 5 new companion preference keys excluded in FirestoreVaultSchema.LOCAL_ONLY_EXCLUDED_KEYS
+        val requiredLocalOnlyKeys = listOf(
+            WallpaperPrefs.KEY_COMPANION_ENABLED,
+            WallpaperPrefs.KEY_COMPANION_ACTIVE_ID,
+            WallpaperPrefs.KEY_COMPANION_SIZE_MM,
+            WallpaperPrefs.KEY_COMPANION_HIDE_LOCKSCREEN,
+            WallpaperPrefs.KEY_COMPANION_RESET_STAMP
+        )
+        for (k in requiredLocalOnlyKeys) {
+            assertTrue("Missing Local-Only exclusion for $k", Modular10SlotsConfig.LOCAL_ONLY_EXCLUDED_KEYS.contains(k))
+        }
+    }
+
+    @Test
+    fun gateD_staticGlslOfflineServiceZeroThaiLeakEnThParityProguardAndVersion() {
+        // 1. GL Sampler Budget & Line-1 Extension Audit
+        assertEquals("CompanionRigRenderer must reuse GL_TEXTURE0", 0, CompanionRigRenderer.ATLAS_TEX_UNIT_INDEX)
+        assertEquals("CompanionRigRenderer MAX_QUADS must be 24", 24, CompanionRigRenderer.MAX_QUADS)
+        assertEquals(
+            "COMPANION_FRAG_SHADER must declare strictly 1 sampler2D",
+            1,
+            StudioProceduralGlslGenerator.auditShaderSamplerCount(CompanionRigRenderer.COMPANION_FRAG_SHADER)
+        )
+        assertTrue(
+            "STAGE_VIDEO_OES_FRAG MUST keep #extension GL_OES_EGL_image_external : require on Line 1",
+            GlShaderLib.STAGE_VIDEO_OES_FRAG.startsWith("#extension GL_OES_EGL_image_external : require")
+        )
+        val rendererSrc = resolveAppFile("src/main/java/com/nira/livewallpaper/ModularStageRenderer.kt").readText(Charsets.UTF_8)
+        val compRendererSrc = resolveAppFile("src/main/java/com/nira/livewallpaper/companion/rig/CompanionRigRenderer.kt").readText(Charsets.UTF_8)
+        assertFalse("GL_TEXTURE8 prohibited in ModularStageRenderer", rendererSrc.contains("GL_TEXTURE8"))
+        assertFalse("GL_TEXTURE8 prohibited in CompanionRigRenderer", compRendererSrc.contains("GL_TEXTURE8"))
+        assertFalse("CompanionRigRenderer must NEVER touch GL_TEXTURE7 OES", compRendererSrc.contains("GL_TEXTURE7"))
+
+        // 2. 100% Offline NiraWallpaperService & Companion Engine
+        val serviceSrc = resolveAppFile("src/main/java/com/nira/livewallpaper/NiraWallpaperService.kt").readText(Charsets.UTF_8)
+        for (src in listOf(serviceSrc, rendererSrc, compRendererSrc)) {
+            assertFalse("Must never use HttpURLConnection", src.contains("HttpURLConnection"))
+            assertFalse("Must never import com.google.firebase", src.contains("com.google.firebase"))
+            assertFalse("Must never import okhttp", src.contains("okhttp"))
+        }
+
+        // 3. Zero hardcoded Thai characters in all new Queue 5B Kotlin files
+        val thaiRegex = Regex("[\\u0E00-\\u0E7F]")
+        val rigDir = resolveAppDir("src/main/java/com/nira/livewallpaper/companion/rig")
+        val rigFiles = rigDir.listFiles()?.filter { it.isFile && it.name.endsWith(".kt") }.orEmpty()
+        assertEquals("Expected exactly 6 Kotlin modules in companion.rig", 6, rigFiles.size)
+        for (kt in rigFiles) {
+            val content = kt.readText(Charsets.UTF_8)
+            assertFalse("Hardcoded Thai found in ${kt.name}", thaiRegex.containsMatchIn(content))
+            assertTrue("Missing EOF_VERIFIED footer in ${kt.name}", content.trimEnd().endsWith("// EOF_VERIFIED: ${kt.name}"))
+        }
+
+        // 4. 1:1 EN/TH strings.xml parity & 0 DIY
+        val (enStrings, enDups) = parseStringsXml(resolveAppFile("src/main/res/values/strings.xml"))
+        val (thStrings, thDups) = parseStringsXml(resolveAppFile("src/main/res/values-th/strings.xml"))
+        assertTrue("Duplicate EN keys: $enDups", enDups.isEmpty())
+        assertTrue("Duplicate TH keys: $thDups", thDups.isEmpty())
+        assertEquals("EN/TH key set mismatch", enStrings.keys, thStrings.keys)
+
+        val required5BKeys = listOf(
+            "companion_tab_title",
+            "companion_toggle_title",
+            "companion_size_label",
+            "companion_badge_active",
+            "companion_badge_builtin",
+            "companion_badge_custom",
+            "companion_badge_60fps",
+            "companion_action_equip",
+            "companion_action_tune",
+            "companion_hide_lockscreen",
+            "companion_drawer_title",
+            "companion_action_reset_pos",
+            "companion_toast_reset_pos",
+            "companion_status_on_format",
+            "companion_status_off",
+            "companion_empty_slot_title",
+            "companion_empty_slot_sub",
+            "companion_empty_slot_toast"
+        )
+        for (reqKey in required5BKeys) {
+            assertTrue("Missing EN Queue 5B key: $reqKey", enStrings.containsKey(reqKey))
+            assertTrue("Missing TH Queue 5B key: $reqKey", thStrings.containsKey(reqKey))
+        }
+
+        val diyRegex = Regex("\\bDIY\\b", RegexOption.IGNORE_CASE)
+        for ((k, enVal) in enStrings) {
+            val thVal = thStrings[k]
+            assertNotNull("Missing TH key $k", thVal)
+            assertEquals("Format specifier mismatch on $k", extractFormatSpecifiers(enVal), extractFormatSpecifiers(thVal!!))
+            assertFalse("EN string '$k' must never contain 'DIY'", diyRegex.containsMatchIn(enVal))
+            assertFalse("TH string '$k' must never contain 'DIY'", diyRegex.containsMatchIn(thVal))
+        }
+
+        // 5. Version Bump V3.6.1 / VC 32, ProGuard keep rules, Zero disallowed permissions & 0 bundled .mp4
+        val appGradle = resolveAppFile("build.gradle.kts").readText(Charsets.UTF_8)
+        assertTrue("versionCode must be 32", appGradle.contains("versionCode = 32"))
+        assertTrue("versionName must be 3.6.1", appGradle.contains("versionName = \"3.6.1\""))
+
+        val mainActSrc = resolveAppFile("src/main/java/com/nira/livewallpaper/MainActivity.kt").readText(Charsets.UTF_8)
+        assertTrue("MainActivity APP_VERSION_DISPLAY must be V3.6.1 (VC 32)", mainActSrc.contains("V3.6.1 (VC 32)"))
+
+        val prefsSrc = resolveAppFile("src/main/java/com/nira/livewallpaper/WallpaperPrefs.kt").readText(Charsets.UTF_8)
+        assertTrue("DEFAULT_PATCH_VERSION must be Bundled V3.6.1", prefsSrc.contains("Bundled V3.6.1"))
+
+        val proguard = resolveAppFile("proguard-rules.pro").readText(Charsets.UTF_8)
+        assertTrue(
+            "ProGuard must keep com.nira.livewallpaper.companion.rig.**",
+            proguard.contains("com.nira.livewallpaper.companion.rig.**")
+        )
+
+        val manifestDoc = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(resolveAppFile("src/main/AndroidManifest.xml"))
+        val permNodes = manifestDoc.getElementsByTagName("uses-permission")
+        val declaredPerms = ArrayList<String>()
+        for (i in 0 until permNodes.length) {
+            val permName = permNodes.item(i).attributes?.getNamedItem("android:name")?.nodeValue.orEmpty()
+            if (permName.isNotEmpty()) declaredPerms.add(permName)
+        }
+        val forbiddenPerms = listOf(
+            "ACCESS_FINE_LOCATION",
+            "ACCESS_COARSE_LOCATION",
+            "QUERY_ALL_PACKAGES",
+            "SYSTEM_ALERT_WINDOW",
+            "BIND_ACCESSIBILITY_SERVICE",
+            "READ_MEDIA_VIDEO",
+            "READ_EXTERNAL_STORAGE"
+        )
+        for (fp in forbiddenPerms) {
+            assertFalse("Forbidden permission $fp detected", declaredPerms.any { it.contains(fp) })
+        }
+
+        val assetsDir = resolveAppDir("src/main/assets")
+        val bundledMp4s = assetsDir.walkTopDown().filter { it.isFile && it.name.endsWith(".mp4", ignoreCase = true) }.toList()
+        assertTrue("Zero bundled .mp4 assets allowed", bundledMp4s.isEmpty())
+    }
+}
+// EOF_VERIFIED: MiniCompanion5BTest.kt

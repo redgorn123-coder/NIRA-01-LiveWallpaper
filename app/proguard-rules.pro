@@ -260,6 +260,9 @@
 -keep class com.nira.livewallpaper.CharacterAuraFxUiBinder { *; }
 -keep class com.nira.livewallpaper.CharacterAuraFxUiBinder$* { *; }
 
+# V3.6.1 (VC 32) Queue 5B Mini Companion 30 mm Cutout Rig & MVP Companion Vault
+-keep class com.nira.livewallpaper.companion.rig.** { *; }
+
 # Media3 ExoPlayer Core + Transformer/Effect (0 FFmpeg, 0 .so, 16 KB Safe)
 -keep class androidx.media3.exoplayer.** { *; }
 -keep class androidx.media3.transformer.** { *; }
