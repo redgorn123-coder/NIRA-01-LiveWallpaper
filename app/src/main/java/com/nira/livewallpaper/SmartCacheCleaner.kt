@@ -97,6 +97,8 @@ object SmartCacheCleaner {
         if (WallpaperPrefs.getLocalVideoPath(context).isNotBlank()) {
             protected.add("videos/user_local")
         }
+        // Queue 4A Tier B Protection: User's Local-Only Photo Studio themes are NEVER evicted by LRU!
+        protected.add(CustomStudioThemeStore.VAULT_SLOT_DIR)
         val accMap = WallpaperPrefs.getEquippedAccessoriesMap(context)
         for ((_, accId) in accMap) {
             if (accId.isNotBlank()) {
@@ -146,7 +148,8 @@ object SmartCacheCleaner {
         val staleDirs = listOf(
             File(context.filesDir, "patches_staging"),
             File(context.filesDir, "patches_backup"),
-            File(context.filesDir, ThemeCloudDownloadManager.STAGING_ROOT_NAME)
+            File(context.filesDir, ThemeCloudDownloadManager.STAGING_ROOT_NAME),
+            File(context.filesDir, StudioCanaryGuard.STAGING_ROOT_NAME)
         )
         for (sd in staleDirs) {
             if (sd.exists()) {

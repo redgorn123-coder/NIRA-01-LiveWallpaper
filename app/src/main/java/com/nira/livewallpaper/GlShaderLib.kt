@@ -855,5 +855,28 @@ void main() {
     gl_FragColor = vec4(fxCol, fxAlpha);
 }
 """
+
+    // V3.5.8 Queue 4A Local-Only Photo Studio Cutout Pass (1 Sampler on Unit 0 <= 8 Global Max)
+    const val STUDIO_CUTOUT_FRAG = """precision mediump float;
+varying vec2 vTexCoord;
+uniform sampler2D uCutoutTex;
+uniform vec2 uStageUvScale;
+uniform vec2 uStageShift;
+uniform float uCutoutAlphaScale;
+uniform float uNightDim;
+uniform float uAmoledDim;
+
+void main() {
+    vec2 stageUv = (vTexCoord - 0.5) * uStageUvScale + 0.5 + uStageShift;
+    if (stageUv.x < 0.0 || stageUv.x > 1.0 || stageUv.y < 0.0 || stageUv.y > 1.0) discard;
+    vec4 tex = texture2D(uCutoutTex, stageUv);
+    float outAlpha = tex.a * clamp(uCutoutAlphaScale, 0.0, 1.0);
+    if (outAlpha < 0.015) discard;
+    vec3 col = tex.rgb;
+    col *= mix(1.0, 0.78, clamp(uAmoledDim, 0.0, 1.0));
+    col = mix(col, vec3(0.0), clamp(uNightDim, 0.0, 0.85) * 0.45);
+    gl_FragColor = vec4(col, outAlpha);
+}
+"""
 }
 // EOF_VERIFIED: GlShaderLib.kt

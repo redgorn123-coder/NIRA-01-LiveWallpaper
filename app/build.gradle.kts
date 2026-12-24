@@ -26,8 +26,8 @@ android {
         applicationId = "com.nira.livewallpaper"
         minSdk = 26
         targetSdk = 36
-        versionCode = 28
-        versionName = "3.5.7"
+        versionCode = 29
+        versionName = "3.5.8"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
@@ -137,6 +137,10 @@ dependencies {
     implementation("com.google.firebase:firebase-firestore-ktx")
     implementation("com.google.firebase:firebase-crashlytics-ktx")
     implementation("com.google.android.gms:play-services-auth:21.2.0")
+
+    // Queue 4A Photo Studio Zero-Cost AI Pack (0 bundled .so, 100% 16 KB Page-Size Safe)
+    implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
+    implementation("androidx.palette:palette-ktx:1.0.0")
 
     // Google Filament 3D PBR Engine strictly isolated to R&D lab3d flavor (everyday25d ships 0 Filament .so!)
     "lab3dImplementation"("com.google.android.filament:filament-android:$filamentVersion")

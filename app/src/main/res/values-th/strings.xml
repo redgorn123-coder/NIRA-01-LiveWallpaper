@@ -483,5 +483,39 @@
     <string name="downloads_r2_dialog_msg">ระบุลิงก์ HTTPS ของไฟล์ r2_theme_catalog.json ระบบจะตรวจ SHA-256 ทุกไฟล์และอนุญาตเฉพาะ .png/.webp/.json/.glsl เท่านั้น</string>
     <string name="downloads_r2_cleared_toast">ล้าง URL แล้ว — ใช้แคตตาล็อกออฟไลน์พื้นฐาน</string>
     <string name="downloads_r2_saved_toast">บันทึกลิงก์ HTTPS แคตตาล็อก Cloudflare R2 แล้ว</string>
+
+    <!-- V3.5.8 (VC 29) Queue 4A: Local-Only 3-Tap Photo Studio & Zero-Cost AI Pack -->
+    <string name="studio_cta_create_my_theme">+ สร้างธีมของฉัน (Photo Studio 3 แตะ)</string>
+    <string name="studio_cta_privacy_note">เก็บในเครื่อง 100% — รูปภาพและภาพตัดพื้นหลังจะไม่มีการอัปโหลด แชร์ หรือซิงก์ขึ้นคลาวด์เด็ดขาด</string>
+    <string name="studio_local_only_badge">เก็บในเครื่อง 100% • ไม่อัปโหลดขึ้นคลาวด์ • คลัง Tier B ปลอดภัย</string>
+    <string name="library_subtab_studio">✨ สตูดิโอของฉัน</string>
+    <string name="studio_library_header_title">✨ สตูดิโอของฉัน — ธีมภาพส่วนตัว 4-in-1</string>
+    <string name="studio_library_header_subtitle">สร้างในเครื่องด้วยครอป 9:16 Safe-Zone, ตัดพื้นหลัง AI ฟรี และดูดสี Auto-Palette • ปลอดภัยจากการล้างแคช</string>
+    <string name="studio_library_empty">ยังไม่มีธีมที่สร้างเอง แตะปุ่ม + สร้างธีมของฉัน ด้านบนเพื่อเปลี่ยนภาพของคุณเป็นธีม 4-in-1 ใน 3 แตะ!</string>
+    <string name="studio_step1_title">ขั้น 1/3 • ครอป 9:16 พร้อมเส้น Safe-Zone</string>
+    <string name="studio_step1_hint">ลากจัดวางตำแหน่งให้พอดีระหว่างโซนนาฬิกา Lock Screen และโซนไอคอนด้านล่าง</string>
+    <string name="studio_crop_zoom_label">ซูมภาพ: %1$d%%</string>
+    <string name="studio_step2_title">ขั้น 2/3 • ตัดพื้นหลัง AI &amp; แต่งขอบ</string>
+    <string name="studio_cutout_running">กำลังตัดพื้นหลังด้วย ML Kit AI บนเครื่องของคุณ…</string>
+    <string name="studio_btn_restore">🖌️ คืนภาพ (Restore)</string>
+    <string name="studio_btn_erase">🩹 ลบขอบ (Erase)</string>
+    <string name="studio_btn_reset_mask">↺ รีเซ็ต</string>
+    <string name="studio_btn_skip_cutout">ข้ามการตัดพื้นหลัง (เต็มจอ 9:16)</string>
+    <string name="studio_step3_title">ขั้น 3/3 • ดูดสี Auto-Palette &amp; บันทึก 4-in-1</string>
+    <string name="studio_name_hint">ตั้งชื่อธีมของคุณ (เช่น Tokyo Sunset)</string>
+    <string name="studio_default_theme_name">ธีมภาพของฉัน</string>
+    <string name="studio_step3_summary">%1$s • พรีเบลอ Home 16px (ไม่ดรอปแสง 0%%) • ซิงก์สี Smart Dock &amp; ไอคอนอัตโนมัติ</string>
+    <string name="studio_btn_next_cutout">ถัดไป: ตัดพื้นหลัง AI →</string>
+    <string name="studio_btn_next_palette">ถัดไป: ดูดสี Auto-Palette →</string>
+    <string name="studio_btn_save_pack">✓ บันทึกธีม 4-in-1</string>
+    <string name="studio_badge_cutout_ready">ตัดพื้นหลัง AI + Depth</string>
+    <string name="studio_badge_fullbleed">เต็มจอ 9:16</string>
+    <string name="studio_toast_decode_failed">ไม่สามารถเปิดรูปภาพที่เลือกได้อย่างปลอดภัย กรุณาลองเลือกรูปอื่น</string>
+    <string name="studio_toast_oom_abort">ระบบป้องกันหน่วยความจำหยุดการทำงานชั่วคราวอย่างปลอดภัย กรุณาลองใหม่</string>
+    <string name="studio_toast_no_photo_picker">ไม่พบตัวเลือกรูปภาพบนอุปกรณ์นี้</string>
+    <string name="studio_delete_dialog_title">ลบธีมที่สร้างเอง?</string>
+    <string name="studio_delete_dialog_msg">ต้องการลบ \"%1$s\" ออกจากสตูดิโอของฉันหรือไม่? วิดีโอและแพ็กดาวน์โหลดอื่นจะไม่ถูกกระทบ</string>
+    <string name="studio_btn_delete_confirm">ลบธีม</string>
+    <string name="studio_toast_deleted">ลบธีม \"%1$s\" เรียบร้อยแล้ว</string>
 </resources>
 <!-- EOF_VERIFIED: strings.xml -->

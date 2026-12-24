@@ -258,6 +258,42 @@ jobs:
           cp -f "$APK" release_output/NIRA_01_LiveWallpaper.apk
           ls -lh release_output/NIRA_01_LiveWallpaper.apk
 
+      - name: Verify 16 KB Page-Size & ELF PT_LOAD Alignment Gate (everyday25d)
+        run: |
+          set -e
+          APK="release_output/NIRA_01_LiveWallpaper.apk"
+          AAB="release_output/NIRA_01_LiveWallpaper.aab"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          ZIPALIGN=$(find "$SDK_ROOT/build-tools" -maxdepth 2 -type f -name zipalign 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$ZIPALIGN" ] && [ -x "$ZIPALIGN" ]; then
+            echo "Verifying APK 16 KB zipalign with $ZIPALIGN"
+            "$ZIPALIGN" -c -P 16 4 "$APK"
+          else
+            echo "::warning::zipalign not found under $SDK_ROOT/build-tools; continuing with ELF PT_LOAD check."
+          fi
+          python3 - "$APK" "$AAB" <<'PYEOF'
+          import os, subprocess, sys, tempfile, zipfile
+          so_total, bad = 0, []
+          with tempfile.TemporaryDirectory() as tmp:
+              for arch in sys.argv[1:]:
+                  if not os.path.isfile(arch):
+                      continue
+                  with zipfile.ZipFile(arch) as zf:
+                      for name in [n for n in zf.namelist() if n.endswith(".so") and "/arm64-v8a/" in n]:
+                          so_total += 1
+                          out_path = os.path.join(tmp, f"{so_total}_{os.path.basename(name)}")
+                          with zf.open(name) as src, open(out_path, "wb") as dst:
+                              dst.write(src.read())
+                          for line in subprocess.check_output(["readelf", "-lW", out_path], text=True).splitlines():
+                              parts = line.split()
+                              if parts and parts[0] == "LOAD" and int(parts[-1], 0) < 0x4000:
+                                  bad.append(f"{os.path.basename(arch)}:{name} (Align={parts[-1]})")
+          if bad:
+              print("::error::16 KB ELF PT_LOAD Alignment Gate FAILED:\n  - " + "\n  - ".join(bad))
+              sys.exit(1)
+          print(f"16 KB Page-Size & ELF PT_LOAD Gate PASSED (arm64-v8a .so inspected: {so_total}; misaligned: 0).")
+          PYEOF
+
       - name: Cleanup temporary Keystore & google-services.json (Always)
         if: always()
         run: |

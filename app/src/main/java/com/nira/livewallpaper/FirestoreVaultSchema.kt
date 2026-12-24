@@ -125,7 +125,9 @@ data class Modular10SlotsConfig(
             WallpaperPrefs.KEY_BILLING_VERIFIER_URL,
             WallpaperPrefs.KEY_BILLING_LAST_VERIFIER_STATUS,
             WallpaperPrefs.KEY_R2_CATALOG_URL,
-            WallpaperPrefs.KEY_R2_LAST_SYNC_STATUS
+            WallpaperPrefs.KEY_R2_LAST_SYNC_STATUS,
+            WallpaperPrefs.KEY_ACTIVE_CUSTOM_STUDIO_ID,
+            WallpaperPrefs.KEY_STUDIO_CUTOUT_ENABLED
         )
 
         val READ_ONLY_COLLECTIONS: Set<String> = setOf(

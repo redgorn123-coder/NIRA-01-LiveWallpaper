@@ -69,9 +69,10 @@ import kotlin.math.roundToInt
 class MainActivity : Activity(), SurfaceHolder.Callback {
 
     companion object {
-        private const val APP_VERSION_DISPLAY = "V3.5.7 (VC 28)"
+        private const val APP_VERSION_DISPLAY = "V3.5.8 (VC 29)"
         private const val REQ_IMPORT_PATCH_ZIP = 2101
         private const val REQ_IMPORT_LOCAL_VIDEO = 2102
+        private const val REQ_PICK_STUDIO_PHOTO = 2103
         private const val REQ_GOOGLE_SIGN_IN = 2301
         private const val REQ_GOOGLE_REAUTH_DELETE = 2302
 
@@ -107,6 +108,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private var billingStoreUiHandles: HybridBillingUiBinder.UiHandles? = null
     private var widgetConfigUiHandles: WidgetConfigUiBinder.UiHandles? = null
     private var downloadsTabUiHandles: DownloadsTabUiBinder.UiHandles? = null
+    private var myStudioLibraryHandles: PhotoStudioUiBinder.LibraryHandles? = null
     private var selectLibrarySubModeAction: ((Int) -> Unit)? = null
     private var customizeSheetUiHandles: CustomizeSheetUiBinder.UiHandles? = null
     private var themeStoreUiHandles: ThemeLaunchStoreUiBinder.UiHandles? = null
@@ -451,6 +453,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         widgetConfigUiHandles = null
         downloadsTabUiHandles?.release()
         downloadsTabUiHandles = null
+        myStudioLibraryHandles?.release()
+        myStudioLibraryHandles = null
         themeStoreUiHandles?.release()
         themeStoreUiHandles = null
         if (::playUpdateCoordinator.isInitialized) {
@@ -486,6 +490,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         }
         if (requestCode == REQ_IMPORT_LOCAL_VIDEO && resultCode == RESULT_OK) {
             data?.data?.let { uri: Uri -> runLocalVideoImport(uri) }
+            return
+        }
+        if (requestCode == REQ_PICK_STUDIO_PHOTO && resultCode == RESULT_OK) {
+            data?.data?.let { uri: Uri -> openPhotoStudioForPickedUri(uri) }
             return
         }
         if (requestCode == REQ_GOOGLE_SIGN_IN) {
@@ -1324,6 +1332,48 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         )
     }
 
+    private fun openCustomStudioPreviewDialog(record: CustomStudioThemeStore.CustomStudioPackRecord) {
+        CustomStudioPreviewUiBinder.showCustomStudioPreviewDialog(
+            activity = this@MainActivity,
+            record = record,
+            onLivePreviewClick = { chosen: ThemeSetManifest ->
+                draftThemeMode = chosen.linkedEngineMode
+                draftThemeId = chosen.themeId
+                draftShowChar = false
+                draftVideoHud = false
+                hasUnappliedThemeDraft = (draftThemeId != WallpaperPrefs.getActiveThemeId(this@MainActivity))
+                if (::videoHudOverlaySwitch.isInitialized) setSwitchCheckedSilently(videoHudOverlaySwitch, false)
+                if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, false)
+                activeCarouselIndex = themeModeToCarouselIndex(chosen.linkedEngineMode)
+                pushDraftToPreviewRenderer()
+                reconcilePreviewEngine(forceRestart = false)
+                selectNavTab(NAV_THEMES)
+                refreshAllUi()
+            },
+            onApplyThemeClick = { chosen: ThemeSetManifest ->
+                ThemeLaunchCatalogV357.applyLaunchThemeToLocalPrefs(this@MainActivity, chosen)
+                WallpaperPrefs.setVideoHudOverlayEnabled(this@MainActivity, false)
+                if (::videoHudOverlaySwitch.isInitialized) setSwitchCheckedSilently(videoHudOverlaySwitch, false)
+                draftThemeMode = chosen.linkedEngineMode
+                draftThemeId = chosen.themeId
+                draftShowChar = false
+                draftVideoHud = false
+                hasUnappliedThemeDraft = false
+                if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, false)
+                WallpaperPrefs.setDualSceneEnabled(this@MainActivity, true)
+                activeCarouselIndex = themeModeToCarouselIndex(chosen.linkedEngineMode)
+                pushDraftToPreviewRenderer()
+                reconcilePreviewEngine(forceRestart = true)
+                notifyWallpaperLocalReload(immediate = true)
+                MusicControlBridge.bindAllCyberDeckMusicControls(this@MainActivity)
+                myStudioLibraryHandles?.refresh()
+                refreshAllUi()
+                releasePreviewMediaLeaseBeforePicker()
+                openLiveWallpaperPicker()
+            }
+        )
+    }
+
     // --- Tab 1 (🏪 Store): V3.5.7 10-Theme Global Launch Store (60% Mass / 40% NIRA 2.5D) ---
     private fun buildStoreTabOverlay(): ScrollView {
         val scroll = ScrollView(this).apply {
@@ -1342,10 +1392,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             onProClick = { selectNavTab(NAV_VAULT) },
             onDownloadsClick = {
                 selectNavTab(NAV_WIDGETS)
-                selectLibrarySubModeAction?.invoke(1)
+                selectLibrarySubModeAction?.invoke(2)
             },
             onThemeCardClick = { themeSet: ThemeSetManifest ->
                 openThemeSetPreviewDialog(themeSet)
+            },
+            onCreateMyThemeClick = {
+                openStudioPhotoPickerSaf()
             }
         )
         scroll.addView(host)
@@ -1457,7 +1510,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         dockCardsContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(dockCardsContainer)
 
-        // V3.4.4 Cyber Glass Frost Tab 2 Live Preview & Widget Configurator + V3.5.7 R2 Downloads Sub-Tab
+        // V3.4.4 Widgets & Icons + V3.5.8 My Studio (Local-Only 3-Tap) + V3.5.7 R2 Downloads Sub-Tabs
         cfgCard.visibility = View.GONE
         dockCardsContainer.visibility = View.GONE
         val v344WidgetsHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -1469,6 +1522,24 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 SmartDockStateManager.broadcastSync(this@MainActivity)
                 refreshWidgetsTabUi()
                 refreshDiagnostics()
+            }
+        )
+        val v358MyStudioHost = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        myStudioLibraryHandles = PhotoStudioUiBinder.attachMyStudioSection(
+            activity = this,
+            parent = v358MyStudioHost,
+            onCreateNewThemeClick = { openStudioPhotoPickerSaf() },
+            onOpenCustomPreview = { rec: CustomStudioThemeStore.CustomStudioPackRecord ->
+                openCustomStudioPreviewDialog(rec)
+            },
+            onPacksChanged = {
+                refreshVaultCacheList()
+                refreshAutoCleanControls()
+                notifyWallpaperLocalReload(immediate = true)
+                refreshAllUi()
             }
         )
         val v357DownloadsHost = LinearLayout(this).apply {
@@ -1497,48 +1568,75 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val btnLibWidgets = Button(this).apply {
             text = getString(R.string.library_subtab_widgets)
             isAllCaps = false
-            textSize = 11.5f
-            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(6) }
+            textSize = 10.5f
+            isSingleLine = true
+            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(4) }
+            setPadding(dp(2), 0, dp(2), 0)
+        }
+        val btnLibStudio = Button(this).apply {
+            text = getString(R.string.library_subtab_studio)
+            isAllCaps = false
+            textSize = 10.5f
+            isSingleLine = true
+            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(4) }
+            setPadding(dp(2), 0, dp(2), 0)
         }
         val btnLibDownloads = Button(this).apply {
             text = getString(R.string.library_subtab_downloads)
             isAllCaps = false
-            textSize = 11.5f
+            textSize = 10.5f
+            isSingleLine = true
             layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f)
+            setPadding(dp(2), 0, dp(2), 0)
         }
         libSwitchRow.addView(btnLibWidgets)
+        libSwitchRow.addView(btnLibStudio)
         libSwitchRow.addView(btnLibDownloads)
 
         fun applyLibrarySubMode(subIdx: Int) {
-            val showDownloads = (subIdx == 1)
-            v344WidgetsHost.visibility = if (showDownloads) View.GONE else View.VISIBLE
-            v357DownloadsHost.visibility = if (showDownloads) View.VISIBLE else View.GONE
-            btnLibWidgets.setTextColor(if (!showDownloads) 0xFF04101C.toInt() else 0xFFD8EEFF.toInt())
-            btnLibWidgets.typeface = Typeface.create(Typeface.SANS_SERIF, if (!showDownloads) Typeface.BOLD else Typeface.NORMAL)
+            val isWidgets = (subIdx == 0)
+            val isStudio = (subIdx == 1)
+            val isDownloads = (subIdx == 2)
+            v344WidgetsHost.visibility = if (isWidgets) View.VISIBLE else View.GONE
+            v358MyStudioHost.visibility = if (isStudio) View.VISIBLE else View.GONE
+            v357DownloadsHost.visibility = if (isDownloads) View.VISIBLE else View.GONE
+            btnLibWidgets.setTextColor(if (isWidgets) 0xFF04101C.toInt() else 0xFFD8EEFF.toInt())
+            btnLibWidgets.typeface = Typeface.create(Typeface.SANS_SERIF, if (isWidgets) Typeface.BOLD else Typeface.NORMAL)
             btnLibWidgets.background = makeGlassDrawable(
-                if (!showDownloads) COLOR_CYBER else 0xFF0E1B30.toInt(),
-                if (!showDownloads) COLOR_CYBER else 0xFF203856.toInt(),
+                if (isWidgets) COLOR_CYBER else 0xFF0E1B30.toInt(),
+                if (isWidgets) COLOR_CYBER else 0xFF203856.toInt(),
                 12
             )
-            btnLibDownloads.setTextColor(if (showDownloads) 0xFF04101C.toInt() else 0xFFD8EEFF.toInt())
-            btnLibDownloads.typeface = Typeface.create(Typeface.SANS_SERIF, if (showDownloads) Typeface.BOLD else Typeface.NORMAL)
+            btnLibStudio.setTextColor(if (isStudio) 0xFF04101C.toInt() else 0xFFD8EEFF.toInt())
+            btnLibStudio.typeface = Typeface.create(Typeface.SANS_SERIF, if (isStudio) Typeface.BOLD else Typeface.NORMAL)
+            btnLibStudio.background = makeGlassDrawable(
+                if (isStudio) COLOR_EMERALD else 0xFF0E1B30.toInt(),
+                if (isStudio) COLOR_EMERALD else 0xFF203856.toInt(),
+                12
+            )
+            btnLibDownloads.setTextColor(if (isDownloads) 0xFF04101C.toInt() else 0xFFD8EEFF.toInt())
+            btnLibDownloads.typeface = Typeface.create(Typeface.SANS_SERIF, if (isDownloads) Typeface.BOLD else Typeface.NORMAL)
             btnLibDownloads.background = makeGlassDrawable(
-                if (showDownloads) COLOR_EMERALD else 0xFF0E1B30.toInt(),
-                if (showDownloads) COLOR_EMERALD else 0xFF203856.toInt(),
+                if (isDownloads) COLOR_ROYAL else 0xFF0E1B30.toInt(),
+                if (isDownloads) COLOR_ROYAL else 0xFF203856.toInt(),
                 12
             )
-            if (showDownloads) {
+            if (isStudio) {
+                myStudioLibraryHandles?.refresh()
+            } else if (isDownloads) {
                 downloadsTabUiHandles?.refresh(currentEntitlements)
             }
         }
         selectLibrarySubModeAction = { idx: Int -> applyLibrarySubMode(idx) }
         btnLibWidgets.setOnClickListener { applyLibrarySubMode(0) }
-        btnLibDownloads.setOnClickListener { applyLibrarySubMode(1) }
+        btnLibStudio.setOnClickListener { applyLibrarySubMode(1) }
+        btnLibDownloads.setOnClickListener { applyLibrarySubMode(2) }
         applyLibrarySubMode(0)
 
         body.removeAllViews()
         body.addView(libSwitchRow)
         body.addView(v344WidgetsHost)
+        body.addView(v358MyStudioHost)
         body.addView(v357DownloadsHost)
 
         scroll.addView(body)
@@ -2793,6 +2891,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             !::dockFavoritesSummaryText.isInitialized || !::dockCardsContainer.isInitialized
         ) return
         widgetConfigUiHandles?.refresh(realBatteryPct, realCharging, currentEntitlements)
+        myStudioLibraryHandles?.refresh()
         val opPct = (WallpaperPrefs.getDockOpacity(this) * 100f).roundToInt()
         dockOpacityLabel.text = getString(R.string.widgets_dock_opacity_label, opPct)
         if (dockOpacitySeekBar.progress != opPct) dockOpacitySeekBar.progress = opPct
@@ -3656,6 +3755,56 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         }
     }
 
+    /**
+     * Queue 4A Zero-Permission Local Photo Picker (Android 13+ Photo Picker with SAF ACTION_OPEN_DOCUMENT fallback).
+     */
+    private fun openStudioPhotoPickerSaf() {
+        if (patchBusy) return
+        try {
+            val pickerIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).apply {
+                    this.type = "image/*"
+                }
+            } else {
+                Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    this.type = "image/*"
+                    putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/jpeg", "image/png", "image/webp"))
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+            }
+            @Suppress("DEPRECATION")
+            startActivityForResult(pickerIntent, REQ_PICK_STUDIO_PHOTO)
+        } catch (_: Throwable) {
+            try {
+                val safFallback = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    this.type = "image/*"
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                @Suppress("DEPRECATION")
+                startActivityForResult(safFallback, REQ_PICK_STUDIO_PHOTO)
+            } catch (_: Throwable) {
+                Toast.makeText(this, getString(R.string.studio_toast_no_photo_picker), Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun openPhotoStudioForPickedUri(uri: Uri) {
+        PhotoStudioUiBinder.showPhotoStudioWizardDialog(
+            activity = this,
+            photoUri = uri,
+            onThemeSaved = { savedRecord: CustomStudioThemeStore.CustomStudioPackRecord ->
+                refreshVaultCacheList()
+                refreshAutoCleanControls()
+                myStudioLibraryHandles?.refresh()
+                selectNavTab(NAV_WIDGETS)
+                selectLibrarySubModeAction?.invoke(1)
+                openCustomStudioPreviewDialog(savedRecord)
+            }
+        )
+    }
+
     private fun runLocalZipImport(uri: Uri) {
         if (patchBusy) return
         setPatchButtonsEnabled(false)
@@ -3753,7 +3902,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         }
         val protectedSet = SmartCacheCleaner.getProtectedRelativeKeys(this)
         for (mod in modules) {
-            val isLocked = mod.relativeKey in protectedSet
+            val isLocked = mod.relativeKey in protectedSet || mod.slotDir in protectedSet
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL

@@ -43,7 +43,8 @@ object ThemeLaunchStoreUiBinder {
         parent: LinearLayout,
         onProClick: () -> Unit,
         onDownloadsClick: () -> Unit,
-        onThemeCardClick: (ThemeSetManifest) -> Unit
+        onThemeCardClick: (ThemeSetManifest) -> Unit,
+        onCreateMyThemeClick: () -> Unit = {}
     ): UiHandles {
         val thumbBitmaps = ArrayList<Bitmap>(12)
         var selectedCategory = ThemeSetManifest.CAT_ALL
@@ -108,6 +109,26 @@ object ThemeLaunchStoreUiBinder {
         topSearchRow.addView(btnDownloads)
         topSearchRow.addView(btnPro)
         parent.addView(topSearchRow)
+
+        // Queue 4A Single Entry CTA: "+ Create My Theme" / "+ สร้างธีมของฉัน" (3-Tap Local-Only Photo Studio)
+        parent.addView(Button(activity).apply {
+            text = activity.getString(R.string.studio_cta_create_my_theme)
+            isAllCaps = false
+            textSize = 12.5f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setTextColor(NiraUiTokens.COLOR_TEXT_ON_ACCENT)
+            background = NiraUiTokens.makePill(
+                activity,
+                NiraUiTokens.COLOR_ACCENT_EMERALD,
+                NiraUiTokens.COLOR_ACCENT_EMERALD,
+                14
+            )
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(42)
+            ).apply { bottomMargin = dp(10) }
+            setOnClickListener { onCreateMyThemeClick() }
+        })
 
         // Category Filter Row (All | Mass | NIRA 2.5D | Minimal | Live)
         val catRow = LinearLayout(activity).apply {

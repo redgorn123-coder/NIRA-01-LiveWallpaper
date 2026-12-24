@@ -177,6 +177,28 @@
 -keep class com.nira.livewallpaper.DownloadsTabUiBinder { *; }
 -keep class com.nira.livewallpaper.DownloadsTabUiBinder$* { *; }
 
+# V3.5.8 (VC 29) Queue 4A Local-Only Photo Studio, Zero-Cost AI Cutout & Auto-Palette
+-keep class com.nira.livewallpaper.StudioCanaryGuard { *; }
+-keep class com.nira.livewallpaper.StudioCanaryGuard$* { *; }
+-keep class com.nira.livewallpaper.StudioPhotoPipeline { *; }
+-keep class com.nira.livewallpaper.StudioPhotoPipeline$* { *; }
+-keep class com.nira.livewallpaper.StudioPaletteExtractor { *; }
+-keep class com.nira.livewallpaper.StudioPaletteExtractor$* { *; }
+-keep class com.nira.livewallpaper.StudioCutoutProcessor { *; }
+-keep class com.nira.livewallpaper.StudioCutoutProcessor$* { *; }
+-keep class com.nira.livewallpaper.CustomStudioThemeStore { *; }
+-keep class com.nira.livewallpaper.CustomStudioThemeStore$* { *; }
+-keep class com.nira.livewallpaper.PhotoStudioUiBinder { *; }
+-keep class com.nira.livewallpaper.PhotoStudioUiBinder$* { *; }
+-keep class com.nira.livewallpaper.CustomStudioPreviewUiBinder { *; }
+-keep class com.nira.livewallpaper.CustomStudioPreviewUiBinder$* { *; }
+
+# ML Kit Subject Segmentation Thin Client (Play Services) & AndroidX Palette (0 .so, 16 KB Safe)
+-keep class com.google.mlkit.** { *; }
+-dontwarn com.google.mlkit.**
+-keep class androidx.palette.** { *; }
+-dontwarn androidx.palette.**
+
 # Keep all JSON / Firestore / Theme Bundle V3 / Stage / Character / Patch Manifest Data Models
 -keep class com.nira.livewallpaper.ThemeBundleManifest { *; }
 -keep class com.nira.livewallpaper.ThemeBundleManifest$* { *; }

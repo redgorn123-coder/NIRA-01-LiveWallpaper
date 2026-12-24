@@ -483,5 +483,39 @@
     <string name="downloads_r2_dialog_msg">Enter your HTTPS Cloudflare R2 theme catalog JSON URL. All downloaded packs enforce SHA-256 verification and strict .png/.webp/.json/.glsl whitelist.</string>
     <string name="downloads_r2_cleared_toast">Cleared R2 URL — using bundled offline catalog</string>
     <string name="downloads_r2_saved_toast">Saved HTTPS Cloudflare R2 Catalog URL</string>
+
+    <!-- V3.5.8 (VC 29) Queue 4A: Local-Only 3-Tap Photo Studio & Zero-Cost AI Pack -->
+    <string name="studio_cta_create_my_theme">+ Create My Theme (3-Tap Photo Studio)</string>
+    <string name="studio_cta_privacy_note">100% Local-Only on your device — photos &amp; cutouts are NEVER uploaded, shared, or synced to Cloud.</string>
+    <string name="studio_local_only_badge">100% Local-Only • Zero Cloud Upload • Protected Tier B Vault</string>
+    <string name="library_subtab_studio">✨ My Studio</string>
+    <string name="studio_library_header_title">✨ My Studio — Custom 4-in-1 Photo Themes</string>
+    <string name="studio_library_header_subtitle">Created on-device with 9:16 Safe-Zone Crop, Zero-Cost ML Kit Cutout &amp; Auto-Palette • Protected from cache cleanup</string>
+    <string name="studio_library_empty">No custom themes yet. Tap + Create My Theme above to turn any photo into a 4-in-1 theme in 3 taps!</string>
+    <string name="studio_step1_title">Tap 1/3 • 9:16 Safe-Zone Crop</string>
+    <string name="studio_step1_hint">Drag to position subject cleanly between Lock Clock and Bottom Dock Safe Zones.</string>
+    <string name="studio_crop_zoom_label">Zoom: %1$d%%</string>
+    <string name="studio_step2_title">Tap 2/3 • AI Cutout &amp; Edge Touch-Up</string>
+    <string name="studio_cutout_running">Running Zero-Cost ML Kit Subject Cutout on device…</string>
+    <string name="studio_btn_restore">🖌️ Restore</string>
+    <string name="studio_btn_erase">🩹 Erase</string>
+    <string name="studio_btn_reset_mask">↺ Reset</string>
+    <string name="studio_btn_skip_cutout">Skip Cutout (Full-Bleed 9:16)</string>
+    <string name="studio_step3_title">Tap 3/3 • Auto-Palette &amp; Save 4-in-1</string>
+    <string name="studio_name_hint">Custom theme name (e.g. Tokyo Sunset)</string>
+    <string name="studio_default_theme_name">My Photo Theme</string>
+    <string name="studio_step3_summary">%1$s • Pre-Blurred Home 16px (Dim 0%%) • Smart Dock &amp; Icons Auto-Synced</string>
+    <string name="studio_btn_next_cutout">Next: AI Cutout →</string>
+    <string name="studio_btn_next_palette">Next: Auto-Palette →</string>
+    <string name="studio_btn_save_pack">✓ Save 4-in-1 Theme</string>
+    <string name="studio_badge_cutout_ready">AI Cutout + Depth</string>
+    <string name="studio_badge_fullbleed">Full-Bleed 9:16</string>
+    <string name="studio_toast_decode_failed">Could not open selected photo safely. Please try another image.</string>
+    <string name="studio_toast_oom_abort">Memory guard paused processing safely. Please try again.</string>
+    <string name="studio_toast_no_photo_picker">No photo picker available on this device.</string>
+    <string name="studio_delete_dialog_title">Delete Custom Theme?</string>
+    <string name="studio_delete_dialog_msg">Remove \"%1$s\" from My Studio? Your other videos and downloaded packs will stay untouched.</string>
+    <string name="studio_btn_delete_confirm">Delete</string>
+    <string name="studio_toast_deleted">Deleted custom theme \"%1$s\"</string>
 </resources>
 <!-- EOF_VERIFIED: strings.xml -->

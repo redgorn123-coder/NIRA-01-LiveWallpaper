@@ -236,6 +236,7 @@ class ModularStageRenderer(
     private var progWeatherFx = 0
     private var progHud = 0
     private var progBar = 0
+    private var progStudioCutout = 0
 
     // Hybrid GL & Frame-Driven Fast Path Video Layer 1 (Unit 7 OES + Universal Rotation/PAR Center-Crop)
     @Volatile private var useHybridVideoOes = false
@@ -265,10 +266,14 @@ class ModularStageRenderer(
     private var loadedThemeModeKey: String = ""
     private var loadedVideoPathKey: String = ""
     private var loadedCharacterIdKey: String = ""
+    private var loadedCustomStudioIdKey: String = ""
 
     // GLES 2.0 Textures (Character pass uses Units 0..6 = 7 units; Video OES uses Unit 7 = 8 units max)
     private var texStage = 0
     private var texStageBlurred = 0
+    private var texCustomStudioCutout = 0
+    private var localCustomStudioId: String = ""
+    private var localStudioCutoutEnabled: Boolean = true
     private var stageImgW = 1080
 
     // V3.5.0 Dual-Scene Pre-Blur Home 350ms Transition & Smart Fit Clock State
@@ -979,8 +984,25 @@ class ModularStageRenderer(
             videoHudOverlay = localVideoHudOverlay,
             characterId = activeCharacter.id
         )
-        activeFxSpec = spec
-        isVideoFastPassthroughActive = spec.isVideoFastPassthrough
+        activeFxSpec = if (isCustomStudioPhotoActive()) {
+            spec.copy(
+                characterVisible = false,
+                pedestalFxEnabled = false,
+                stageRecessEnabled = false,
+                hudAndBarEnabled = true,
+                isVideoFastPassthrough = false,
+                fxProfileId = "custom_studio_photo_v1"
+            )
+        } else {
+            spec
+        }
+        isVideoFastPassthroughActive = activeFxSpec.isVideoFastPassthrough
+    }
+
+    private fun isCustomStudioPhotoActive(): Boolean {
+        return localThemeMode != WallpaperPrefs.THEME_USER_VIDEO &&
+            localThemeMode != WallpaperPrefs.THEME_LIVE_SHADER &&
+            CustomStudioThemeStore.isCustomStudioThemeId(localCustomStudioId)
     }
 
     private fun refreshLocalSettingsOnGlThread() {
@@ -990,6 +1012,16 @@ class ModularStageRenderer(
             ?: WallpaperPrefs.resolveShowCharacterForMode(context, localThemeMode)
         localVideoHudOverlay = overrides?.videoHudOverlay
             ?: WallpaperPrefs.isVideoHudOverlayEnabled(context)
+        localCustomStudioId = if (overrides != null) {
+            if (CustomStudioThemeStore.isCustomStudioThemeId(overrides.activeThemeId)) overrides.activeThemeId else ""
+        } else {
+            val prefCustom = WallpaperPrefs.getActiveCustomStudioId(context)
+            if (prefCustom.isNotEmpty()) prefCustom else {
+                val activeSetId = WallpaperPrefs.getActiveThemeSetId(context)
+                if (CustomStudioThemeStore.isCustomStudioThemeId(activeSetId)) activeSetId else ""
+            }
+        }
+        localStudioCutoutEnabled = WallpaperPrefs.isStudioCutoutEnabled(context)
         localFpsProfile = WallpaperPrefs.getLocalFpsProfile(context)
         localGfxQuality = WallpaperPrefs.getDeviceGraphicsQuality(context)
         localParallaxEnabled = WallpaperPrefs.isParallaxEnabled(context)
@@ -1001,10 +1033,15 @@ class ModularStageRenderer(
         localStylePreset = WallpaperPrefs.getLocalStylePreset(context)
         localColorDriveMode = WallpaperPrefs.getColorDriveMode(context)
         localThemeAccentArgb = if (overrides != null) {
-            ThemeCatalog.listAllThemes(context)
-                .firstOrNull { item: ThemeBundleManifest -> item.themeId.equals(overrides.activeThemeId, ignoreCase = true) }
-                ?.accentArgb
-                ?: ThemeCatalog.getActiveTheme(context).accentArgb
+            if (CustomStudioThemeStore.isCustomStudioThemeId(overrides.activeThemeId)) {
+                CustomStudioThemeStore.loadCustomPack(context, overrides.activeThemeId)?.manifest?.sharedTokens?.primaryArgb
+                    ?: ThemeCatalog.getActiveTheme(context).accentArgb
+            } else {
+                ThemeCatalog.listAllThemes(context)
+                    .firstOrNull { item: ThemeBundleManifest -> item.themeId.equals(overrides.activeThemeId, ignoreCase = true) }
+                    ?.accentArgb
+                    ?: ThemeCatalog.getActiveTheme(context).accentArgb
+            }
         } else {
             ThemeCatalog.getActiveTheme(context).accentArgb
         }
@@ -1013,7 +1050,12 @@ class ModularStageRenderer(
         localDepthClockEnabled = WallpaperPrefs.isDepthClockEnabled(context)
         localDepthClockStyle = WallpaperPrefs.getDepthClockStyle(context)
         localDepthClockScale = WallpaperPrefs.getDepthClockScale(context)
-        activeThemeSet = ThemeLaunchCatalogV357.getActiveThemeSet(context)
+        activeThemeSet = if (CustomStudioThemeStore.isCustomStudioThemeId(localCustomStudioId)) {
+            CustomStudioThemeStore.loadCustomPack(context, localCustomStudioId)?.manifest
+                ?: ThemeLaunchCatalogV357.getActiveThemeSet(context)
+        } else {
+            ThemeLaunchCatalogV357.getActiveThemeSet(context)
+        }
         localHomeBlurEnabled = WallpaperPrefs.isHomeBlurEnabled(context)
         localLockClockMode = WallpaperPrefs.getLockClockMode(context)
         localDepthClockYPct = WallpaperPrefs.getDepthClockYPct(context)
@@ -1185,6 +1227,7 @@ class ModularStageRenderer(
             desiredStageAsset != loadedStageAssetKey ||
             localThemeMode != loadedThemeModeKey ||
             desiredVideoRel != loadedVideoPathKey ||
+            localCustomStudioId != loadedCustomStudioIdKey ||
             (wantHybridOes && (!useHybridVideoOes || (isVisible && !ownsLeaseNow)) && !MediaCodecLeaseGuard.shouldBlockHybridGl()) ||
             (!wantHybridOes && useHybridVideoOes)
         if (stageNeedsReload) {
@@ -1252,6 +1295,7 @@ class ModularStageRenderer(
         progWeatherFx = compileProgram("WEATHER_FX", GlShaderLib.QUAD_VERT, GlShaderLib.WEATHER_FX_FRAG)
         progHud = compileProgram("HOLO_HUD", GlShaderLib.QUAD_VERT, GlShaderLib.HOLO_HUD_FRAG)
         progBar = compileProgram("ENERGY_BAR", GlShaderLib.QUAD_VERT, GlShaderLib.ENERGY_BAR_FRAG)
+        progStudioCutout = compileProgram("STUDIO_CUTOUT", GlShaderLib.QUAD_VERT, GlShaderLib.STUDIO_CUTOUT_FRAG)
 
         texDummyTransparent = create1x1TransparentTexture()
         lastLoadedPatchTs = WallpaperPrefs.getActivePatchUpdatedAt(context)
@@ -1348,10 +1392,49 @@ class ModularStageRenderer(
     private fun loadStageTextureInternal() {
         releaseHybridVideoResources(skipMainPlayerRelease = false)
         texStage = deleteTextureSafe(texStage)
+        texCustomStudioCutout = deleteTextureSafe(texCustomStudioCutout)
         val stagePath = WallpaperPrefs.getSelectedStageAsset(context)
         activeStage = StageManifest.loadForStageAsset(context, stagePath)
 
         hybridBypassedToFallback = false
+        // Queue 4A Local-Only Photo Studio Fast-Load Path (100% Offline, <= 2 Texture Samplers)
+        if (isCustomStudioPhotoActive()) {
+            texStageBlurred = deleteTextureSafe(texStageBlurred)
+            val lockBmp = CustomStudioThemeStore.decodeBoundedFileBitmap(
+                CustomStudioThemeStore.resolveLockBgFile(context, localCustomStudioId),
+                maxDim = 1600
+            )
+            if (lockBmp != null) {
+                stageImgW = lockBmp.width.coerceAtLeast(1)
+                stageImgH = lockBmp.height.coerceAtLeast(1)
+                texStage = uploadPremultipliedTexture(lockBmp, generateMipmap = true)
+                val blurBmp = CustomStudioThemeStore.decodeBoundedFileBitmap(
+                    CustomStudioThemeStore.resolveHomeBlurFile(context, localCustomStudioId),
+                    maxDim = 960
+                ) ?: buildPreBlurredStageBitmap(lockBmp, activeThemeSet.homeScreen.blurRadius)
+                if (blurBmp != null) {
+                    texStageBlurred = uploadPremultipliedTexture(blurBmp, generateMipmap = false)
+                    if (!blurBmp.isRecycled) blurBmp.recycle()
+                }
+                if (localStudioCutoutEnabled) {
+                    val cutoutBmp = CustomStudioThemeStore.decodeBoundedFileBitmap(
+                        CustomStudioThemeStore.resolveCutoutFgFile(context, localCustomStudioId),
+                        maxDim = 1600
+                    )
+                    if (cutoutBmp != null) {
+                        texCustomStudioCutout = uploadStraightAlphaTexture(cutoutBmp)
+                        if (!cutoutBmp.isRecycled) cutoutBmp.recycle()
+                    }
+                }
+                if (!lockBmp.isRecycled) lockBmp.recycle()
+                loadedStageAssetKey = stagePath
+                loadedThemeModeKey = localThemeMode
+                loadedVideoPathKey = ""
+                loadedCustomStudioIdKey = localCustomStudioId
+                filamentStatusTag = if (texCustomStudioCutout != 0) "PhotoStudio (Cutout+Depth)" else "PhotoStudio (9:16 Blur)"
+                return
+            }
+        }
         // 3-Tier Auto-Fallback Chain for User Video Mode:
         //   Tier 1: Frame-Driven Fast Path / Hybrid Video OES on Unit 7 (0ms Poster-First until frame 0)
         //   Tier 2: Center-Cropped Poster WebP thumbnail (if present in nira_vault)
@@ -1413,6 +1496,7 @@ class ModularStageRenderer(
         loadedStageAssetKey = stagePath
         loadedThemeModeKey = localThemeMode
         loadedVideoPathKey = activeVideoRel
+        loadedCustomStudioIdKey = localCustomStudioId
     }
 
     /**
@@ -2229,6 +2313,10 @@ class ModularStageRenderer(
         if (fxSpec.hudAndBarEnabled && localDepthClockEnabled && allowDepthClockNow && !activeDualScene.isLockScreenActive) {
             drawLayer15DepthClock(aspect, motionState)
         }
+        // Queue 4A Local-Only Photo Studio Cutout Foreground Pass (1 Sampler on Unit 0, layered OVER Depth Clock!)
+        if (isCustomStudioPhotoActive() && texCustomStudioCutout != 0 && progStudioCutout != 0) {
+            drawLayer3CustomStudioCutout()
+        }
         // Layer 3 Character (ephemeral RAM shedding preserves theme/colors/clock when BMP/RAM pressured)
         val drawCharNow = fxSpec.characterVisible && (shedMaskNow and EmergencyMedicV2.SHED_CHAR_25D) == 0
         if (drawCharNow) {
@@ -2261,6 +2349,29 @@ class ModularStageRenderer(
                 isHybridVideoFrameReady = !isHybridDesired || canDrawOesVideo
             )
         }
+    }
+
+    private fun drawLayer3CustomStudioCutout() {
+        if (progStudioCutout == 0 || texCustomStudioCutout == 0) return
+        // Fade cutout smoothly into pre-blurred Home background so Home icons remain crisp & legible
+        val alphaScale = (1.0f - homeBlurProgress).coerceIn(0.0f, 1.0f)
+        if (alphaScale <= 0.01f) return
+        GLES20.glEnable(GLES20.GL_BLEND)
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+        GLES20.glUseProgram(progStudioCutout)
+        GLES20.glUniform4f(GLES20.glGetUniformLocation(progStudioCutout, "uRect"), -1f, -1f, 1f, 1f)
+        GLES20.glUniform2f(GLES20.glGetUniformLocation(progStudioCutout, "uStageUvScale"), frameStageUvScaleX, frameStageUvScaleY)
+        GLES20.glUniform2f(GLES20.glGetUniformLocation(progStudioCutout, "uStageShift"), frameStageShiftX, frameStageShiftY)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStudioCutout, "uCutoutAlphaScale"), alphaScale)
+        val effNightDim = max(activeNightState.dimFactor, activeDualScene.extraStageDim)
+        val effAmoled = if (localAmoledDim || activeNightState.isNightActive || activeDualScene.forceAmoled) 1.0f else 0.0f
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStudioCutout, "uNightDim"), effNightDim)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStudioCutout, "uAmoledDim"), effAmoled)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texCustomStudioCutout)
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(progStudioCutout, "uCutoutTex"), 0)
+        drawBoundQuad(progStudioCutout)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
     }
 
     private fun drawLayer1StageVideoOes(stage: StageManifest, effectiveShowChar: Boolean, pedestalFxEnabled: Boolean) {
@@ -2341,7 +2452,7 @@ class ModularStageRenderer(
         GLES20.glUniform3f(GLES20.glGetUniformLocation(progStage, "uAmbientTint"), phase.tintR, phase.tintG, phase.tintB)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uAmbientStrength"), if (pedestalFxEnabled) ambStrength else 0.0f)
 
-        val hasBlurTex = texStageBlurred != 0 && pedestalFxEnabled
+        val hasBlurTex = texStageBlurred != 0 && (pedestalFxEnabled || isCustomStudioPhotoActive())
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uHomeBlurProgress"), if (hasBlurTex) homeBlurProgress else 0.0f)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uHomeDimAlpha"), activeThemeSet.homeScreen.dimOverlayAlpha)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
@@ -2821,11 +2932,12 @@ class ModularStageRenderer(
         if (eglContext != EGL14.EGL_NO_CONTEXT) {
             texStage = deleteTextureSafe(texStage)
             texStageBlurred = deleteTextureSafe(texStageBlurred)
+            texCustomStudioCutout = deleteTextureSafe(texCustomStudioCutout)
             release2DCharacterTextures()
             texDummyTransparent = deleteTextureSafe(texDummyTransparent)
             texHud = deleteTextureSafe(texHud)
             texDepthClock = deleteTextureSafe(texDepthClock)
-            val progs = intArrayOf(progStage, progStageVideoOes, progPedestal, progPedestalFront, progCharacter, progOesChar, progWeatherFx, progHud, progBar)
+            val progs = intArrayOf(progStage, progStageVideoOes, progPedestal, progPedestalFront, progCharacter, progOesChar, progWeatherFx, progHud, progBar, progStudioCutout)
             for (p in progs) {
                 if (p != 0) GLES20.glDeleteProgram(p)
             }
@@ -2839,6 +2951,7 @@ class ModularStageRenderer(
         progWeatherFx = 0
         progHud = 0
         progBar = 0
+        progStudioCutout = 0
 
         hudRenderer?.release()
         hudRenderer = null
