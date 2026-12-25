@@ -45,6 +45,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import com.nira.livewallpaper.companion.rig.CompanionVaultUiBinder
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -69,7 +70,7 @@ import kotlin.math.roundToInt
 class MainActivity : Activity(), SurfaceHolder.Callback {
 
     companion object {
-        private const val APP_VERSION_DISPLAY = "V3.6.0 (VC 31)"
+        private const val APP_VERSION_DISPLAY = "V3.6.1 (VC 32)"
         private const val REQ_IMPORT_PATCH_ZIP = 2101
         private const val REQ_IMPORT_LOCAL_VIDEO = 2102
         private const val REQ_PICK_STUDIO_PHOTO = 2103
@@ -113,6 +114,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private var selectLibrarySubModeAction: ((Int) -> Unit)? = null
     private var customizeSheetUiHandles: CustomizeSheetUiBinder.UiHandles? = null
     private var charAuraFxUiHandles: CharacterAuraFxUiBinder.UiHandles? = null
+    private var companionVaultUiHandles: CompanionVaultUiBinder.UiHandles? = null
     private var themeStoreUiHandles: ThemeLaunchStoreUiBinder.UiHandles? = null
     private var currentSession: AuthSession? = null
     private var serverBaseEntitlements: UserEntitlements = UserEntitlements.defaultFree()
@@ -147,6 +149,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private var stageDownMs = 0L
     private var stageLastDragX = 0f
     private var stageDragging = false
+    private var previewCompanionClaimed = false
+    private var previewCompanionDragging = false
+    private var previewCompanionLastX = 0f
+    private var previewCompanionLastY = 0f
+    private var previewCompanionLastMs = 0L
+    private var previewCompanionVelX = 0f
+    private var previewCompanionVelY = 0f
 
     // Battery & Live Simulator State
     private var realBatteryPct = 72
@@ -457,6 +466,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         downloadsTabUiHandles = null
         myStudioLibraryHandles?.release()
         myStudioLibraryHandles = null
+        companionVaultUiHandles?.releasePreviews()
+        companionVaultUiHandles = null
         themeStoreUiHandles?.release()
         themeStoreUiHandles = null
         if (::playUpdateCoordinator.isInitialized) {
@@ -952,11 +963,20 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         if (customizeSheetOpen || activeNavTab != NAV_THEMES) return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                val nowMs = SystemClock.uptimeMillis()
                 stageDownX = event.x
                 stageDownY = event.y
                 stageLastDragX = event.x
-                stageDownMs = SystemClock.uptimeMillis()
+                stageDownMs = nowMs
                 stageDragging = false
+                previewCompanionClaimed = previewEnginePath == PreviewEnginePath.GL_STAGE &&
+                    (previewStageRenderer?.isCompanionHit(event.x, event.y) == true)
+                previewCompanionDragging = false
+                previewCompanionLastX = event.x
+                previewCompanionLastY = event.y
+                previewCompanionLastMs = nowMs
+                previewCompanionVelX = 0f
+                previewCompanionVelY = 0f
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
@@ -964,6 +984,26 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 val dyTotal = event.y - stageDownY
                 if (!stageDragging && (dxTotal * dxTotal + dyTotal * dyTotal > touchSlopPx * touchSlopPx)) {
                     stageDragging = true
+                }
+                if (previewCompanionClaimed) {
+                    val nowMs = SystemClock.uptimeMillis()
+                    val dtSec = ((nowMs - previewCompanionLastMs).coerceAtLeast(1L)) / 1000f
+                    val stepVx = ((event.x - previewCompanionLastX) / dtSec).coerceIn(-1200f, 1200f)
+                    val stepVy = ((event.y - previewCompanionLastY) / dtSec).coerceIn(-1200f, 1200f)
+                    previewCompanionVelX = previewCompanionVelX * 0.5f + stepVx * 0.5f
+                    previewCompanionVelY = previewCompanionVelY * 0.5f + stepVy * 0.5f
+                    previewCompanionLastX = event.x
+                    previewCompanionLastY = event.y
+                    previewCompanionLastMs = nowMs
+                    if (stageDragging) {
+                        if (!previewCompanionDragging) {
+                            previewCompanionDragging = true
+                            previewStageRenderer?.onCompanionDragStart(event.x, event.y)
+                        } else {
+                            previewStageRenderer?.onCompanionDragMove(event.x, event.y)
+                        }
+                    }
+                    return true
                 }
                 if (stageDragging && previewEnginePath == PreviewEnginePath.GL_STAGE) {
                     val stepDx = event.x - stageLastDragX
@@ -977,6 +1017,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             }
             MotionEvent.ACTION_UP -> {
                 val elapsed = SystemClock.uptimeMillis() - stageDownMs
+                if (previewCompanionClaimed) {
+                    if (previewCompanionDragging) {
+                        previewStageRenderer?.onCompanionDragRelease(previewCompanionVelX, previewCompanionVelY)
+                    } else if (!stageDragging && elapsed < 280L) {
+                        previewStageRenderer?.onCompanionTap(event.x, event.y)
+                    }
+                    previewCompanionClaimed = false
+                    previewCompanionDragging = false
+                    stageDragging = false
+                    return true
+                }
                 val dxTotal = event.x - stageDownX
                 val dyTotal = event.y - stageDownY
                 val swipeThreshold = dp(64).toFloat()
@@ -993,6 +1044,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
+                if (previewCompanionClaimed && previewCompanionDragging) {
+                    previewStageRenderer?.onCompanionDragCancel()
+                }
+                previewCompanionClaimed = false
+                previewCompanionDragging = false
                 stageDragging = false
                 return true
             }
@@ -2625,12 +2681,41 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         )
         charAuraFxUiHandles = auraFxHandles
 
+        // Queue 5B (V3.6.1 / VC 32): Pure Additive MVP Companion Vault Card + Quick Tune Drawer (Tab 0 ONLY; 0 locked edits)
+        val companionHandles = CompanionVaultUiBinder.buildCompanionVaultCard(
+            activity = this,
+            onToggleChanged = { enabled: Boolean ->
+                previewStageRenderer?.setCompanionEnabledLive(enabled)
+                notifyWallpaperLocalReload(immediate = true)
+            },
+            onCompanionEquipped = {
+                previewStageRenderer?.requestPatchHotReload()
+                notifyWallpaperLocalReload(immediate = true)
+            },
+            onSizeMmChangedLive = { sizeMm: Float ->
+                previewStageRenderer?.setCompanionSizeMmLive(sizeMm)
+            },
+            onSizeMmCommitted = { sizeMm: Float ->
+                previewStageRenderer?.setCompanionSizeMmLive(sizeMm)
+                notifyWallpaperLocalReload(immediate = false)
+            },
+            onHideLockScreenChanged = {
+                previewStageRenderer?.requestPatchHotReload()
+                notifyWallpaperLocalReload(immediate = false)
+            },
+            onResetPositionClicked = {
+                previewStageRenderer?.resetCompanionPositionLive()
+                notifyWallpaperLocalReload(immediate = true)
+            }
+        )
+        companionVaultUiHandles = companionHandles
+
         // V3.4.4 Organize all Customize Sheet cards into 4 clean categories + Depth Clock Layer 1.5 controls
         customizeSheetUiHandles = CustomizeSheetUiBinder.attach4TabCustomizeWorkspace(
             activity = this,
             tabBarHost = customizeTabBarHost,
             scrollBody = body,
-            visualTabCards = listOf(mixerCard, auraFxHandles.cardView, colorCard, styleCard, lab3dCard),
+            visualTabCards = listOf(mixerCard, auraFxHandles.cardView, companionHandles.cardView, colorCard, styleCard, lab3dCard),
             weatherTimeTabCards = listOfNotNull(v340WeatherCard, v340NightTileCard),
             lockTabCards = listOfNotNull(v340DualSceneCard, batCard),
             powerSystemTabCards = listOf(perfCard),
@@ -2892,6 +2977,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         weatherFxUiHandles?.refresh()
         customizeSheetUiHandles?.refresh()
         charAuraFxUiHandles?.refresh()
+        companionVaultUiHandles?.refresh()
         billingStoreUiHandles?.refresh(playBillingManager?.getCurrentSnapshot())
         refreshLobbyStatus()
         refreshStylePresets()

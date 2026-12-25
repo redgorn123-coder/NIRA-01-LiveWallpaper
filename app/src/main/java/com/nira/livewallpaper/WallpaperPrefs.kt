@@ -149,6 +149,13 @@ object WallpaperPrefs {
     // V3.6.0 Queue 5 Local-Only Per-Character Aura & FX Overrides Map (Never Synced to Cloud Firestore)
     const val KEY_CHAR_AURA_FX_OVERRIDES_JSON = "local_char_aura_fx_overrides_json"
 
+    // V3.6.1 Queue 5B Local-Only Mini Companion 30 mm Rig & Vault Keys (Never Synced to Cloud Firestore)
+    const val KEY_COMPANION_ENABLED = "local_companion_enabled"
+    const val KEY_COMPANION_ACTIVE_ID = "local_companion_active_id"
+    const val KEY_COMPANION_SIZE_MM = "local_companion_size_mm"
+    const val KEY_COMPANION_HIDE_LOCKSCREEN = "local_companion_hide_lockscreen"
+    const val KEY_COMPANION_RESET_STAMP = "local_companion_reset_stamp_ms"
+
     const val WIDGET_GLASS_AMOLED = "amoled_solid"
     const val WIDGET_GLASS_FROST_65 = "frost_65"
     const val WIDGET_GLASS_CLEAR_30 = "clear_30"
@@ -170,7 +177,7 @@ object WallpaperPrefs {
     const val FALLBACK_CHARACTER_ID = "nira_01"
     const val DEFAULT_STAGE_ASSET = "stages/cyberlab_calm.png"
     const val DEFAULT_SHOW_CHARACTER = true
-    const val DEFAULT_PATCH_VERSION = "Bundled V3.6.0"
+    const val DEFAULT_PATCH_VERSION = "Bundled V3.6.1"
     const val DEFAULT_PATCH_MANIFEST_URL = "https://redgorn123-coder.github.io/NIRA-01-LiveWallpaper/patch_manifest.json"
 
     // Local-Only 3D Resolution Quality ("low" | "medium" | "high")
@@ -207,7 +214,8 @@ object WallpaperPrefs {
     fun migrateV311DefaultsIfNeeded(context: Context) {
         val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
         val curPatchVer = prefs.getString(KEY_ACTIVE_PATCH_VERSION, "").orEmpty()
-        if (curPatchVer.equals("Bundled V3.5.9", ignoreCase = true) ||
+        if (curPatchVer.equals("Bundled V3.6.0", ignoreCase = true) ||
+            curPatchVer.equals("Bundled V3.5.9", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.5.8", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.5.7", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.5.6", ignoreCase = true) ||
@@ -1662,6 +1670,73 @@ object WallpaperPrefs {
 
     fun hasCharAuraFxOverride(context: Context, characterId: String): Boolean {
         return ModularCharacterRegistry.hasOverrideInJson(getCharAuraFxOverridesJson(context), characterId)
+    }
+
+    // --- V3.6.1 Queue 5B Local-Only Mini Companion 30 mm Rig & Vault Accessors (Never Synced to Cloud Firestore) ---
+
+    fun isCompanionEnabled(context: Context): Boolean {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_COMPANION_ENABLED, false)
+    }
+
+    fun setCompanionEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_COMPANION_ENABLED, enabled)
+            .apply()
+    }
+
+    fun getActiveCompanionId(context: Context): String {
+        val raw = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_COMPANION_ACTIVE_ID, "nira_chibi_01")
+            ?.trim().orEmpty()
+        return raw.ifEmpty { "nira_chibi_01" }
+    }
+
+    fun setActiveCompanionId(context: Context, companionId: String) {
+        val safe = companionId.trim().ifEmpty { "nira_chibi_01" }
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_COMPANION_ACTIVE_ID, safe)
+            .apply()
+    }
+
+    fun getCompanionSizeMm(context: Context): Float {
+        val raw = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getFloat(KEY_COMPANION_SIZE_MM, 30.0f)
+        return if (raw.isFinite()) raw.coerceIn(20.0f, 45.0f) else 30.0f
+    }
+
+    fun setCompanionSizeMm(context: Context, heightMm: Float) {
+        val safe = if (heightMm.isFinite()) heightMm.coerceIn(20.0f, 45.0f) else 30.0f
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putFloat(KEY_COMPANION_SIZE_MM, safe)
+            .apply()
+    }
+
+    fun isCompanionHideOnLockScreen(context: Context): Boolean {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_COMPANION_HIDE_LOCKSCREEN, true)
+    }
+
+    fun setCompanionHideOnLockScreen(context: Context, hide: Boolean) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_COMPANION_HIDE_LOCKSCREEN, hide)
+            .apply()
+    }
+
+    fun getCompanionResetPositionStamp(context: Context): Long {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getLong(KEY_COMPANION_RESET_STAMP, 0L)
+    }
+
+    fun setCompanionResetPositionStamp(context: Context, stampMs: Long) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putLong(KEY_COMPANION_RESET_STAMP, stampMs)
+            .apply()
     }
 
     fun stageAssetPathToId(assetPath: String): String {

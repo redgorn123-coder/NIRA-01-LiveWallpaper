@@ -101,6 +101,13 @@ class NiraWallpaperService : WallpaperService() {
         private var touchDownY: Float = 0f
         private var touchDownMs: Long = 0L
         private var touchExceededSlop: Boolean = false
+        private var companionTouchClaimed: Boolean = false
+        private var companionDragging: Boolean = false
+        private var companionLastMoveX: Float = 0f
+        private var companionLastMoveY: Float = 0f
+        private var companionLastMoveMs: Long = 0L
+        private var companionVelX: Float = 0f
+        private var companionVelY: Float = 0f
         private var lastTapDispatchMs: Long = 0L
         private var lastUnlockGreetingMs: Long = 0L
 
@@ -329,25 +336,68 @@ class NiraWallpaperService : WallpaperService() {
             if (isVideoFastPassthroughDesired()) return
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    val nowMs = SystemClock.uptimeMillis()
                     touchDownX = event.x
                     touchDownY = event.y
-                    touchDownMs = SystemClock.uptimeMillis()
+                    touchDownMs = nowMs
                     touchExceededSlop = false
+                    companionTouchClaimed = stageRenderer?.isCompanionHit(event.x, event.y) == true
+                    companionDragging = false
+                    companionLastMoveX = event.x
+                    companionLastMoveY = event.y
+                    companionLastMoveMs = nowMs
+                    companionVelX = 0f
+                    companionVelY = 0f
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    if (!touchExceededSlop) {
-                        val dx = event.x - touchDownX
-                        val dy = event.y - touchDownY
-                        if (dx * dx + dy * dy > touchSlopSq) touchExceededSlop = true
+                    val dx = event.x - touchDownX
+                    val dy = event.y - touchDownY
+                    if (!touchExceededSlop && (dx * dx + dy * dy > touchSlopSq)) {
+                        touchExceededSlop = true
+                    }
+                    if (!companionTouchClaimed) return
+                    val nowMs = SystemClock.uptimeMillis()
+                    val dtSec = ((nowMs - companionLastMoveMs).coerceAtLeast(1L)) / 1000f
+                    val stepVx = ((event.x - companionLastMoveX) / dtSec).coerceIn(-1200f, 1200f)
+                    val stepVy = ((event.y - companionLastMoveY) / dtSec).coerceIn(-1200f, 1200f)
+                    companionVelX = companionVelX * 0.5f + stepVx * 0.5f
+                    companionVelY = companionVelY * 0.5f + stepVy * 0.5f
+                    companionLastMoveX = event.x
+                    companionLastMoveY = event.y
+                    companionLastMoveMs = nowMs
+                    if (touchExceededSlop) {
+                        if (!companionDragging) {
+                            companionDragging = true
+                            stageRenderer?.onCompanionDragStart(event.x, event.y)
+                        } else {
+                            stageRenderer?.onCompanionDragMove(event.x, event.y)
+                        }
                     }
                 }
                 MotionEvent.ACTION_UP -> {
                     val elapsed = SystemClock.uptimeMillis() - touchDownMs
+                    if (companionTouchClaimed) {
+                        if (companionDragging) {
+                            stageRenderer?.onCompanionDragRelease(companionVelX, companionVelY)
+                        } else if (!touchExceededSlop && elapsed in 0L until SHORT_TAP_MAX_MS) {
+                            stageRenderer?.onCompanionTap(event.x, event.y)
+                        }
+                        companionTouchClaimed = false
+                        companionDragging = false
+                        return
+                    }
                     if (!touchExceededSlop && elapsed in 0L until SHORT_TAP_MAX_MS) {
                         dispatchDebouncedTap(event.x.toInt(), event.y.toInt())
                     }
                 }
-                MotionEvent.ACTION_CANCEL -> touchExceededSlop = true
+                MotionEvent.ACTION_CANCEL -> {
+                    touchExceededSlop = true
+                    if (companionTouchClaimed && companionDragging) {
+                        stageRenderer?.onCompanionDragCancel()
+                    }
+                    companionTouchClaimed = false
+                    companionDragging = false
+                }
             }
         }
 
@@ -418,7 +468,8 @@ class NiraWallpaperService : WallpaperService() {
             if (mode != WallpaperPrefs.THEME_USER_VIDEO) return false
             val showChar = WallpaperPrefs.resolveShowCharacterForMode(applicationContext, mode)
             val showHud = WallpaperPrefs.isVideoHudOverlayEnabled(applicationContext)
-            return !showChar && !showHud
+            val companionEnabled = WallpaperPrefs.isCompanionEnabled(applicationContext)
+            return !showChar && !showHud && !companionEnabled
         }
 
         private fun reconcileEnginePath(forceRestart: Boolean) {
