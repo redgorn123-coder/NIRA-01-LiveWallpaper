@@ -598,5 +598,50 @@
     <string name="companion_empty_slot_title">ช่องว่างเพิ่มเติม</string>
     <string name="companion_empty_slot_sub">รองรับชุดคอมพาเนียนในร้านค้า</string>
     <string name="companion_empty_slot_toast">ชุดคอมพาเนียนใหม่จะเปิดให้เลือกในสโตร์เร็วๆ นี้</string>
+
+    <!-- V3.6.2 (VC 33) Queue 6: In-App Feedback Box (Zero-PII & Zero-Cost Cloudflare Worker Proxy) -->
+    <string name="feedback_card_title">💬 ส่งข้อเสนอแนะ</string>
+    <string name="feedback_card_subtitle">เสนอธีมใหม่ ไอเดียฟีเจอร์ หรือปรับปรุงการใช้งานได้ใน 15 วินาที (Zero-PII ไม่ต้องล็อกอิน)</string>
+    <string name="feedback_btn_open">ส่งข้อเสนอแนะ</string>
+    <string name="feedback_btn_endpoint">ลิงก์พร็อกซี</string>
+    <string name="feedback_decoupled_bug_hint">หากพบแอปเด้งหรือบั๊กทางเทคนิค กรุณาใช้ระบบรายงานปัญหา Dual-Blackbox V2 ด้านล่าง</string>
+    <string name="feedback_status_cooldown_format">รอคูลดาวน์ • ส่งข้อเสนอแนะได้อีกครั้งใน %1$d วินาที</string>
+    <string name="feedback_status_proxy_ready">พร็อกซี HTTPS พร้อมใช้งาน • ส่งตรงแบบ Zero-PII</string>
+    <string name="feedback_status_offline_ready">โหมดออฟไลน์ / ในเครื่อง • พร้อมคัดลอกสรุป Zero-PII</string>
+    <string name="feedback_dialog_title">💬 ส่งข้อเสนอแนะ (Zero-PII)</string>
+    <string name="feedback_zero_pii_notice">Zero-PII: ไม่ต้องกรอกอีเมล เบอร์โทร หรือข้อมูลส่วนตัว</string>
+    <string name="feedback_label_category">หมวดหมู่:</string>
+    <string name="feedback_cat_theme_char">ขอธีม / ตัวละคร</string>
+    <string name="feedback_cat_feature">ไอเดียฟีเจอร์</string>
+    <string name="feedback_cat_ux">UX / ดีไซน์</string>
+    <string name="feedback_cat_general">ข้อเสนอแนะทั่วไป</string>
+    <string name="feedback_label_rating_optional">ความพึงพอใจ (ไม่บังคับ):</string>
+    <string name="feedback_rating_non_gating_note">ใช้เพื่อพัฒนาคุณภาพภายในเท่านั้น — ไม่มีการคัดกรองหรือเด้งไปสโตร์ภายนอก</string>
+    <string name="feedback_rating_skipped">ข้าม (ไม่บังคับ)</string>
+    <string name="feedback_rating_selected_format">%1$d / 5</string>
+    <string name="feedback_label_message">รายละเอียดข้อเสนอแนะ:</string>
+    <string name="feedback_char_counter_format">%1$d / %2$d</string>
+    <string name="feedback_message_hint">บอกเราว่าอยากได้ธีม คอมพาเนียน หรือฟีเจอร์ Custom แบบไหนเพิ่ม...</string>
+    <string name="feedback_btn_meta_toggle">▾ ดูข้อมูลบริบท Zero-PII อัตโนมัติ</string>
+    <string name="feedback_meta_summary_format">vc=%1$d • v=%2$s • lang=%3$s • mode=%4$s • API %5$d • companion=%6$s</string>
+    <string name="feedback_status_unconfigured_hint">ยังไม่ได้ตั้งค่าพร็อกซี — กดคัดลอกสรุปเพื่อส่งแบบออฟไลน์ได้ทันที</string>
+    <string name="feedback_btn_copy_summary">คัดลอกสรุป</string>
+    <string name="feedback_btn_submit">ส่งข้อเสนอแนะ</string>
+    <string name="feedback_btn_submitting">กำลังส่ง…</string>
+    <string name="feedback_toast_validation_empty">กรุณาพิมพ์ข้อความสั้นๆ (1–500 ตัวอักษร) ก่อนส่ง</string>
+    <string name="feedback_toast_copied">คัดลอกสรุปข้อเสนอแนะแบบ Zero-PII ไปยังคลิปบอร์ดแล้ว</string>
+    <string name="feedback_toast_sent_ok">ขอบคุณ! ส่งข้อเสนอแนะแบบ Zero-PII เรียบร้อยแล้ว</string>
+    <string name="feedback_toast_cooldown_format">กรุณารออีก %1$d วินาทีก่อนส่งข้อเสนอแนะครั้งถัดไป</string>
+    <string name="feedback_toast_unconfigured_proxy">ยังไม่ได้ตั้งค่าพร็อกซีข้อเสนอแนะ กรุณากดคัดลอกสรุปแทน</string>
+    <string name="feedback_toast_invalid_proxy">URL พร็อกซีไม่ถูกต้อง — ต้องเป็น HTTPS และไม่มีข้อมูลล็อกอินฝังอยู่ในลิงก์</string>
+    <string name="feedback_toast_offline">อุปกรณ์ไม่ได้เชื่อมต่ออินเทอร์เน็ต กรุณากดคัดลอกสรุปเพื่อเก็บข้อความไว้</string>
+    <string name="feedback_toast_network_error">เชื่อมต่อพร็อกซีไม่สำเร็จ กดคัดลอกสรุปเพื่อเก็บข้อความของคุณไว้ได้</string>
+    <string name="feedback_endpoint_title">ตั้งค่าพร็อกซีข้อเสนอแนะ (HTTPS)</string>
+    <string name="feedback_endpoint_desc">ลิงก์ Cloudflare Worker HTTPS (ไม่บังคับ) สำหรับส่งข้อเสนอแนะ Zero-PII โดยตรง หากเว้นว่างจะใช้โหมดคัดลอกออฟไลน์</string>
+    <string name="feedback_endpoint_hint">https://your-feedback-worker.workers.dev/feedback</string>
+    <string name="feedback_endpoint_clear">ล้างค่า</string>
+    <string name="feedback_endpoint_cleared_toast">ล้างลิงก์พร็อกซีแล้ว (ใช้โหมดคัดลอกออฟไลน์)</string>
+    <string name="feedback_endpoint_save">บันทึกลิงก์ HTTPS</string>
+    <string name="feedback_endpoint_saved_toast">บันทึกลิงก์พร็อกซีข้อเสนอแนะ HTTPS ในเครื่องแล้ว</string>
 </resources>
 <!-- EOF_VERIFIED: strings.xml -->

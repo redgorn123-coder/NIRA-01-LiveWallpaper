@@ -421,16 +421,27 @@ class MiniCompanion5BTest {
             assertFalse("TH string '$k' must never contain 'DIY'", diyRegex.containsMatchIn(thVal))
         }
 
-        // 5. Version Bump V3.6.1 / VC 32, ProGuard keep rules, Zero disallowed permissions & 0 bundled .mp4
+        // 5. Version Bump V3.6.1+ / VC >= 32 (forward-compatible matching ModularCharacterFx5Test), ProGuard keep rules, Zero disallowed permissions & 0 bundled .mp4
         val appGradle = resolveAppFile("build.gradle.kts").readText(Charsets.UTF_8)
-        assertTrue("versionCode must be 32", appGradle.contains("versionCode = 32"))
-        assertTrue("versionName must be 3.6.1", appGradle.contains("versionName = \"3.6.1\""))
+        val vcMatch = Regex("versionCode\\s*=\\s*(\\d+)").find(appGradle)
+        assertNotNull("versionCode must be declared in app/build.gradle.kts", vcMatch)
+        val vcVal = vcMatch!!.groupValues[1].toInt()
+        assertTrue("versionCode must be >= 32 (found $vcVal)", vcVal >= 32)
+        assertTrue(
+            "versionName must be valid SemVer",
+            Regex("versionName\\s*=\\s*\"\\d+\\.\\d+\\.\\d+\"").containsMatchIn(appGradle)
+        )
 
         val mainActSrc = resolveAppFile("src/main/java/com/nira/livewallpaper/MainActivity.kt").readText(Charsets.UTF_8)
-        assertTrue("MainActivity APP_VERSION_DISPLAY must be V3.6.1 (VC 32)", mainActSrc.contains("V3.6.1 (VC 32)"))
+        val dispMatch = Regex("APP_VERSION_DISPLAY\\s*=\\s*\"V\\d+\\.\\d+\\.\\d+ \\(VC (\\d+)\\)\"").find(mainActSrc)
+        assertNotNull("MainActivity APP_VERSION_DISPLAY must declare V3.x.y (VC >= 32)", dispMatch)
+        assertTrue("MainActivity VC must be >= 32", dispMatch!!.groupValues[1].toInt() >= 32)
 
         val prefsSrc = resolveAppFile("src/main/java/com/nira/livewallpaper/WallpaperPrefs.kt").readText(Charsets.UTF_8)
-        assertTrue("DEFAULT_PATCH_VERSION must be Bundled V3.6.1", prefsSrc.contains("Bundled V3.6.1"))
+        assertTrue(
+            "DEFAULT_PATCH_VERSION must declare Bundled V3.x.y",
+            Regex("DEFAULT_PATCH_VERSION\\s*=\\s*\"Bundled V\\d+\\.\\d+\\.\\d+\"").containsMatchIn(prefsSrc)
+        )
 
         val proguard = resolveAppFile("proguard-rules.pro").readText(Charsets.UTF_8)
         assertTrue(

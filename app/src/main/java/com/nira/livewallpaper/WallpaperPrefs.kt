@@ -156,6 +156,11 @@ object WallpaperPrefs {
     const val KEY_COMPANION_HIDE_LOCKSCREEN = "local_companion_hide_lockscreen"
     const val KEY_COMPANION_RESET_STAMP = "local_companion_reset_stamp_ms"
 
+    // V3.6.2 Queue 6 Local-Only In-App Feedback Box Keys (Never Synced to Cloud Firestore)
+    const val KEY_FEEDBACK_LAST_SUBMIT_MS = "local_feedback_last_submit_ms"
+    const val KEY_FEEDBACK_PROXY_URL = "local_feedback_proxy_url"
+    const val KEY_FEEDBACK_LAST_STATUS = "local_feedback_last_status"
+
     const val WIDGET_GLASS_AMOLED = "amoled_solid"
     const val WIDGET_GLASS_FROST_65 = "frost_65"
     const val WIDGET_GLASS_CLEAR_30 = "clear_30"
@@ -177,7 +182,7 @@ object WallpaperPrefs {
     const val FALLBACK_CHARACTER_ID = "nira_01"
     const val DEFAULT_STAGE_ASSET = "stages/cyberlab_calm.png"
     const val DEFAULT_SHOW_CHARACTER = true
-    const val DEFAULT_PATCH_VERSION = "Bundled V3.6.1"
+    const val DEFAULT_PATCH_VERSION = "Bundled V3.6.2"
     const val DEFAULT_PATCH_MANIFEST_URL = "https://redgorn123-coder.github.io/NIRA-01-LiveWallpaper/patch_manifest.json"
 
     // Local-Only 3D Resolution Quality ("low" | "medium" | "high")
@@ -214,7 +219,8 @@ object WallpaperPrefs {
     fun migrateV311DefaultsIfNeeded(context: Context) {
         val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
         val curPatchVer = prefs.getString(KEY_ACTIVE_PATCH_VERSION, "").orEmpty()
-        if (curPatchVer.equals("Bundled V3.6.0", ignoreCase = true) ||
+        if (curPatchVer.equals("Bundled V3.6.1", ignoreCase = true) ||
+            curPatchVer.equals("Bundled V3.6.0", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.5.9", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.5.8", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.5.7", ignoreCase = true) ||
@@ -1736,6 +1742,48 @@ object WallpaperPrefs {
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             .edit()
             .putLong(KEY_COMPANION_RESET_STAMP, stampMs)
+            .apply()
+    }
+
+    // --- V3.6.2 Queue 6 Local-Only In-App Feedback Box Accessors (Never Synced to Cloud Firestore) ---
+
+    fun getFeedbackLastSubmitMs(context: Context): Long {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getLong(KEY_FEEDBACK_LAST_SUBMIT_MS, 0L)
+            .coerceAtLeast(0L)
+    }
+
+    fun setFeedbackLastSubmitMs(context: Context, timestampMs: Long) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putLong(KEY_FEEDBACK_LAST_SUBMIT_MS, timestampMs.coerceAtLeast(0L))
+            .apply()
+    }
+
+    fun getFeedbackProxyUrl(context: Context): String {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_FEEDBACK_PROXY_URL, "")?.trim().orEmpty()
+    }
+
+    fun setFeedbackProxyUrl(context: Context, url: String) {
+        val clean = url.trim()
+        val safe = if (clean.isEmpty() || FeedbackSubmitClient.isValidFeedbackProxyUrl(clean)) clean else ""
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_FEEDBACK_PROXY_URL, safe)
+            .apply()
+    }
+
+    fun getFeedbackLastStatus(context: Context): String {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_FEEDBACK_LAST_STATUS, FeedbackSubmitStatus.UNCONFIGURED_PROXY.wireCode)
+            ?.trim().orEmpty().ifEmpty { FeedbackSubmitStatus.UNCONFIGURED_PROXY.wireCode }
+    }
+
+    fun setFeedbackLastStatus(context: Context, status: String) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_FEEDBACK_LAST_STATUS, status.trim().take(48))
             .apply()
     }
 
