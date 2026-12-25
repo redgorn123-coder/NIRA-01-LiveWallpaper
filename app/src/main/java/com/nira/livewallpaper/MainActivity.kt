@@ -70,7 +70,7 @@ import kotlin.math.roundToInt
 class MainActivity : Activity(), SurfaceHolder.Callback {
 
     companion object {
-        private const val APP_VERSION_DISPLAY = "V3.6.1 (VC 32)"
+        private const val APP_VERSION_DISPLAY = "V3.6.2 (VC 33)"
         private const val REQ_IMPORT_PATCH_ZIP = 2101
         private const val REQ_IMPORT_LOCAL_VIDEO = 2102
         private const val REQ_PICK_STUDIO_PHOTO = 2103
@@ -115,6 +115,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private var customizeSheetUiHandles: CustomizeSheetUiBinder.UiHandles? = null
     private var charAuraFxUiHandles: CharacterAuraFxUiBinder.UiHandles? = null
     private var companionVaultUiHandles: CompanionVaultUiBinder.UiHandles? = null
+    private var feedbackUiHandles: FeedbackUiBinder.UiHandles? = null
     private var themeStoreUiHandles: ThemeLaunchStoreUiBinder.UiHandles? = null
     private var currentSession: AuthSession? = null
     private var serverBaseEntitlements: UserEntitlements = UserEntitlements.defaultFree()
@@ -2088,6 +2089,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         otaCard.addView(vaultCacheContainer)
         body.addView(otaCard)
 
+        // Card 3B: V3.6.2 (VC 33) Queue 6 In-App Zero-PII Feedback Box (Decoupled from Dual-Blackbox V2)
+        feedbackUiHandles = FeedbackUiBinder.attachFeedbackCard(
+            activity = this,
+            parent = body,
+            resolveHybrid3Layer = { isHybrid3LayerActive() }
+        )
+
         // Card 4: Legal Links (Privacy, Terms of Use, Delete Account), Opt-In Issue Reporter & Background Shortcut
         val legalCard = makeCard(getString(R.string.card_legal_title))
         legalCard.addView(Button(this).apply {
@@ -2832,6 +2840,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             refreshVaultCacheList()
             refreshAutoCleanControls()
             refreshDiagnostics()
+            feedbackUiHandles?.refresh()
         }
     }
 

@@ -138,7 +138,10 @@ data class Modular10SlotsConfig(
             WallpaperPrefs.KEY_COMPANION_ACTIVE_ID,
             WallpaperPrefs.KEY_COMPANION_SIZE_MM,
             WallpaperPrefs.KEY_COMPANION_HIDE_LOCKSCREEN,
-            WallpaperPrefs.KEY_COMPANION_RESET_STAMP
+            WallpaperPrefs.KEY_COMPANION_RESET_STAMP,
+            WallpaperPrefs.KEY_FEEDBACK_LAST_SUBMIT_MS,
+            WallpaperPrefs.KEY_FEEDBACK_PROXY_URL,
+            WallpaperPrefs.KEY_FEEDBACK_LAST_STATUS
         )
 
         val READ_ONLY_COLLECTIONS: Set<String> = setOf(

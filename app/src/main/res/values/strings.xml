@@ -598,5 +598,50 @@
     <string name="companion_empty_slot_title">Empty Slot</string>
     <string name="companion_empty_slot_sub">More Companions in Store</string>
     <string name="companion_empty_slot_toast">Companion Store packs coming soon</string>
+
+    <!-- V3.6.2 (VC 33) Queue 6: In-App Feedback Box (Zero-PII & Zero-Cost Cloudflare Worker Proxy) -->
+    <string name="feedback_card_title">💬 Send Feedback</string>
+    <string name="feedback_card_subtitle">Share theme requests, feature ideas, or UX suggestions in 15 seconds (Zero-PII, no account required).</string>
+    <string name="feedback_btn_open">Send Feedback</string>
+    <string name="feedback_btn_endpoint">Proxy URL</string>
+    <string name="feedback_decoupled_bug_hint">For crashes or technical bugs, please use Dual-Blackbox V2 Diagnostics below.</string>
+    <string name="feedback_status_cooldown_format">Cooldown active • Next feedback available in %1$ds</string>
+    <string name="feedback_status_proxy_ready">HTTPS Proxy Ready • Zero-PII Direct Submit</string>
+    <string name="feedback_status_offline_ready">Offline / Local Mode • Copy Zero-PII Summary Ready</string>
+    <string name="feedback_dialog_title">💬 Send Zero-PII Feedback</string>
+    <string name="feedback_zero_pii_notice">Zero-PII: No email, phone number, or personal details needed.</string>
+    <string name="feedback_label_category">Category:</string>
+    <string name="feedback_cat_theme_char">Theme / Character</string>
+    <string name="feedback_cat_feature">Feature Idea</string>
+    <string name="feedback_cat_ux">UX / Design</string>
+    <string name="feedback_cat_general">General Feedback</string>
+    <string name="feedback_label_rating_optional">Satisfaction Rating (Optional):</string>
+    <string name="feedback_rating_non_gating_note">Internal quality insight only — never redirects to external store prompts.</string>
+    <string name="feedback_rating_skipped">Skipped (optional)</string>
+    <string name="feedback_rating_selected_format">%1$d / 5</string>
+    <string name="feedback_label_message">Your Feedback:</string>
+    <string name="feedback_char_counter_format">%1$d / %2$d</string>
+    <string name="feedback_message_hint">Tell us what theme, companion, or Custom feature you would love next...</string>
+    <string name="feedback_btn_meta_toggle">▾ View Auto Zero-PII Context</string>
+    <string name="feedback_meta_summary_format">vc=%1$d • v=%2$s • lang=%3$s • mode=%4$s • API %5$d • companion=%6$s</string>
+    <string name="feedback_status_unconfigured_hint">Proxy endpoint not configured — tap Copy Summary to share offline anytime.</string>
+    <string name="feedback_btn_copy_summary">Copy Summary</string>
+    <string name="feedback_btn_submit">Submit Feedback</string>
+    <string name="feedback_btn_submitting">Sending…</string>
+    <string name="feedback_toast_validation_empty">Please enter a short message (1–500 characters) before sending.</string>
+    <string name="feedback_toast_copied">Zero-PII feedback summary copied to clipboard.</string>
+    <string name="feedback_toast_sent_ok">Thank you! Your Zero-PII feedback was sent.</string>
+    <string name="feedback_toast_cooldown_format">Please wait %1$ds before sending another feedback note.</string>
+    <string name="feedback_toast_unconfigured_proxy">Feedback proxy is not configured yet. Use Copy Summary for offline sharing.</string>
+    <string name="feedback_toast_invalid_proxy">Invalid proxy URL — strictly HTTPS with no embedded credentials is required.</string>
+    <string name="feedback_toast_offline">You appear offline. Use Copy Summary to save your Zero-PII feedback.</string>
+    <string name="feedback_toast_network_error">Could not reach the feedback proxy. Tap Copy Summary to keep your note safely.</string>
+    <string name="feedback_endpoint_title">Feedback Proxy Endpoint (HTTPS)</string>
+    <string name="feedback_endpoint_desc">Optional Cloudflare Worker HTTPS URL for direct Zero-PII feedback delivery. Leave blank for offline Copy mode.</string>
+    <string name="feedback_endpoint_hint">https://your-feedback-worker.workers.dev/feedback</string>
+    <string name="feedback_endpoint_clear">Clear</string>
+    <string name="feedback_endpoint_cleared_toast">Feedback proxy URL cleared (offline Copy mode).</string>
+    <string name="feedback_endpoint_save">Save HTTPS URL</string>
+    <string name="feedback_endpoint_saved_toast">Feedback HTTPS proxy URL saved locally.</string>
 </resources>
 <!-- EOF_VERIFIED: strings.xml -->

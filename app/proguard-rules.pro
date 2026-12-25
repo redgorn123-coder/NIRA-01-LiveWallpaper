@@ -263,6 +263,17 @@
 # V3.6.1 (VC 32) Queue 5B Mini Companion 30 mm Cutout Rig & MVP Companion Vault
 -keep class com.nira.livewallpaper.companion.rig.** { *; }
 
+# V3.6.2 (VC 33) Queue 6 In-App Feedback Box (Zero-PII & Zero-Cost Cloudflare Worker Proxy)
+-keep class com.nira.livewallpaper.FeedbackCategory { *; }
+-keep class com.nira.livewallpaper.FeedbackContextMeta { *; }
+-keep class com.nira.livewallpaper.FeedbackPayload { *; }
+-keep class com.nira.livewallpaper.FeedbackSubmitStatus { *; }
+-keep class com.nira.livewallpaper.FeedbackSubmitResult { *; }
+-keep class com.nira.livewallpaper.FeedbackSubmitClient { *; }
+-keep class com.nira.livewallpaper.FeedbackSubmitClient$* { *; }
+-keep class com.nira.livewallpaper.FeedbackUiBinder { *; }
+-keep class com.nira.livewallpaper.FeedbackUiBinder$* { *; }
+
 # Media3 ExoPlayer Core + Transformer/Effect (0 FFmpeg, 0 .so, 16 KB Safe)
 -keep class androidx.media3.exoplayer.** { *; }
 -keep class androidx.media3.transformer.** { *; }
