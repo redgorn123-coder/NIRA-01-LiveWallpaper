@@ -343,6 +343,7 @@ class CompanionRigAnimator {
         const val LANDING_SQUASH_SCALE_X = 1.13f
         const val LANDING_SQUASH_SCALE_Y = 0.87f
         const val IDLE_BREATH_AMP = 0.014f
+        const val DRAG_MAX_ROOT_TILT_DEG = 20.0f
 
         const val BLINK_MIN_INTERVAL_SEC = 2.6f
         const val BLINK_MAX_INTERVAL_SEC = 5.0f
@@ -461,7 +462,11 @@ class CompanionRigAnimator {
         val safeVelX = if (velXPxPerSec.isFinite()) velXPxPerSec.coerceIn(-4000f, 4000f) else 0f
         val safeVelY = if (velYPxPerSec.isFinite()) velYPxPerSec.coerceIn(-4000f, 4000f) else 0f
         val safeStride = if (strideLengthPx.isFinite() && strideLengthPx > 4f) strideLengthPx else 48f
-        val safeDragSwing = if (dragSwingDeg.isFinite()) dragSwingDeg.coerceIn(-25f, 25f) else 0f
+        val safeDragSwing = if (dragSwingDeg.isFinite()) {
+            dragSwingDeg.coerceIn(-DRAG_MAX_ROOT_TILT_DEG, DRAG_MAX_ROOT_TILT_DEG)
+        } else {
+            0f
+        }
         val safeTapProg = if (tapReactProgress.isFinite()) tapReactProgress.coerceIn(0f, 1f) else 0f
 
         if (state != currentState) {
@@ -597,12 +602,15 @@ class CompanionRigAnimator {
                 out.breathScaleY = 1.0f + breathSin * IDLE_BREATH_AMP
                 out.torsoRotDeg = sin(totalElapsedSec * 1.1f) * 1.5f
                 out.headRotDeg = sin(totalElapsedSec * 1.35f + 0.5f) * 3.0f
-                out.armLUpperDeg = 7f + breathSin * 2.5f
-                out.armLLowerDeg = -8f
-                out.armRUpperDeg = -7f - breathSin * 2.5f
-                out.armRLowerDeg = 8f
-                out.legLUpperDeg = 2f
-                out.legRUpperDeg = -2f
+                // V2 outward-hanging arms rest naturally at 0° with gentle ±2.5° breathing sway (within ±3°)
+                out.armLUpperDeg = breathSin * 2.5f
+                out.armLLowerDeg = 0f
+                out.armRUpperDeg = -breathSin * 2.5f
+                out.armRLowerDeg = 0f
+                out.legLUpperDeg = 0f
+                out.legLLowerDeg = 0f
+                out.legRUpperDeg = 0f
+                out.legRLowerDeg = 0f
             }
 
             CompanionState.WALK -> {
@@ -611,25 +619,28 @@ class CompanionRigAnimator {
                 val strideSin = sin(walkPhaseRad)
                 val strideCos = cos(walkPhaseRad)
                 val doubleBounce = abs(sin(walkPhaseRad))
-                val kneeBendL = (0.5f - 0.5f * strideCos) * 24f * speedBlend
-                val kneeBendR = (0.5f + 0.5f * strideCos) * 24f * speedBlend
+                // Positive-only calf knee bend (0°..+20°): never negative knee hyperextension
+                val kneeBendL = (0.5f - 0.5f * strideCos) * 20f * speedBlend
+                val kneeBendR = (0.5f + 0.5f * strideCos) * 20f * speedBlend
 
                 out.rootOffsetY = -doubleBounce * 0.042f * speedBlend
-                out.torsoRotDeg = 5.5f * facing * speedBlend
-                out.headRotDeg = -3.0f * facing * speedBlend + strideCos * 2.5f
+                out.torsoRotDeg = 4.5f * facing * speedBlend
+                out.headRotDeg = -2.5f * facing * speedBlend + strideCos * 2.0f
                 out.breathScaleY = 1.0f + strideCos * 0.010f
 
-                // Opposite leg/arm swing (no X-flip: sign scales cleanly with facing)
-                val swingAmp = 26f * speedBlend
-                out.legLUpperDeg = strideSin * swingAmp * facing
-                out.legLLowerDeg = -kneeBendL * facing
-                out.legRUpperDeg = -strideSin * swingAmp * facing
-                out.legRLowerDeg = -kneeBendR * facing
+                // V2 3-segment leg stride: Thigh ±22° + Calf 0°..+20°
+                val legSwingAmp = 22f * speedBlend
+                out.legLUpperDeg = strideSin * legSwingAmp * facing
+                out.legLLowerDeg = kneeBendL
+                out.legRUpperDeg = -strideSin * legSwingAmp * facing
+                out.legRLowerDeg = kneeBendR
 
-                out.armLUpperDeg = -strideSin * (22f * speedBlend) * facing
-                out.armLLowerDeg = 14f * facing * speedBlend
-                out.armRUpperDeg = strideSin * (22f * speedBlend) * facing
-                out.armRLowerDeg = 14f * facing * speedBlend
+                // V2 outward-hanging arm swing: ±17° (within ±16°..18°)
+                val armSwingAmp = 17f * speedBlend
+                out.armLUpperDeg = -strideSin * armSwingAmp * facing
+                out.armLLowerDeg = 0f
+                out.armRUpperDeg = strideSin * armSwingAmp * facing
+                out.armRLowerDeg = 0f
             }
 
             CompanionState.SIT -> {
@@ -638,30 +649,32 @@ class CompanionRigAnimator {
                 out.breathScaleY = 1.0f + calmBreath * 0.012f
                 out.torsoRotDeg = -4f * facing
                 out.headRotDeg = 4f * facing + sin(totalElapsedSec * 0.9f) * 2.5f
-                out.legLUpperDeg = 68f * facing
-                out.legLLowerDeg = -24f * facing
-                out.legRUpperDeg = 62f * facing
-                out.legRLowerDeg = -20f * facing
-                out.armLUpperDeg = 18f * facing
-                out.armLLowerDeg = -10f * facing
-                out.armRUpperDeg = 14f * facing
-                out.armRLowerDeg = -8f * facing
+                // V2 seated 3-segment legs: Thigh -45°..-48°, Calf +52°..+55°
+                out.legLUpperDeg = -46f
+                out.legLLowerDeg = 53f
+                out.legRUpperDeg = -48f
+                out.legRLowerDeg = 55f
+                out.armLUpperDeg = -10f + calmBreath * 1.5f
+                out.armLLowerDeg = 0f
+                out.armRUpperDeg = 8f - calmBreath * 1.5f
+                out.armRLowerDeg = 0f
             }
 
             CompanionState.SLEEP -> {
                 val slowBreath = sin(totalElapsedSec * 1.15f)
                 out.rootOffsetY = 0.16f
                 out.breathScaleY = 1.0f + slowBreath * 0.014f
-                out.torsoRotDeg = -7f * facing
-                out.headRotDeg = 12f * facing + slowBreath * 2.0f
-                out.legLUpperDeg = 72f * facing
-                out.legLLowerDeg = -28f * facing
-                out.legRUpperDeg = 68f * facing
-                out.legRLowerDeg = -24f * facing
-                out.armLUpperDeg = 22f * facing
-                out.armLLowerDeg = -14f * facing
-                out.armRUpperDeg = 18f * facing
-                out.armRLowerDeg = -12f * facing
+                out.torsoRotDeg = -6f * facing
+                out.headRotDeg = 10f * facing + slowBreath * 2.0f
+                // Seated resting legs matching V2 anatomical knee-bend sign
+                out.legLUpperDeg = -46f
+                out.legLLowerDeg = 54f
+                out.legRUpperDeg = -48f
+                out.legRLowerDeg = 55f
+                out.armLUpperDeg = -8f
+                out.armLLowerDeg = 0f
+                out.armRUpperDeg = 8f
+                out.armRLowerDeg = 0f
                 out.eyeExpr = CompanionEyeExpr.SLEEP
                 out.zzzAlpha = 0.72f + 0.25f * sin(totalElapsedSec * 1.6f)
                 out.zzzPhase = (totalElapsedSec * 0.45f) % 1.0f
@@ -669,18 +682,19 @@ class CompanionRigAnimator {
             }
 
             CompanionState.DRAG -> {
-                out.rootRotDeg = dragSwingDeg
-                out.torsoRotDeg = dragSwingDeg * 0.35f
-                out.headRotDeg = -dragSwingDeg * 0.30f
+                val clampedTilt = dragSwingDeg.coerceIn(-DRAG_MAX_ROOT_TILT_DEG, DRAG_MAX_ROOT_TILT_DEG)
+                out.rootRotDeg = clampedTilt
+                out.torsoRotDeg = clampedTilt * 0.35f
+                out.headRotDeg = -clampedTilt * 0.30f
                 val dangle = sin(totalElapsedSec * 8.5f) * 9f
-                out.legLUpperDeg = -14f + dragSwingDeg * 0.45f + dangle
+                out.legLUpperDeg = -14f + clampedTilt * 0.45f + dangle
                 out.legLLowerDeg = 16f
-                out.legRUpperDeg = 14f + dragSwingDeg * 0.45f - dangle
+                out.legRUpperDeg = 14f + clampedTilt * 0.45f - dangle
                 out.legRLowerDeg = 12f
-                out.armLUpperDeg = -46f + dragSwingDeg * 0.3f
-                out.armLLowerDeg = -18f
-                out.armRUpperDeg = 46f + dragSwingDeg * 0.3f
-                out.armRLowerDeg = 18f
+                out.armLUpperDeg = -42f + clampedTilt * 0.3f
+                out.armLLowerDeg = 0f
+                out.armRUpperDeg = 42f + clampedTilt * 0.3f
+                out.armRLowerDeg = 0f
             }
 
             CompanionState.FALL -> {
@@ -689,18 +703,18 @@ class CompanionRigAnimator {
                 out.headRotDeg = -8f * facing
                 out.scaleX = 0.94f
                 out.scaleY = 1.06f
-                out.armLUpperDeg = -62f - fallFactor * 18f
-                out.armLLowerDeg = -16f
-                out.armRUpperDeg = 62f + fallFactor * 18f
-                out.armRLowerDeg = 16f
-                out.legLUpperDeg = 18f * facing
-                out.legLLowerDeg = -28f * facing
-                out.legRUpperDeg = -12f * facing
-                out.legRLowerDeg = -22f * facing
+                out.armLUpperDeg = -58f - fallFactor * 14f
+                out.armLLowerDeg = 0f
+                out.armRUpperDeg = 58f + fallFactor * 14f
+                out.armRLowerDeg = 0f
+                out.legLUpperDeg = -16f
+                out.legLLowerDeg = 22f
+                out.legRUpperDeg = 12f
+                out.legRLowerDeg = 18f
             }
 
             CompanionState.TAP_REACT -> {
-                // Playful mini-hop + wink + left cyborg arm wave!
+                // Playful mini-hop + wink + left cyborg arm raised cleanly upward (-105°..-115° wave)
                 val hopCurve = sin(tapProg * PI.toFloat()).coerceAtLeast(0f)
                 val waveSin = sin(tapProg * TWO_PI * 2.5f)
                 out.rootOffsetY = -hopCurve * 0.14f
@@ -708,13 +722,15 @@ class CompanionRigAnimator {
                 out.scaleY = 1.0f + hopCurve * 0.06f
                 out.headRotDeg = -8f * facing + waveSin * 4f
                 out.torsoRotDeg = -4f * facing
-                // Left Cyborg Arm raised & waving cheerfully
-                out.armLUpperDeg = -124f + waveSin * 18f
-                out.armLLowerDeg = -26f + waveSin * 22f
-                out.armRUpperDeg = 18f
-                out.armRLowerDeg = -12f
-                out.legLUpperDeg = -8f * hopCurve
-                out.legRUpperDeg = 8f * hopCurve
+                // Left Cyborg Arm raised & waving cleanly upward in [-115°, -105°]
+                out.armLUpperDeg = -110f + waveSin * 5f
+                out.armLLowerDeg = 0f
+                out.armRUpperDeg = 10f - hopCurve * 6f
+                out.armRLowerDeg = 0f
+                out.legLUpperDeg = -6f * hopCurve
+                out.legLLowerDeg = 10f * hopCurve
+                out.legRUpperDeg = 6f * hopCurve
+                out.legRLowerDeg = 10f * hopCurve
                 out.eyeExpr = CompanionEyeExpr.WINK
                 out.propAlpha = hopCurve.coerceIn(0f, 1f)
             }

@@ -204,7 +204,16 @@ class Track1RigSpec(
     val exprEyesUv: Array<FloatArray?>,
     val exprMouthUv: Array<FloatArray?>,
     val exprPropUv: Array<FloatArray?>,
-    val parseWarnings: List<String>
+    val parseWarnings: List<String>,
+    val boneDefaultAspectRatio: FloatArray = FloatArray(bones.size) { idx ->
+        RigAtlasLoader.computeUvAspectRatio(boneDefaultUv[idx])
+    },
+    val exprMouthAspectRatio: FloatArray = FloatArray(Track1ExpressionIndex.EXPR_COUNT) { idx ->
+        RigAtlasLoader.computeUvAspectRatio(exprMouthUv.getOrNull(idx))
+    },
+    val exprPropAspectRatio: FloatArray = FloatArray(Track1ExpressionIndex.EXPR_COUNT) { idx ->
+        RigAtlasLoader.computeUvAspectRatio(exprPropUv.getOrNull(idx))
+    }
 )
 
 /**
@@ -1168,6 +1177,16 @@ object RigAtlasLoader {
             }
         }
 
+        val boneDefaultAspectRatio = FloatArray(bones.size) { idx ->
+            computeUvAspectRatio(boneDefaultUv[idx])
+        }
+        val exprMouthAspectRatio = FloatArray(Track1ExpressionIndex.EXPR_COUNT) { idx ->
+            computeUvAspectRatio(exprMouthUv[idx])
+        }
+        val exprPropAspectRatio = FloatArray(Track1ExpressionIndex.EXPR_COUNT) { idx ->
+            computeUvAspectRatio(exprPropUv[idx])
+        }
+
         return Track1RigSpec(
             schemaVersion = schemaVersion,
             bones = bones,
@@ -1182,8 +1201,23 @@ object RigAtlasLoader {
             exprEyesUv = exprEyesUv,
             exprMouthUv = exprMouthUv,
             exprPropUv = exprPropUv,
-            parseWarnings = warnings
+            parseWarnings = warnings,
+            boneDefaultAspectRatio = boneDefaultAspectRatio,
+            exprMouthAspectRatio = exprMouthAspectRatio,
+            exprPropAspectRatio = exprPropAspectRatio
         )
+    }
+
+    /**
+     * Computes `uvWidth / uvHeight` once during manifest parse so the render thread stays Zero-GC.
+     */
+    fun computeUvAspectRatio(uv: FloatArray?): Float {
+        if (uv == null || uv.size < 4) return 0f
+        val uvW = uv[2] - uv[0]
+        val uvH = uv[3] - uv[1]
+        if (!uvW.isFinite() || !uvH.isFinite() || uvW <= 0f || uvH <= 0f) return 0f
+        val ratio = uvW / uvH
+        return if (ratio.isFinite() && ratio > 0f) ratio else 0f
     }
 
     private fun parseDrawOrderArray(

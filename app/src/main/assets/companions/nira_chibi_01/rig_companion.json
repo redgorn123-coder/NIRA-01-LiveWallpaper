@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.0.0",
+  "schemaVersion": "1.1.0",
   "companionId": "nira_chibi_01",
   "displayName": {
     "en": "NIRA 01 Chibi",
@@ -16,7 +16,7 @@
     "previewSize": 512,
     "premultipliedAlpha": false,
     "trueAlphaDefringePx": 1,
-    "atlasSha256": "aabbcac8283290ea2dd6bc847e927a5a28376190723195e1b135b6babd03ac51",
+    "atlasSha256": "4bdf009fa36ebcb18018fb0851353f70d2e96af8d28ef826ba9f60dd366833e4",
     "previewSha256": "5c38ed9df7180217fe76b8f5a9f4359d461a8af5d645ab5513a412562273727b"
   },
   "physicalScale": {
@@ -76,12 +76,13 @@
       "Thigh_L",
       "Calf_L",
       "Shoe_L",
-      "Arm_L",
-      "Pelvis",
-      "Torso",
       "Thigh_R",
       "Calf_R",
       "Boot_R",
+      "Arm_L",
+      "Pelvis",
+      "Torso",
+      "Arm_R",
       "Head",
       "Blush",
       "Eyes",
@@ -90,7 +91,6 @@
       "Hair_Bangs",
       "Hair_Side_R",
       "Cyber_Horns",
-      "Arm_R",
       "Prop_Overlay"
     ],
     "facingLeft": [
@@ -98,12 +98,13 @@
       "Thigh_R",
       "Calf_R",
       "Boot_R",
-      "Arm_R",
-      "Pelvis",
-      "Torso",
       "Thigh_L",
       "Calf_L",
       "Shoe_L",
+      "Arm_R",
+      "Pelvis",
+      "Torso",
+      "Arm_L",
       "Head",
       "Blush",
       "Eyes",
@@ -112,7 +113,6 @@
       "Hair_Bangs",
       "Hair_Side_L",
       "Cyber_Horns",
-      "Arm_L",
       "Prop_Overlay"
     ]
   },
@@ -132,23 +132,22 @@
         0.0,
         0.0
       ],
-      "partId": null,
-      "notes": "World anchor at feet center (posX, posY, 30mm scale, Squash/Stretch, BodyTilt)"
+      "partId": null
     },
     {
       "id": "Pelvis",
       "parent": "Root",
       "localPos": [
         0.0,
-        0.34
+        0.332
       ],
       "pivot": [
         0.5,
         0.5
       ],
       "size": [
-        0.24,
-        0.13
+        0.2039,
+        0.132
       ],
       "partId": "pelvis_shorts"
     },
@@ -156,34 +155,33 @@
       "id": "Thigh_R",
       "parent": "Pelvis",
       "localPos": [
-        -0.06,
-        -0.04
+        -0.052,
+        -0.012
       ],
       "pivot": [
-        0.5,
-        0.12
+        0.52,
+        0.14
       ],
       "size": [
-        0.11,
-        0.18
+        0.0908,
+        0.158
       ],
-      "partId": "leg_r_cyborg_thigh",
-      "notes": "Right cyborg leg (asymmetric)"
+      "partId": "leg_r_cyborg_thigh"
     },
     {
       "id": "Calf_R",
       "parent": "Thigh_R",
       "localPos": [
-        0.0,
-        -0.14
+        0.002,
+        -0.106
       ],
       "pivot": [
         0.5,
-        0.14
+        0.18
       ],
       "size": [
-        0.09,
-        0.14
+        0.0661,
+        0.168
       ],
       "partId": "leg_r_cyborg_calf"
     },
@@ -191,16 +189,16 @@
       "id": "Boot_R",
       "parent": "Calf_R",
       "localPos": [
-        0.005,
-        -0.11
+        0.006,
+        -0.116
       ],
       "pivot": [
-        0.42,
+        0.4,
         0.22
       ],
       "size": [
-        0.1,
-        0.09
+        0.0849,
+        0.115
       ],
       "partId": "leg_r_cyborg_boot"
     },
@@ -208,34 +206,33 @@
       "id": "Thigh_L",
       "parent": "Pelvis",
       "localPos": [
-        0.06,
-        -0.04
+        0.054,
+        -0.012
       ],
       "pivot": [
-        0.5,
-        0.12
+        0.48,
+        0.14
       ],
       "size": [
-        0.1,
-        0.17
+        0.0966,
+        0.155
       ],
-      "partId": "leg_l_human_thigh",
-      "notes": "Left human leg (asymmetric)"
+      "partId": "leg_l_human_thigh"
     },
     {
       "id": "Calf_L",
       "parent": "Thigh_L",
       "localPos": [
-        0.0,
-        -0.14
+        -0.002,
+        -0.102
       ],
       "pivot": [
         0.5,
-        0.14
+        0.18
       ],
       "size": [
-        0.08,
-        0.13
+        0.0668,
+        0.165
       ],
       "partId": "leg_l_human_calf"
     },
@@ -243,16 +240,16 @@
       "id": "Shoe_L",
       "parent": "Calf_L",
       "localPos": [
-        0.005,
-        -0.11
+        0.004,
+        -0.12
       ],
       "pivot": [
-        0.42,
-        0.25
+        0.36,
+        0.2
       ],
       "size": [
-        0.1,
-        0.08
+        0.103,
+        0.108
       ],
       "partId": "leg_l_human_shoe"
     },
@@ -261,15 +258,15 @@
       "parent": "Pelvis",
       "localPos": [
         0.0,
-        0.07
+        0.042
       ],
       "pivot": [
         0.5,
         0.88
       ],
       "size": [
-        0.24,
-        0.22
+        0.1853,
+        0.232
       ],
       "partId": "torso_nira01"
     },
@@ -277,52 +274,50 @@
       "id": "Arm_R",
       "parent": "Torso",
       "localPos": [
-        -0.1,
-        0.16
+        -0.068,
+        0.162
       ],
       "pivot": [
-        0.35,
-        0.12
+        0.74,
+        0.09
       ],
       "size": [
-        0.12,
-        0.22
+        0.0892,
+        0.238
       ],
-      "partId": "arm_r_black_sleeve",
-      "notes": "Right human arm with fitted long black off-shoulder sleeve & fingerless glove"
+      "partId": "arm_r_black_sleeve"
     },
     {
       "id": "Arm_L",
       "parent": "Torso",
       "localPos": [
-        0.1,
-        0.16
+        0.068,
+        0.162
       ],
       "pivot": [
-        0.68,
-        0.12
+        0.24,
+        0.09
       ],
       "size": [
-        0.13,
-        0.23
+        0.0902,
+        0.242
       ],
-      "partId": "arm_l_cyborg",
-      "notes": "Single left cyborg mechanical arm (waves on TAP_REACT)"
+      "partId": "arm_l_cyborg"
     },
     {
       "id": "Head",
       "parent": "Torso",
       "localPos": [
         0.0,
-        0.2
+        0.188
       ],
       "pivot": [
         0.5,
-        0.88
+        0.9
       ],
       "size": [
-        0.36,
-        0.34
+        0.2893,
+        0.355
       ],
       "partId": "head_base"
     },
@@ -331,15 +326,15 @@
       "parent": "Head",
       "localPos": [
         0.0,
-        0.18
+        0.258
       ],
       "pivot": [
         0.5,
-        0.18
+        0.16
       ],
       "size": [
-        0.46,
-        0.56
+        0.4326,
+        0.58
       ],
       "partId": "hair_back",
       "springBone": true
@@ -349,15 +344,15 @@
       "parent": "Head",
       "localPos": [
         0.0,
-        0.12
+        0.112
       ],
       "pivot": [
         0.5,
         0.5
       ],
       "size": [
-        0.26,
-        0.1
+        0.217,
+        0.066
       ],
       "partId": "face_blush"
     },
@@ -366,15 +361,15 @@
       "parent": "Head",
       "localPos": [
         0.0,
-        0.15
+        0.152
       ],
       "pivot": [
         0.5,
         0.5
       ],
       "size": [
-        0.28,
-        0.12
+        0.2346,
+        0.094
       ],
       "partId": "eyes_open",
       "swappableSlot": "eyes"
@@ -384,15 +379,15 @@
       "parent": "Head",
       "localPos": [
         0.0,
-        0.08
+        0.072
       ],
       "pivot": [
         0.5,
         0.5
       ],
       "size": [
-        0.08,
-        0.05
+        0.0756,
+        0.031
       ],
       "partId": "mouth_smile",
       "swappableSlot": "mouth"
@@ -402,15 +397,15 @@
       "parent": "Head",
       "localPos": [
         0.0,
-        0.23
+        0.272
       ],
       "pivot": [
         0.5,
         0.2
       ],
       "size": [
-        0.38,
-        0.3
+        0.3536,
+        0.328
       ],
       "partId": "hair_bangs"
     },
@@ -418,16 +413,16 @@
       "id": "Hair_Side_L",
       "parent": "Head",
       "localPos": [
-        -0.15,
-        0.22
+        -0.132,
+        0.254
       ],
       "pivot": [
-        0.5,
+        0.55,
         0.1
       ],
       "size": [
-        0.11,
-        0.32
+        0.0997,
+        0.35
       ],
       "partId": "hair_side_l",
       "springBone": true
@@ -436,16 +431,16 @@
       "id": "Hair_Side_R",
       "parent": "Head",
       "localPos": [
-        0.15,
-        0.22
+        0.132,
+        0.254
       ],
       "pivot": [
-        0.5,
+        0.45,
         0.1
       ],
       "size": [
-        0.11,
-        0.32
+        0.1007,
+        0.35
       ],
       "partId": "hair_side_r",
       "springBone": true
@@ -455,14 +450,14 @@
       "parent": "Head",
       "localPos": [
         0.0,
-        0.32
+        0.256
       ],
       "pivot": [
         0.5,
         0.85
       ],
       "size": [
-        0.32,
+        0.2273,
         0.17
       ],
       "partId": "cyber_horns"
@@ -472,15 +467,15 @@
       "parent": "Head",
       "localPos": [
         0.22,
-        0.34
+        0.35
       ],
       "pivot": [
         0.5,
         0.5
       ],
       "size": [
-        0.18,
-        0.18
+        0.1508,
+        0.155
       ],
       "partId": "prop_zzz",
       "swappableSlot": "prop",
@@ -488,19 +483,19 @@
     }
   ],
   "partsUv": {
-    "_calibrationNote": "Pixel-tight calibrated normalized UV [u0, v0, u1, v1] (+bilinear pad) verified on 2000x2000 True-Alpha parts_atlas.webp.",
+    "_calibrationNote": "V2 production-verified 1:1 native-AR pixel-tight UVs (+4px pad) from 2000x2000 True-Alpha parts_atlas.webp (true thigh splits, clean torso armholes, clean neck, outward-hanging arms, seated horns, 0 overlaps).",
     "head_base": {
       "uv": [
         0.06641,
         0.13281,
         0.19531,
-        0.29834
+        0.29102
       ],
       "px": [
         133,
         266,
         391,
-        597
+        582
       ],
       "row": 1,
       "col": 1
@@ -701,13 +696,13 @@
       "uv": [
         0.0918,
         0.56348,
-        0.21582,
+        0.21191,
         0.71387
       ],
       "px": [
         184,
         1127,
-        432,
+        424,
         1428
       ],
       "row": 3,
@@ -731,48 +726,48 @@
     },
     "arm_l_cyborg": {
       "uv": [
-        0.52637,
-        0.57666,
-        0.604,
-        0.72021
+        0.54736,
+        0.57031,
+        0.60449,
+        0.72363
       ],
       "px": [
-        1053,
-        1153,
-        1208,
-        1440
+        1095,
+        1141,
+        1209,
+        1447
       ],
       "row": 3,
       "col": 3
     },
     "arm_r_black_sleeve": {
       "uv": [
-        0.85645,
-        0.5791,
-        0.93115,
-        0.7207
+        0.86084,
+        0.57275,
+        0.91699,
+        0.72266
       ],
       "px": [
-        1713,
-        1158,
-        1862,
-        1441
+        1722,
+        1146,
+        1834,
+        1445
       ],
       "row": 3,
       "col": 4
     },
     "leg_r_cyborg_thigh": {
       "uv": [
-        0.0791,
-        0.7959,
-        0.14258,
-        0.95459
+        0.08545,
+        0.80566,
+        0.13623,
+        0.89404
       ],
       "px": [
-        158,
-        1592,
-        285,
-        1909
+        171,
+        1611,
+        272,
+        1788
       ],
       "row": 4,
       "col": 1
@@ -812,15 +807,15 @@
     "leg_l_human_thigh": {
       "uv": [
         0.40625,
-        0.80176,
+        0.80859,
         0.45801,
-        0.93262
+        0.8916
       ],
       "px": [
         812,
-        1604,
+        1617,
         916,
-        1865
+        1783
       ],
       "row": 4,
       "col": 4
