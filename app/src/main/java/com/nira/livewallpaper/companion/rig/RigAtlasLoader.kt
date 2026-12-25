@@ -10,11 +10,13 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import com.nira.livewallpaper.PatchAssetResolver
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.Locale
 
 /**
- * Per-part quad geometry and normalized atlas UV coordinates.
+ * Per-part quad geometry and normalized atlas UV coordinates (legacy 16-part layout).
  */
 data class RigPartQuadSpec(
     val partIndex: Int,
@@ -31,7 +33,183 @@ data class RigPartQuadSpec(
 )
 
 /**
- * Parsed companion rig manifest (`rig_companion.json`) with 16 canonical parts and 4 eye expression UVs.
+ * Pre-mapped Track-1 bone role constants for strictly Zero-GC render-thread matrix evaluation.
+ */
+object Track1BoneRole {
+    const val ROLE_ROOT = 0
+    const val ROLE_PELVIS = 1
+    const val ROLE_TORSO = 2
+    const val ROLE_HEAD = 3
+    const val ROLE_HAIR_BACK = 4
+    const val ROLE_HAIR_BANGS = 5
+    const val ROLE_HAIR_SIDE_L = 6
+    const val ROLE_HAIR_SIDE_R = 7
+    const val ROLE_ARM_L = 8
+    const val ROLE_ARM_R = 9
+    const val ROLE_THIGH_L = 10
+    const val ROLE_CALF_L = 11
+    const val ROLE_SHOE_L = 12
+    const val ROLE_THIGH_R = 13
+    const val ROLE_CALF_R = 14
+    const val ROLE_BOOT_R = 15
+    const val ROLE_EYES = 16
+    const val ROLE_MOUTH = 17
+    const val ROLE_BLUSH = 18
+    const val ROLE_CYBER_HORNS = 19
+    const val ROLE_PROP_OVERLAY = 20
+    const val ROLE_GENERIC = 21
+
+    fun resolveRole(boneId: String): Int = when (boneId) {
+        "Root" -> ROLE_ROOT
+        "Pelvis" -> ROLE_PELVIS
+        "Torso" -> ROLE_TORSO
+        "Head" -> ROLE_HEAD
+        "Hair_Back" -> ROLE_HAIR_BACK
+        "Hair_Bangs" -> ROLE_HAIR_BANGS
+        "Hair_Side_L" -> ROLE_HAIR_SIDE_L
+        "Hair_Side_R" -> ROLE_HAIR_SIDE_R
+        "Arm_L" -> ROLE_ARM_L
+        "Arm_R" -> ROLE_ARM_R
+        "Thigh_L" -> ROLE_THIGH_L
+        "Calf_L" -> ROLE_CALF_L
+        "Shoe_L" -> ROLE_SHOE_L
+        "Thigh_R" -> ROLE_THIGH_R
+        "Calf_R" -> ROLE_CALF_R
+        "Boot_R" -> ROLE_BOOT_R
+        "Eyes" -> ROLE_EYES
+        "Mouth" -> ROLE_MOUTH
+        "Blush" -> ROLE_BLUSH
+        "Cyber_Horns" -> ROLE_CYBER_HORNS
+        "Prop_Overlay" -> ROLE_PROP_OVERLAY
+        else -> ROLE_GENERIC
+    }
+}
+
+/**
+ * Pre-mapped swappable slot types for Track-1 expression overrides (`eyes`, `mouth`, `prop`).
+ */
+object Track1SlotType {
+    const val SLOT_NONE = 0
+    const val SLOT_EYES = 1
+    const val SLOT_MOUTH = 2
+    const val SLOT_PROP = 3
+
+    fun fromName(raw: String?): Int = when (raw?.trim()?.lowercase(Locale.US)) {
+        "eyes" -> SLOT_EYES
+        "mouth" -> SLOT_MOUTH
+        "prop" -> SLOT_PROP
+        else -> SLOT_NONE
+    }
+}
+
+/**
+ * Pre-mapped expression slot indices matching Track-1 `rig_companion.json` `expressions`.
+ */
+object Track1ExpressionIndex {
+    const val EXPR_IDLE = 0
+    const val EXPR_BLINK = 1
+    const val EXPR_WALK = 2
+    const val EXPR_SIT = 3
+    const val EXPR_SLEEP = 4
+    const val EXPR_DRAG = 5
+    const val EXPR_FALL = 6
+    const val EXPR_TAP_REACT = 7
+    const val EXPR_COUNT = 8
+
+    fun keyForIndex(idx: Int): String = when (idx) {
+        EXPR_IDLE -> "IDLE"
+        EXPR_BLINK -> "BLINK"
+        EXPR_WALK -> "WALK"
+        EXPR_SIT -> "SIT"
+        EXPR_SLEEP -> "SLEEP"
+        EXPR_DRAG -> "DRAG"
+        EXPR_FALL -> "FALL"
+        EXPR_TAP_REACT -> "TAP_REACT"
+        else -> "IDLE"
+    }
+
+    fun fromState(state: CompanionState, isBlinking: Boolean): Int {
+        if (isBlinking && state != CompanionState.SLEEP && state != CompanionState.TAP_REACT) {
+            return EXPR_BLINK
+        }
+        return when (state) {
+            CompanionState.IDLE -> EXPR_IDLE
+            CompanionState.WALK -> EXPR_WALK
+            CompanionState.SIT -> EXPR_SIT
+            CompanionState.SLEEP -> EXPR_SLEEP
+            CompanionState.DRAG -> EXPR_DRAG
+            CompanionState.FALL -> EXPR_FALL
+            CompanionState.TAP_REACT -> EXPR_TAP_REACT
+        }
+    }
+}
+
+/**
+ * Single bone definition parsed from Track-1 `rig_companion.json` (`bones[]`).
+ */
+data class RigBoneSpec(
+    val id: String,
+    val index: Int,
+    val parentId: String?,
+    val parentIndex: Int,
+    val localPosX: Float,
+    val localPosY: Float,
+    val pivotX: Float,
+    val pivotY: Float,
+    val widthNorm: Float,
+    val heightNorm: Float,
+    val partId: String?,
+    val springBone: Boolean,
+    val swappableSlot: String?,
+    val slotType: Int,
+    val visibleByDefault: Boolean,
+    val role: Int
+)
+
+/**
+ * Spring bone physics tuning parsed from Track-1 `rig_companion.json` (`springBones[]`).
+ */
+data class RigSpringBoneSpec(
+    val boneId: String,
+    val stiffness: Float,
+    val damping: Float,
+    val maxAngleDeg: Float,
+    val gravityBias: Float
+)
+
+/**
+ * Expression slot mapping parsed from Track-1 `rig_companion.json` (`expressions.*`).
+ */
+data class RigExpressionSpec(
+    val eyesPartId: String?,
+    val mouthPartId: String?,
+    val propPartId: String?
+)
+
+/**
+ * Complete parsed Track-1 hierarchical cutout rig manifest (bones, partsUv, springBones,
+ * facing draw orders, and expression slot tables) with Zero-GC pre-indexed render arrays.
+ */
+class Track1RigSpec(
+    val schemaVersion: String,
+    val bones: Array<RigBoneSpec>,
+    val evalOrder: IntArray,
+    val boneIndexById: Map<String, Int>,
+    val boneDefaultUv: Array<FloatArray?>,
+    val partsUv: Map<String, FloatArray>,
+    val springBones: Map<String, RigSpringBoneSpec>,
+    val drawOrderFacingRight: IntArray,
+    val drawOrderFacingLeft: IntArray,
+    val expressions: Map<String, RigExpressionSpec>,
+    val exprEyesUv: Array<FloatArray?>,
+    val exprMouthUv: Array<FloatArray?>,
+    val exprPropUv: Array<FloatArray?>,
+    val parseWarnings: List<String>
+)
+
+/**
+ * Parsed companion rig manifest (`rig_companion.json`) supporting both Track-1 hierarchical rigs
+ * and the 16-part programmatic fallback layout.
  */
 class CompanionRigManifest(
     val companionId: String,
@@ -41,13 +219,23 @@ class CompanionRigManifest(
     val eyeUvOpen: FloatArray,
     val eyeUvBlink: FloatArray,
     val eyeUvWink: FloatArray,
-    val eyeUvSleep: FloatArray
+    val eyeUvSleep: FloatArray,
+    val displayNameTh: String = displayName,
+    val track1Rig: Track1RigSpec? = null
 ) {
     fun resolveEyeUv(eyeExpr: Int): FloatArray = when (eyeExpr) {
         CompanionEyeExpr.BLINK -> eyeUvBlink
         CompanionEyeExpr.WINK -> eyeUvWink
         CompanionEyeExpr.SLEEP -> eyeUvSleep
         else -> eyeUvOpen
+    }
+
+    fun resolveLocalizedDisplayName(languageCode: String): String {
+        return if (languageCode.equals("th", ignoreCase = true) && displayNameTh.isNotBlank()) {
+            displayNameTh
+        } else {
+            displayName
+        }
     }
 }
 
@@ -57,24 +245,29 @@ class CompanionRigManifest(
 data class LoadedCompanionBundle(
     val manifest: CompanionRigManifest,
     val atlasBitmap: Bitmap,
-    val usedExternalAtlas: Boolean
+    val usedExternalAtlas: Boolean,
+    val usedBundledAtlas: Boolean = false
 )
 
 /**
  * Secure Companion Rig Manifest & Atlas Loader (Queue 5B • V3.6.1 / VC 32).
  *
- * Security & Memory Contract:
+ * Asset Precedence & Memory Contract:
+ * 1. Vault Override (`nira_vault/companions/<companionId>/`) — highest priority, strictly confined.
+ * 2. Bundled Production Assets (`app/src/main/assets/companions/<companionId>/`) — Track-1 True-Alpha WebP & JSON.
+ * 3. Built-in programmatic vector fallback — guaranteed zero-crash safety net.
+ *
+ * Security Contract:
  * - Strict canonical path confinement under `nira_vault/companions/<companionId>/`.
  * - Strict ID validation (`^[a-z0-9][a-z0-9_-]{0,47}$`) and extension allowlist
  *   (`.webp`, `.png`, `.json` ONLY — rejects `..`, `.dex`, `.so`, `.apk`, symlinks, oversized files).
- * - Built-in programmatic vector fallback atlas + default `nira_chibi_01` rig manifest so NIRA 01 Chibi
- *   renders cleanly right away before any external `parts_atlas.webp` is added.
  * - UI preview loader reads ONLY lightweight `preview.webp` (downsampled) or generates a lightweight
  *   160px portrait preview — never loads the full rig atlas into UI memory.
  */
 object RigAtlasLoader {
     const val BUILTIN_COMPANION_ID = "nira_chibi_01"
     const val BUILTIN_DISPLAY_NAME = "NIRA 01 Chibi"
+    const val ASSETS_COMPANIONS_DIR = "companions"
     const val FILE_RIG_MANIFEST = "rig_companion.json"
     const val FILE_PARTS_ATLAS_WEBP = "parts_atlas.webp"
     const val FILE_PARTS_ATLAS_PNG = "parts_atlas.png"
@@ -83,7 +276,9 @@ object RigAtlasLoader {
 
     const val MAX_MANIFEST_BYTES = 256L * 1024L
     const val MAX_ATLAS_BYTES = 8L * 1024L * 1024L
+    const val MAX_TRACK1_BONES = 32
     private const val FALLBACK_ATLAS_SIZE = 512
+    private const val MAX_ATLAS_DECODE_DIM_PX = 2048
 
     private val COMPANION_ID_REGEX = Regex("^[a-z0-9][a-z0-9_-]{0,47}$")
     private val ALLOWED_EXTENSIONS = setOf(".webp", ".png", ".json")
@@ -103,13 +298,43 @@ object RigAtlasLoader {
         if (trimmed.contains("..") || trimmed.contains('/') || trimmed.contains('\\') || trimmed.indexOf('\u0000') >= 0) {
             return false
         }
-        val lower = trimmed.lowercase()
+        val lower = trimmed.lowercase(Locale.US)
         for (ext in ALLOWED_EXTENSIONS) {
             if (lower.endsWith(ext) && lower.length > ext.length) {
                 return true
             }
         }
         return false
+    }
+
+    fun buildBundledAssetPath(companionId: String, fileName: String): String? {
+        if (!isValidCompanionId(companionId) || !isAllowedAssetFileName(fileName)) return null
+        return "$ASSETS_COMPANIONS_DIR/${companionId.trim()}/${fileName.trim()}"
+    }
+
+    fun hasBundledAsset(context: Context, companionId: String, fileName: String): Boolean {
+        val assetPath = buildBundledAssetPath(companionId, fileName) ?: return false
+        return try {
+            context.assets.open(assetPath).use { true }
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    fun readBundledManifestJson(context: Context, companionId: String): String? {
+        val assetPath = buildBundledAssetPath(companionId, FILE_RIG_MANIFEST) ?: return null
+        return try {
+            context.assets.open(assetPath).use { input ->
+                val bytes = input.readBytes()
+                if (bytes.isEmpty() || bytes.size.toLong() > MAX_MANIFEST_BYTES) {
+                    null
+                } else {
+                    String(bytes, Charsets.UTF_8)
+                }
+            }
+        } catch (_: Throwable) {
+            null
+        }
     }
 
     /**
@@ -151,8 +376,36 @@ object RigAtlasLoader {
         if (rawJson.isNullOrBlank()) return base
         return try {
             val root = JSONObject(rawJson)
-            val parsedId = root.optString("id", fallbackId).trim().takeIf { isValidCompanionId(it) } ?: fallbackId
-            val displayName = root.optString("displayName", base.displayName).trim().ifEmpty { base.displayName }.take(40)
+            val rawCompId = root.optString("companionId", "").trim()
+                .ifEmpty { root.optString("id", fallbackId).trim() }
+            val parsedId = rawCompId.takeIf { isValidCompanionId(it) } ?: fallbackId
+
+            val displayPair = parseLocalizedDisplayName(root, base.displayName)
+            val displayEn = displayPair.first
+            val displayTh = displayPair.second
+            val resolvedBuiltIn = isBuiltIn || parsedId == BUILTIN_COMPANION_ID || root.optBoolean("builtIn", false)
+
+            // Track-1 hierarchical schema (`bones` + `partsUv`)
+            if (root.has("bones") && root.has("partsUv")) {
+                val track1 = parseTrack1RigSpec(root)
+                val openUv = track1.partsUv["eyes_open"] ?: base.eyeUvOpen
+                val closedUv = track1.partsUv["eyes_closed"] ?: base.eyeUvBlink
+                val winkUv = track1.partsUv["eyes_wink"] ?: base.eyeUvWink
+                return CompanionRigManifest(
+                    companionId = parsedId,
+                    displayName = displayEn,
+                    isBuiltIn = resolvedBuiltIn,
+                    parts = base.parts,
+                    eyeUvOpen = openUv,
+                    eyeUvBlink = closedUv,
+                    eyeUvWink = winkUv,
+                    eyeUvSleep = closedUv,
+                    displayNameTh = displayTh,
+                    track1Rig = track1
+                )
+            }
+
+            // Legacy 16-part flat schema (`parts` + `eyes`)
             val partsCopy = Array(CompanionRigParts.PART_COUNT) { idx -> base.parts[idx] }
             val partsObj = root.optJSONObject("parts")
             if (partsObj != null) {
@@ -183,19 +436,24 @@ object RigAtlasLoader {
 
             CompanionRigManifest(
                 companionId = parsedId,
-                displayName = displayName,
-                isBuiltIn = isBuiltIn || parsedId == BUILTIN_COMPANION_ID,
+                displayName = displayEn,
+                isBuiltIn = resolvedBuiltIn,
                 parts = partsCopy,
                 eyeUvOpen = openUv,
                 eyeUvBlink = blinkUv,
                 eyeUvWink = winkUv,
-                eyeUvSleep = sleepUv
+                eyeUvSleep = sleepUv,
+                displayNameTh = displayTh,
+                track1Rig = null
             )
         } catch (_: Throwable) {
             base
         }
     }
 
+    /**
+     * Loads a companion manifest from Vault only (pure-JVM testable).
+     */
     fun loadManifestFromVault(vaultRoot: File, companionId: String): CompanionRigManifest {
         val safeId = if (isValidCompanionId(companionId)) companionId.trim() else BUILTIN_COMPANION_ID
         val isBuiltIn = safeId == BUILTIN_COMPANION_ID
@@ -213,45 +471,104 @@ object RigAtlasLoader {
         return defaultNiraChibiManifest(companionId = safeId, isBuiltIn = isBuiltIn)
     }
 
+    /**
+     * Loads a companion manifest with strict precedence:
+     * 1. Vault override (`nira_vault/companions/<id>/rig_companion.json`)
+     * 2. Bundled asset (`assets/companions/<id>/rig_companion.json`)
+     * 3. Programmatic default fallback
+     */
+    fun loadManifest(context: Context, companionId: String): CompanionRigManifest {
+        val vaultRoot = PatchAssetResolver.getVaultRootDir(context)
+        val safeId = if (isValidCompanionId(companionId)) companionId.trim() else BUILTIN_COMPANION_ID
+        val isBuiltIn = safeId == BUILTIN_COMPANION_ID
+
+        val vaultManifestFile = resolveConfinedCompanionFile(vaultRoot, safeId, FILE_RIG_MANIFEST, MAX_MANIFEST_BYTES)
+        if (vaultManifestFile != null) {
+            val rawVault = try {
+                vaultManifestFile.readText(Charsets.UTF_8)
+            } catch (_: Throwable) {
+                null
+            }
+            if (!rawVault.isNullOrBlank()) {
+                return parseManifestFromJsonString(rawVault, safeId, isBuiltIn)
+            }
+        }
+
+        val bundledRaw = readBundledManifestJson(context, safeId)
+        if (!bundledRaw.isNullOrBlank()) {
+            return parseManifestFromJsonString(bundledRaw, safeId, isBuiltIn)
+        }
+
+        return defaultNiraChibiManifest(companionId = safeId, isBuiltIn = isBuiltIn)
+    }
+
     fun loadCompanionBundle(context: Context, companionId: String): LoadedCompanionBundle {
         val vaultRoot = PatchAssetResolver.getVaultRootDir(context)
         val safeId = if (isValidCompanionId(companionId)) companionId.trim() else BUILTIN_COMPANION_ID
-        val manifest = loadManifestFromVault(vaultRoot, safeId)
+        val manifest = loadManifest(context, safeId)
 
-        val atlasFile = resolveConfinedCompanionFile(vaultRoot, safeId, FILE_PARTS_ATLAS_WEBP, MAX_ATLAS_BYTES)
+        // Tier 1: Vault Override (`nira_vault/companions/<id>/parts_atlas.webp|.png`)
+        val vaultAtlasFile = resolveConfinedCompanionFile(vaultRoot, safeId, FILE_PARTS_ATLAS_WEBP, MAX_ATLAS_BYTES)
             ?: resolveConfinedCompanionFile(vaultRoot, safeId, FILE_PARTS_ATLAS_PNG, MAX_ATLAS_BYTES)
-        if (atlasFile != null) {
-            val decoded = decodeSafeBitmap(atlasFile, maxDimPx = 1024)
+        if (vaultAtlasFile != null) {
+            val decoded = decodeSafeBitmap(vaultAtlasFile, maxDimPx = MAX_ATLAS_DECODE_DIM_PX)
             if (decoded != null) {
                 return LoadedCompanionBundle(
                     manifest = manifest,
                     atlasBitmap = decoded,
-                    usedExternalAtlas = true
+                    usedExternalAtlas = true,
+                    usedBundledAtlas = false
                 )
             }
         }
+
+        // Tier 2: Bundled Production Assets (`app/src/main/assets/companions/<id>/parts_atlas.webp|.png`)
+        val bundledWebp = buildBundledAssetPath(safeId, FILE_PARTS_ATLAS_WEBP)
+        val bundledPng = buildBundledAssetPath(safeId, FILE_PARTS_ATLAS_PNG)
+        val bundledDecoded = (if (bundledWebp != null) decodeSafeAssetBitmap(context, bundledWebp, MAX_ATLAS_DECODE_DIM_PX) else null)
+            ?: (if (bundledPng != null) decodeSafeAssetBitmap(context, bundledPng, MAX_ATLAS_DECODE_DIM_PX) else null)
+        if (bundledDecoded != null) {
+            return LoadedCompanionBundle(
+                manifest = manifest,
+                atlasBitmap = bundledDecoded,
+                usedExternalAtlas = false,
+                usedBundledAtlas = true
+            )
+        }
+
+        // Tier 3: Programmatic Vector Fallback
         val fallbackBmp = createBuiltInNiraChibiAtlasBitmap()
         return LoadedCompanionBundle(
             manifest = defaultNiraChibiManifest(companionId = safeId, isBuiltIn = (safeId == BUILTIN_COMPANION_ID)),
             atlasBitmap = fallbackBmp,
-            usedExternalAtlas = false
+            usedExternalAtlas = false,
+            usedBundledAtlas = false
         )
     }
 
     /**
-     * Loads ONLY a lightweight UI preview thumbnail (`preview.webp` / `preview.png` downsampled <= 200px,
-     * or a crisp built-in 160px chibi portrait). NEVER decodes `parts_atlas.webp` in the UI thread.
+     * Loads ONLY a lightweight UI preview thumbnail (`preview.webp` / `preview.png` downsampled <= 224px,
+     * prioritizing Vault override -> Bundled asset -> built-in 160px chibi portrait).
+     * NEVER decodes `parts_atlas.webp` on the UI thread.
      */
     fun loadPreviewBitmap(context: Context, companionId: String, targetSizePx: Int = 160): Bitmap {
         val safeDim = targetSizePx.coerceIn(72, 224)
         val vaultRoot = PatchAssetResolver.getVaultRootDir(context)
         if (isValidCompanionId(companionId)) {
-            val previewFile = resolveConfinedCompanionFile(vaultRoot, companionId, FILE_PREVIEW_WEBP, 2L * 1024L * 1024L)
-                ?: resolveConfinedCompanionFile(vaultRoot, companionId, FILE_PREVIEW_PNG, 2L * 1024L * 1024L)
+            val safeId = companionId.trim()
+            // Tier 1: Vault Override
+            val previewFile = resolveConfinedCompanionFile(vaultRoot, safeId, FILE_PREVIEW_WEBP, 2L * 1024L * 1024L)
+                ?: resolveConfinedCompanionFile(vaultRoot, safeId, FILE_PREVIEW_PNG, 2L * 1024L * 1024L)
             if (previewFile != null) {
                 val decoded = decodeSafeBitmap(previewFile, maxDimPx = safeDim)
                 if (decoded != null) return decoded
             }
+            // Tier 2: Bundled Production Preview
+            val bundledWebp = buildBundledAssetPath(safeId, FILE_PREVIEW_WEBP)
+            val bundledPng = buildBundledAssetPath(safeId, FILE_PREVIEW_PNG)
+            val bundledDecoded = (if (bundledWebp != null) decodeSafeAssetBitmap(context, bundledWebp, safeDim) else null)
+                ?: (if (bundledPng != null) decodeSafeAssetBitmap(context, bundledPng, safeDim) else null)
+            if (bundledDecoded != null) return bundledDecoded
         }
         return createBuiltInPreviewBitmap(safeDim)
     }
@@ -624,6 +941,295 @@ object RigAtlasLoader {
         drawCanvas.drawCircle(ex + 4f, ey + 4f, 2f, fillP)
     }
 
+    private fun parseLocalizedDisplayName(root: JSONObject, fallbackName: String): Pair<String, String> {
+        val nameObj = root.optJSONObject("displayName")
+        if (nameObj != null) {
+            val en = nameObj.optString("en", fallbackName).trim().ifEmpty { fallbackName }.take(40)
+            val th = nameObj.optString("th", en).trim().ifEmpty { en }.take(40)
+            return en to th
+        }
+        val plain = root.optString("displayName", fallbackName).trim().ifEmpty { fallbackName }.take(40)
+        return plain to plain
+    }
+
+    private fun parseTrack1RigSpec(root: JSONObject): Track1RigSpec {
+        val warnings = ArrayList<String>()
+        val schemaVersion = root.optString("schemaVersion", "1.0.0").trim().ifEmpty { "1.0.0" }
+
+        // 1. Parse partsUv (normalized [u0, v0, u1, v1]; skip metadata keys starting with '_')
+        val partsUvMap = LinkedHashMap<String, FloatArray>()
+        val partsUvObj = root.optJSONObject("partsUv")
+        if (partsUvObj == null) {
+            warnings.add("Missing partsUv object")
+        } else {
+            val keysIter = partsUvObj.keys()
+            while (keysIter.hasNext()) {
+                val partKey = keysIter.next()
+                if (partKey.startsWith("_")) continue
+                val entryObj = partsUvObj.optJSONObject(partKey)
+                if (entryObj == null) {
+                    warnings.add("partsUv.$partKey is not an object")
+                    continue
+                }
+                val uvArr = entryObj.optJSONArray("uv")
+                val parsedUv = readUvArray4(uvArr)
+                if (parsedUv == null) {
+                    warnings.add("partsUv.$partKey has invalid uv quad")
+                    continue
+                }
+                partsUvMap[partKey] = parsedUv
+            }
+        }
+
+        // 2. Parse bones[] (up to MAX_TRACK1_BONES)
+        val bonesArr = root.optJSONArray("bones")
+        val rawBones = ArrayList<RigBoneSpec>()
+        val boneIndexById = LinkedHashMap<String, Int>()
+        if (bonesArr == null || bonesArr.length() == 0) {
+            warnings.add("Missing or empty bones array")
+        } else {
+            val count = bonesArr.length().coerceAtMost(MAX_TRACK1_BONES)
+            if (bonesArr.length() > MAX_TRACK1_BONES) {
+                warnings.add("bones array exceeded MAX_TRACK1_BONES=$MAX_TRACK1_BONES")
+            }
+            for (i in 0 until count) {
+                val bObj = bonesArr.optJSONObject(i)
+                if (bObj == null) {
+                    warnings.add("bones[$i] is not an object")
+                    continue
+                }
+                val bId = bObj.optString("id", "").trim()
+                if (bId.isEmpty()) {
+                    warnings.add("bones[$i] missing id")
+                    continue
+                }
+                if (boneIndexById.containsKey(bId)) {
+                    warnings.add("Duplicate bone id: $bId")
+                    continue
+                }
+                val parentId = if (bObj.isNull("parent")) {
+                    null
+                } else {
+                    bObj.optString("parent", "").trim().ifEmpty { null }
+                }
+                val partId = if (bObj.isNull("partId")) {
+                    null
+                } else {
+                    bObj.optString("partId", "").trim().ifEmpty { null }
+                }
+                val swappableSlot = if (bObj.isNull("swappableSlot")) {
+                    null
+                } else {
+                    bObj.optString("swappableSlot", "").trim().ifEmpty { null }
+                }
+                val localPos = readVec2(bObj.optJSONArray("localPos"), 0f, 0f)
+                val pivot = readVec2(bObj.optJSONArray("pivot"), 0.5f, 0.5f)
+                val boneSize = readVec2(bObj.optJSONArray("size"), 0f, 0f)
+                val idx = rawBones.size
+                boneIndexById[bId] = idx
+                rawBones.add(
+                    RigBoneSpec(
+                        id = bId,
+                        index = idx,
+                        parentId = parentId,
+                        parentIndex = -1,
+                        localPosX = localPos[0].coerceIn(-2f, 2f),
+                        localPosY = localPos[1].coerceIn(-2f, 2f),
+                        pivotX = pivot[0].coerceIn(0f, 1f),
+                        pivotY = pivot[1].coerceIn(0f, 1f),
+                        widthNorm = boneSize[0].coerceIn(0f, 2f),
+                        heightNorm = boneSize[1].coerceIn(0f, 2f),
+                        partId = partId,
+                        springBone = bObj.optBoolean("springBone", false),
+                        swappableSlot = swappableSlot,
+                        slotType = Track1SlotType.fromName(swappableSlot),
+                        visibleByDefault = bObj.optBoolean("visibleByDefault", true),
+                        role = Track1BoneRole.resolveRole(bId)
+                    )
+                )
+            }
+        }
+
+        // Resolve parentIndex & validate partId references
+        val bones = Array(rawBones.size) { idx ->
+            val b = rawBones[idx]
+            val pIdx = if (b.parentId == null) {
+                -1
+            } else {
+                val found = boneIndexById[b.parentId]
+                if (found == null) {
+                    warnings.add("Bone '${b.id}' references unknown parent '${b.parentId}'")
+                    -1
+                } else {
+                    found
+                }
+            }
+            if (b.partId != null && !partsUvMap.containsKey(b.partId)) {
+                warnings.add("Bone '${b.id}' references missing partsUv '${b.partId}'")
+            }
+            b.copy(parentIndex = pIdx)
+        }
+
+        val boneDefaultUv = Array<FloatArray?>(bones.size) { idx ->
+            val pid = bones[idx].partId
+            if (pid != null) partsUvMap[pid] else null
+        }
+
+        // Compute topological evalOrder so parents always evaluate before children
+        val evalOrder = IntArray(bones.size)
+        val placed = BooleanArray(bones.size)
+        var evalCount = 0
+        var progress = true
+        while (evalCount < bones.size && progress) {
+            progress = false
+            for (i in bones.indices) {
+                if (placed[i]) continue
+                val pIdx = bones[i].parentIndex
+                if (pIdx < 0 || placed[pIdx]) {
+                    evalOrder[evalCount++] = i
+                    placed[i] = true
+                    progress = true
+                }
+            }
+        }
+        if (evalCount < bones.size) {
+            warnings.add("Cyclic or unresolved parent chain detected in bones")
+            for (i in bones.indices) {
+                if (!placed[i]) {
+                    evalOrder[evalCount++] = i
+                }
+            }
+        }
+
+        // 3. Parse springBones[]
+        val springMap = LinkedHashMap<String, RigSpringBoneSpec>()
+        val springArr = root.optJSONArray("springBones")
+        if (springArr != null) {
+            for (i in 0 until springArr.length()) {
+                val sObj = springArr.optJSONObject(i) ?: continue
+                val boneId = sObj.optString("boneId", "").trim()
+                if (boneId.isEmpty() || !boneIndexById.containsKey(boneId)) {
+                    warnings.add("springBones[$i] references unknown boneId '$boneId'")
+                    continue
+                }
+                springMap[boneId] = RigSpringBoneSpec(
+                    boneId = boneId,
+                    stiffness = readClampedFloat(sObj, "stiffness", 120f, 10f, 600f),
+                    damping = readClampedFloat(sObj, "damping", 12f, 0f, 100f),
+                    maxAngleDeg = readClampedFloat(sObj, "maxAngleDeg", 24f, 1f, 75f),
+                    gravityBias = readClampedFloat(sObj, "gravityBias", 0.12f, -1f, 1f)
+                )
+            }
+        }
+
+        // 4. Parse drawOrder.{facingRight, facingLeft}
+        val drawOrderObj = root.optJSONObject("drawOrder")
+        val rightOrder = parseDrawOrderArray(
+            drawOrderObj?.optJSONArray("facingRight"),
+            boneIndexById,
+            "drawOrder.facingRight",
+            warnings
+        )
+        val leftOrder = parseDrawOrderArray(
+            drawOrderObj?.optJSONArray("facingLeft"),
+            boneIndexById,
+            "drawOrder.facingLeft",
+            warnings
+        )
+
+        // 5. Parse expressions.{IDLE, BLINK, WALK, SIT, SLEEP, DRAG, FALL, TAP_REACT}
+        val exprMap = LinkedHashMap<String, RigExpressionSpec>()
+        val exprEyesUv = arrayOfNulls<FloatArray>(Track1ExpressionIndex.EXPR_COUNT)
+        val exprMouthUv = arrayOfNulls<FloatArray>(Track1ExpressionIndex.EXPR_COUNT)
+        val exprPropUv = arrayOfNulls<FloatArray>(Track1ExpressionIndex.EXPR_COUNT)
+        val exprRoot = root.optJSONObject("expressions")
+        if (exprRoot != null) {
+            for (eIdx in 0 until Track1ExpressionIndex.EXPR_COUNT) {
+                val exprKey = Track1ExpressionIndex.keyForIndex(eIdx)
+                val eObj = exprRoot.optJSONObject(exprKey) ?: continue
+                val eyesPart = if (eObj.isNull("eyes")) null else eObj.optString("eyes", "").trim().ifEmpty { null }
+                val mouthPart = if (eObj.isNull("mouth")) null else eObj.optString("mouth", "").trim().ifEmpty { null }
+                val propPart = if (eObj.isNull("prop")) null else eObj.optString("prop", "").trim().ifEmpty { null }
+
+                if (eyesPart != null && !partsUvMap.containsKey(eyesPart)) {
+                    warnings.add("expressions.$exprKey.eyes references missing partsUv '$eyesPart'")
+                }
+                if (mouthPart != null && !partsUvMap.containsKey(mouthPart)) {
+                    warnings.add("expressions.$exprKey.mouth references missing partsUv '$mouthPart'")
+                }
+                if (propPart != null && !partsUvMap.containsKey(propPart)) {
+                    warnings.add("expressions.$exprKey.prop references missing partsUv '$propPart'")
+                }
+
+                exprMap[exprKey] = RigExpressionSpec(eyesPart, mouthPart, propPart)
+                exprEyesUv[eIdx] = if (eyesPart != null) partsUvMap[eyesPart] else null
+                exprMouthUv[eIdx] = if (mouthPart != null) partsUvMap[mouthPart] else null
+                exprPropUv[eIdx] = if (propPart != null) partsUvMap[propPart] else null
+            }
+        }
+
+        return Track1RigSpec(
+            schemaVersion = schemaVersion,
+            bones = bones,
+            evalOrder = evalOrder,
+            boneIndexById = boneIndexById,
+            boneDefaultUv = boneDefaultUv,
+            partsUv = partsUvMap,
+            springBones = springMap,
+            drawOrderFacingRight = rightOrder,
+            drawOrderFacingLeft = leftOrder,
+            expressions = exprMap,
+            exprEyesUv = exprEyesUv,
+            exprMouthUv = exprMouthUv,
+            exprPropUv = exprPropUv,
+            parseWarnings = warnings
+        )
+    }
+
+    private fun parseDrawOrderArray(
+        arr: JSONArray?,
+        boneIndexById: Map<String, Int>,
+        label: String,
+        warnings: MutableList<String>
+    ): IntArray {
+        if (arr == null || arr.length() == 0) {
+            warnings.add("Missing or empty $label")
+            return IntArray(0)
+        }
+        val resolved = ArrayList<Int>(arr.length())
+        for (i in 0 until arr.length()) {
+            val boneId = arr.optString(i, "").trim()
+            val idx = boneIndexById[boneId]
+            if (idx == null) {
+                warnings.add("$label[$i] references unknown bone '$boneId'")
+            } else {
+                resolved.add(idx)
+            }
+        }
+        return IntArray(resolved.size) { k -> resolved[k] }
+    }
+
+    private fun readVec2(arr: JSONArray?, defX: Float, defY: Float): FloatArray {
+        if (arr == null || arr.length() < 2) return floatArrayOf(defX, defY)
+        val x = arr.optDouble(0, defX.toDouble()).toFloat()
+        val y = arr.optDouble(1, defY.toDouble()).toFloat()
+        return floatArrayOf(
+            if (x.isFinite()) x else defX,
+            if (y.isFinite()) y else defY
+        )
+    }
+
+    private fun readUvArray4(arr: JSONArray?): FloatArray? {
+        if (arr == null || arr.length() < 4) return null
+        val u0 = arr.optDouble(0, Double.NaN).toFloat()
+        val v0 = arr.optDouble(1, Double.NaN).toFloat()
+        val u1 = arr.optDouble(2, Double.NaN).toFloat()
+        val v1 = arr.optDouble(3, Double.NaN).toFloat()
+        if (!u0.isFinite() || !v0.isFinite() || !u1.isFinite() || !v1.isFinite()) return null
+        if (u0 < 0f || v0 < 0f || u1 > 1f || v1 > 1f || u1 <= u0 || v1 <= v0) return null
+        return floatArrayOf(u0, v0, u1, v1)
+    }
+
     private fun decodeSafeBitmap(file: File, maxDimPx: Int): Bitmap? {
         return try {
             val bounds = BitmapFactory.Options()
@@ -640,6 +1246,31 @@ object RigAtlasLoader {
             opts.inSampleSize = sample
             opts.inPreferredConfig = Bitmap.Config.ARGB_8888
             BitmapFactory.decodeFile(file.absolutePath, opts)
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun decodeSafeAssetBitmap(context: Context, assetPath: String, maxDimPx: Int): Bitmap? {
+        return try {
+            val bounds = BitmapFactory.Options()
+            bounds.inJustDecodeBounds = true
+            context.assets.open(assetPath).use { input ->
+                BitmapFactory.decodeStream(input, null, bounds)
+            }
+            val srcW = bounds.outWidth
+            val srcH = bounds.outHeight
+            if (srcW <= 0 || srcH <= 0) return null
+            var sample = 1
+            while ((srcW / sample) > maxDimPx || (srcH / sample) > maxDimPx) {
+                sample *= 2
+            }
+            val opts = BitmapFactory.Options()
+            opts.inSampleSize = sample
+            opts.inPreferredConfig = Bitmap.Config.ARGB_8888
+            context.assets.open(assetPath).use { input ->
+                BitmapFactory.decodeStream(input, null, opts)
+            }
         } catch (_: Throwable) {
             null
         }

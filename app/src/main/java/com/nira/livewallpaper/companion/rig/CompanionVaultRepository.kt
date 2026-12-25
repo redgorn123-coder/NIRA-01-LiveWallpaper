@@ -4,6 +4,7 @@ import android.content.Context
 import com.nira.livewallpaper.PatchAssetResolver
 import com.nira.livewallpaper.WallpaperPrefs
 import java.io.File
+import java.util.Locale
 
 /**
  * Metadata record describing an installed or built-in Mini Companion pack.
@@ -14,14 +15,17 @@ data class CompanionPackInfo(
     val isBuiltIn: Boolean,
     val is60FpsRig: Boolean,
     val hasExternalAtlas: Boolean,
-    val hasExternalPreview: Boolean
+    val hasExternalPreview: Boolean,
+    val hasBundledAtlas: Boolean = false,
+    val hasBundledPreview: Boolean = false
 )
 
 /**
  * Local-Only Companion Vault Repository (Queue 5B • V3.6.1 / VC 32).
  *
  * Responsibilities:
- * - Discovers companion packs under `nira_vault/companions/<companionId>/` alongside built-in `nira_chibi_01`.
+ * - Discovers companion packs under `nira_vault/companions/<companionId>/` alongside built-in `nira_chibi_01`
+ *   (bundled under `app/src/main/assets/companions/nira_chibi_01/`, with Vault override taking precedence).
  * - Enforces canonical path confinement and locks built-in companions against deletion.
  * - Coordinates Local-Only companion prefs via `WallpaperPrefs` (100% excluded from Cloud Firestore sync).
  * - Protected from Tier-2 LRU eviction via `SmartCacheCleaner.getProtectedRelativeKeys()`.
@@ -32,7 +36,7 @@ object CompanionVaultRepository {
     val PROTECTED_BUILTIN_IDS: Set<String> = setOf(RigAtlasLoader.BUILTIN_COMPANION_ID)
 
     fun isBuiltInProtected(companionId: String): Boolean {
-        return companionId.trim().lowercase() in PROTECTED_BUILTIN_IDS
+        return companionId.trim().lowercase(Locale.US) in PROTECTED_BUILTIN_IDS
     }
 
     fun getCompanionsRootDir(context: Context): File {
@@ -40,7 +44,43 @@ object CompanionVaultRepository {
     }
 
     fun listCompanions(context: Context): List<CompanionPackInfo> {
-        return listCompanionsFromVault(PatchAssetResolver.getVaultRootDir(context))
+        val vaultRoot = PatchAssetResolver.getVaultRootDir(context)
+        val baseList = listCompanionsFromVault(vaultRoot)
+        val lang = Locale.getDefault().language
+        val result = ArrayList<CompanionPackInfo>(baseList.size)
+        for (pack in baseList) {
+            if (pack.companionId == RigAtlasLoader.BUILTIN_COMPANION_ID) {
+                val manifest = RigAtlasLoader.loadManifest(context, pack.companionId)
+                val bundledAtlas = RigAtlasLoader.hasBundledAsset(
+                    context,
+                    pack.companionId,
+                    RigAtlasLoader.FILE_PARTS_ATLAS_WEBP
+                ) || RigAtlasLoader.hasBundledAsset(
+                    context,
+                    pack.companionId,
+                    RigAtlasLoader.FILE_PARTS_ATLAS_PNG
+                )
+                val bundledPreview = RigAtlasLoader.hasBundledAsset(
+                    context,
+                    pack.companionId,
+                    RigAtlasLoader.FILE_PREVIEW_WEBP
+                ) || RigAtlasLoader.hasBundledAsset(
+                    context,
+                    pack.companionId,
+                    RigAtlasLoader.FILE_PREVIEW_PNG
+                )
+                result.add(
+                    pack.copy(
+                        displayName = manifest.resolveLocalizedDisplayName(lang),
+                        hasBundledAtlas = bundledAtlas,
+                        hasBundledPreview = bundledPreview
+                    )
+                )
+            } else {
+                result.add(pack)
+            }
+        }
+        return result
     }
 
     /**

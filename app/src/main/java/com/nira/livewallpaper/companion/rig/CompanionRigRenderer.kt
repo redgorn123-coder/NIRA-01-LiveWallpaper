@@ -99,6 +99,7 @@ void main() {
 
     // 2D Affine Matrix Stack (6 floats per matrix: a, b, c, d, tx, ty) — strictly Zero-GC
     private val partMatrices = FloatArray(CompanionRigParts.PART_COUNT * 6)
+    private val track1BoneMatrices = FloatArray(RigAtlasLoader.MAX_TRACK1_BONES * 6)
     private val rootMatrix = FloatArray(6)
     private val scratchMat = FloatArray(6)
     private val deleteTexBuf = IntArray(1)
@@ -106,6 +107,8 @@ void main() {
     fun isAtlasLoaded(): Boolean = atlasTexId != 0
 
     fun getLoadedCompanionId(): String = loadedCompanionId
+
+    fun getActiveManifest(): CompanionRigManifest = activeRigManifest
 
     fun initGlProgram() {
         if (programId != 0) return
@@ -209,90 +212,189 @@ void main() {
         if (surfaceWidth <= 0 || surfaceHeight <= 0 || companionHeightPx <= 1f) return
         if (locPos < 0 || locUv < 0 || locAlpha < 0) return
 
-        buildBoneMatrices(anchorXPx, anchorYPx, companionHeightPx, pose)
-
         val invHalfW = 2.0f / surfaceWidth.toFloat()
         val invHalfH = 2.0f / surfaceHeight.toFloat()
         var quadCount = 0
         var vPtr = 0
 
-        val specs = activeRigManifest.parts
-        val orderLen = drawOrder.size
-        for (i in 0 until orderLen) {
-            if (quadCount >= MAX_QUADS) break
-            val partIdx = drawOrder[i]
-            if (partIdx < 0 || partIdx >= CompanionRigParts.PART_COUNT) continue
-
-            val alpha = if (partIdx == CompanionRigParts.PART_ZZZ_PROP) {
-                pose.zzzAlpha.coerceIn(0f, 1f)
+        val track1 = activeRigManifest.track1Rig
+        if (track1 != null && track1.bones.isNotEmpty()) {
+            buildTrack1BoneMatrices(track1, anchorXPx, anchorYPx, companionHeightPx, pose)
+            val activeOrder = if (pose.facingSign >= 0f) {
+                track1.drawOrderFacingRight
             } else {
-                1.0f
+                track1.drawOrderFacingLeft
             }
-            if (alpha < 0.01f) continue
+            val exprIdx = Track1ExpressionIndex.fromState(pose.activeState, pose.isBlinking)
+            val orderLen = activeOrder.size
+            for (i in 0 until orderLen) {
+                if (quadCount >= MAX_QUADS) break
+                val boneIdx = activeOrder[i]
+                if (boneIdx < 0 || boneIdx >= track1.bones.size) continue
+                val bone = track1.bones[boneIdx]
+                if (bone.widthNorm <= 0f || bone.heightNorm <= 0f) continue
 
-            val spec = specs[partIdx]
-            var u0 = spec.u0
-            var v0 = spec.v0
-            var u1 = spec.u1
-            var v1 = spec.v1
-            if (partIdx == CompanionRigParts.PART_FACE_EYES) {
-                val eyeUv = activeRigManifest.resolveEyeUv(pose.eyeExpr)
-                u0 = eyeUv[0]
-                v0 = eyeUv[1]
-                u1 = eyeUv[2]
-                v1 = eyeUv[3]
+                var uvArr: FloatArray? = track1.boneDefaultUv[boneIdx]
+                var partAlpha = 1.0f
+                when (bone.slotType) {
+                    Track1SlotType.SLOT_EYES -> {
+                        val exprUv = track1.exprEyesUv[exprIdx]
+                        if (exprUv != null) uvArr = exprUv
+                    }
+                    Track1SlotType.SLOT_MOUTH -> {
+                        val exprUv = track1.exprMouthUv[exprIdx]
+                        if (exprUv != null) uvArr = exprUv
+                    }
+                    Track1SlotType.SLOT_PROP -> {
+                        val exprUv = track1.exprPropUv[exprIdx]
+                        if (exprUv == null) {
+                            continue
+                        }
+                        uvArr = exprUv
+                        partAlpha = pose.propAlpha.coerceIn(0f, 1f)
+                    }
+                    else -> {
+                        if (!bone.visibleByDefault) continue
+                    }
+                }
+                if (uvArr == null || partAlpha < 0.01f) continue
+
+                val u0 = uvArr[0]
+                val v0 = uvArr[1]
+                val u1 = uvArr[2]
+                val v1 = uvArr[3]
+
+                val mOff = boneIdx * 6
+                val a = track1BoneMatrices[mOff]
+                val b = track1BoneMatrices[mOff + 1]
+                val c = track1BoneMatrices[mOff + 2]
+                val d = track1BoneMatrices[mOff + 3]
+                val tx = track1BoneMatrices[mOff + 4]
+                val ty = track1BoneMatrices[mOff + 5]
+
+                val xLeft = -bone.pivotX * bone.widthNorm * companionHeightPx
+                val xRight = (1f - bone.pivotX) * bone.widthNorm * companionHeightPx
+                val yTop = -bone.pivotY * bone.heightNorm * companionHeightPx
+                val yBottom = (1f - bone.pivotY) * bone.heightNorm * companionHeightPx
+
+                // Vertex 0: Top-Left
+                val wx0 = a * xLeft + c * yTop + tx
+                val wy0 = b * xLeft + d * yTop + ty
+                vertexData[vPtr++] = wx0 * invHalfW - 1f
+                vertexData[vPtr++] = 1f - wy0 * invHalfH
+                vertexData[vPtr++] = u0
+                vertexData[vPtr++] = v0
+                vertexData[vPtr++] = partAlpha
+
+                // Vertex 1: Top-Right
+                val wx1 = a * xRight + c * yTop + tx
+                val wy1 = b * xRight + d * yTop + ty
+                vertexData[vPtr++] = wx1 * invHalfW - 1f
+                vertexData[vPtr++] = 1f - wy1 * invHalfH
+                vertexData[vPtr++] = u1
+                vertexData[vPtr++] = v0
+                vertexData[vPtr++] = partAlpha
+
+                // Vertex 2: Bottom-Right
+                val wx2 = a * xRight + c * yBottom + tx
+                val wy2 = b * xRight + d * yBottom + ty
+                vertexData[vPtr++] = wx2 * invHalfW - 1f
+                vertexData[vPtr++] = 1f - wy2 * invHalfH
+                vertexData[vPtr++] = u1
+                vertexData[vPtr++] = v1
+                vertexData[vPtr++] = partAlpha
+
+                // Vertex 3: Bottom-Left
+                val wx3 = a * xLeft + c * yBottom + tx
+                val wy3 = b * xLeft + d * yBottom + ty
+                vertexData[vPtr++] = wx3 * invHalfW - 1f
+                vertexData[vPtr++] = 1f - wy3 * invHalfH
+                vertexData[vPtr++] = u0
+                vertexData[vPtr++] = v1
+                vertexData[vPtr++] = partAlpha
+
+                quadCount++
             }
+        } else {
+            buildBoneMatrices(anchorXPx, anchorYPx, companionHeightPx, pose)
+            val specs = activeRigManifest.parts
+            val orderLen = drawOrder.size
+            for (i in 0 until orderLen) {
+                if (quadCount >= MAX_QUADS) break
+                val partIdx = drawOrder[i]
+                if (partIdx < 0 || partIdx >= CompanionRigParts.PART_COUNT) continue
 
-            val mOff = partIdx * 6
-            val a = partMatrices[mOff]
-            val b = partMatrices[mOff + 1]
-            val c = partMatrices[mOff + 2]
-            val d = partMatrices[mOff + 3]
-            val tx = partMatrices[mOff + 4]
-            val ty = partMatrices[mOff + 5]
+                val partAlpha = if (partIdx == CompanionRigParts.PART_ZZZ_PROP) {
+                    pose.zzzAlpha.coerceIn(0f, 1f)
+                } else {
+                    1.0f
+                }
+                if (partAlpha < 0.01f) continue
 
-            val xLeft = -spec.pivotX * spec.widthNorm * companionHeightPx
-            val xRight = (1f - spec.pivotX) * spec.widthNorm * companionHeightPx
-            val yTop = -spec.pivotY * spec.heightNorm * companionHeightPx
-            val yBottom = (1f - spec.pivotY) * spec.heightNorm * companionHeightPx
+                val spec = specs[partIdx]
+                var u0 = spec.u0
+                var v0 = spec.v0
+                var u1 = spec.u1
+                var v1 = spec.v1
+                if (partIdx == CompanionRigParts.PART_FACE_EYES) {
+                    val eyeUv = activeRigManifest.resolveEyeUv(pose.eyeExpr)
+                    u0 = eyeUv[0]
+                    v0 = eyeUv[1]
+                    u1 = eyeUv[2]
+                    v1 = eyeUv[3]
+                }
 
-            // Vertex 0: Top-Left
-            val wx0 = a * xLeft + c * yTop + tx
-            val wy0 = b * xLeft + d * yTop + ty
-            vertexData[vPtr++] = wx0 * invHalfW - 1f
-            vertexData[vPtr++] = 1f - wy0 * invHalfH
-            vertexData[vPtr++] = u0
-            vertexData[vPtr++] = v0
-            vertexData[vPtr++] = alpha
+                val mOff = partIdx * 6
+                val a = partMatrices[mOff]
+                val b = partMatrices[mOff + 1]
+                val c = partMatrices[mOff + 2]
+                val d = partMatrices[mOff + 3]
+                val tx = partMatrices[mOff + 4]
+                val ty = partMatrices[mOff + 5]
 
-            // Vertex 1: Top-Right
-            val wx1 = a * xRight + c * yTop + tx
-            val wy1 = b * xRight + d * yTop + ty
-            vertexData[vPtr++] = wx1 * invHalfW - 1f
-            vertexData[vPtr++] = 1f - wy1 * invHalfH
-            vertexData[vPtr++] = u1
-            vertexData[vPtr++] = v0
-            vertexData[vPtr++] = alpha
+                val xLeft = -spec.pivotX * spec.widthNorm * companionHeightPx
+                val xRight = (1f - spec.pivotX) * spec.widthNorm * companionHeightPx
+                val yTop = -spec.pivotY * spec.heightNorm * companionHeightPx
+                val yBottom = (1f - spec.pivotY) * spec.heightNorm * companionHeightPx
 
-            // Vertex 2: Bottom-Right
-            val wx2 = a * xRight + c * yBottom + tx
-            val wy2 = b * xRight + d * yBottom + ty
-            vertexData[vPtr++] = wx2 * invHalfW - 1f
-            vertexData[vPtr++] = 1f - wy2 * invHalfH
-            vertexData[vPtr++] = u1
-            vertexData[vPtr++] = v1
-            vertexData[vPtr++] = alpha
+                // Vertex 0: Top-Left
+                val wx0 = a * xLeft + c * yTop + tx
+                val wy0 = b * xLeft + d * yTop + ty
+                vertexData[vPtr++] = wx0 * invHalfW - 1f
+                vertexData[vPtr++] = 1f - wy0 * invHalfH
+                vertexData[vPtr++] = u0
+                vertexData[vPtr++] = v0
+                vertexData[vPtr++] = partAlpha
 
-            // Vertex 3: Bottom-Left
-            val wx3 = a * xLeft + c * yBottom + tx
-            val wy3 = b * xLeft + d * yBottom + ty
-            vertexData[vPtr++] = wx3 * invHalfW - 1f
-            vertexData[vPtr++] = 1f - wy3 * invHalfH
-            vertexData[vPtr++] = u0
-            vertexData[vPtr++] = v1
-            vertexData[vPtr++] = alpha
+                // Vertex 1: Top-Right
+                val wx1 = a * xRight + c * yTop + tx
+                val wy1 = b * xRight + d * yTop + ty
+                vertexData[vPtr++] = wx1 * invHalfW - 1f
+                vertexData[vPtr++] = 1f - wy1 * invHalfH
+                vertexData[vPtr++] = u1
+                vertexData[vPtr++] = v0
+                vertexData[vPtr++] = partAlpha
 
-            quadCount++
+                // Vertex 2: Bottom-Right
+                val wx2 = a * xRight + c * yBottom + tx
+                val wy2 = b * xRight + d * yBottom + ty
+                vertexData[vPtr++] = wx2 * invHalfW - 1f
+                vertexData[vPtr++] = 1f - wy2 * invHalfH
+                vertexData[vPtr++] = u1
+                vertexData[vPtr++] = v1
+                vertexData[vPtr++] = partAlpha
+
+                // Vertex 3: Bottom-Left
+                val wx3 = a * xLeft + c * yBottom + tx
+                val wy3 = b * xLeft + d * yBottom + ty
+                vertexData[vPtr++] = wx3 * invHalfW - 1f
+                vertexData[vPtr++] = 1f - wy3 * invHalfH
+                vertexData[vPtr++] = u0
+                vertexData[vPtr++] = v1
+                vertexData[vPtr++] = partAlpha
+
+                quadCount++
+            }
         }
 
         if (quadCount <= 0) return
@@ -330,6 +432,122 @@ void main() {
         GLES20.glDisableVertexAttribArray(locAlpha)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+    }
+
+    private fun buildTrack1BoneMatrices(
+        track1: Track1RigSpec,
+        anchorXPx: Float,
+        anchorYPx: Float,
+        h: Float,
+        pose: RigPose
+    ) {
+        val rootX = anchorXPx + pose.rootOffsetX * h
+        val rootY = anchorYPx + pose.rootOffsetY * h
+        // Positive scaleX/scaleY only (never X-flip! Facing uses Z-order swap + subtle perspective shift)
+        setAffine(rootMatrix, rootX, rootY, pose.rootRotDeg, pose.scaleX, pose.scaleY)
+
+        val facingShiftX = pose.facingSign * 0.012f * h
+        val propFloatY = -pose.zzzPhase * 0.14f * h
+        val propFloatX = sin(pose.zzzPhase * 6.28318f) * 0.025f * h
+
+        val bones = track1.bones
+        val evalOrder = track1.evalOrder
+        val count = evalOrder.size.coerceAtMost(RigAtlasLoader.MAX_TRACK1_BONES)
+        for (i in 0 until count) {
+            val boneIdx = evalOrder[i]
+            if (boneIdx < 0 || boneIdx >= bones.size || boneIdx >= RigAtlasLoader.MAX_TRACK1_BONES) continue
+            val bone = bones[boneIdx]
+            val pIdx = bone.parentIndex
+            val parentArr = if (pIdx >= 0 && pIdx < RigAtlasLoader.MAX_TRACK1_BONES) track1BoneMatrices else rootMatrix
+            val parentOff = if (pIdx >= 0 && pIdx < RigAtlasLoader.MAX_TRACK1_BONES) pIdx * 6 else 0
+
+            // Track-1 rig_companion.json uses Y-up localPos; screen coordinates are Y-down -> negate localPosY
+            var localTx = bone.localPosX * h
+            var localTy = -bone.localPosY * h
+            var rotDeg = 0f
+
+            when (bone.role) {
+                Track1BoneRole.ROLE_ROOT -> {
+                    val outOff = boneIdx * 6
+                    track1BoneMatrices[outOff] = rootMatrix[0]
+                    track1BoneMatrices[outOff + 1] = rootMatrix[1]
+                    track1BoneMatrices[outOff + 2] = rootMatrix[2]
+                    track1BoneMatrices[outOff + 3] = rootMatrix[3]
+                    track1BoneMatrices[outOff + 4] = rootMatrix[4]
+                    track1BoneMatrices[outOff + 5] = rootMatrix[5]
+                    continue
+                }
+                Track1BoneRole.ROLE_PELVIS -> rotDeg = pose.torsoRotDeg * 0.25f
+                Track1BoneRole.ROLE_TORSO -> rotDeg = pose.torsoRotDeg * 0.75f
+                Track1BoneRole.ROLE_HEAD -> rotDeg = pose.headRotDeg
+                Track1BoneRole.ROLE_HAIR_BACK -> rotDeg = pose.hairBackDeg
+                Track1BoneRole.ROLE_HAIR_BANGS -> rotDeg = pose.hairBackDeg * 0.15f
+                Track1BoneRole.ROLE_HAIR_SIDE_L -> rotDeg = pose.hairSideLDeg
+                Track1BoneRole.ROLE_HAIR_SIDE_R -> rotDeg = pose.hairSideRDeg
+                Track1BoneRole.ROLE_ARM_L -> rotDeg = pose.armLUpperDeg + pose.armLLowerDeg * 0.35f
+                Track1BoneRole.ROLE_ARM_R -> rotDeg = pose.armRUpperDeg + pose.armRLowerDeg * 0.35f
+                Track1BoneRole.ROLE_THIGH_L -> rotDeg = pose.legLUpperDeg
+                Track1BoneRole.ROLE_CALF_L -> rotDeg = pose.legLLowerDeg
+                Track1BoneRole.ROLE_SHOE_L -> rotDeg = -pose.legLLowerDeg * 0.35f
+                Track1BoneRole.ROLE_THIGH_R -> rotDeg = pose.legRUpperDeg
+                Track1BoneRole.ROLE_CALF_R -> rotDeg = pose.legRLowerDeg
+                Track1BoneRole.ROLE_BOOT_R -> rotDeg = -pose.legRLowerDeg * 0.35f
+                Track1BoneRole.ROLE_EYES,
+                Track1BoneRole.ROLE_MOUTH,
+                Track1BoneRole.ROLE_BLUSH -> {
+                    localTx += facingShiftX
+                }
+                Track1BoneRole.ROLE_PROP_OVERLAY -> {
+                    localTx += propFloatX
+                    localTy += propFloatY
+                    rotDeg = -pose.headRotDeg * 0.5f
+                }
+                else -> {}
+            }
+
+            computeTrack1ChildMatrix(
+                parent = parentArr,
+                parentOff = parentOff,
+                boneIdx = boneIdx,
+                localTx = localTx,
+                localTy = localTy,
+                rotDeg = rotDeg
+            )
+        }
+    }
+
+    private fun computeTrack1ChildMatrix(
+        parent: FloatArray,
+        parentOff: Int,
+        boneIdx: Int,
+        localTx: Float,
+        localTy: Float,
+        rotDeg: Float
+    ) {
+        val rad = rotDeg * DEG_TO_RAD
+        val lc = cos(rad)
+        val ls = sin(rad)
+        scratchMat[0] = lc
+        scratchMat[1] = ls
+        scratchMat[2] = -ls
+        scratchMat[3] = lc
+        scratchMat[4] = localTx
+        scratchMat[5] = localTy
+
+        val pa = parent[parentOff]
+        val pb = parent[parentOff + 1]
+        val pc = parent[parentOff + 2]
+        val pd = parent[parentOff + 3]
+        val ptx = parent[parentOff + 4]
+        val pty = parent[parentOff + 5]
+
+        val outOff = boneIdx * 6
+        track1BoneMatrices[outOff] = pa * scratchMat[0] + pc * scratchMat[1]
+        track1BoneMatrices[outOff + 1] = pb * scratchMat[0] + pd * scratchMat[1]
+        track1BoneMatrices[outOff + 2] = pa * scratchMat[2] + pc * scratchMat[3]
+        track1BoneMatrices[outOff + 3] = pb * scratchMat[2] + pd * scratchMat[3]
+        track1BoneMatrices[outOff + 4] = pa * scratchMat[4] + pc * scratchMat[5] + ptx
+        track1BoneMatrices[outOff + 5] = pb * scratchMat[4] + pd * scratchMat[5] + pty
     }
 
     private fun buildBoneMatrices(

@@ -130,9 +130,9 @@ object CompanionRigParts {
  * - Angle strictly clamped within `[-maxAngleDeg, +maxAngleDeg]`.
  */
 class SpringBone(
-    val stiffness: Float,
-    val damping: Float,
-    val maxAngleDeg: Float
+    var stiffness: Float,
+    var damping: Float,
+    var maxAngleDeg: Float
 ) {
     companion object {
         const val MIN_DT_SEC = 0.001f
@@ -144,6 +144,13 @@ class SpringBone(
         private set
     var velocityDegPerSec: Float = 0f
         private set
+
+    fun configure(newStiffness: Float, newDamping: Float, newMaxAngleDeg: Float) {
+        if (newStiffness.isFinite() && newStiffness > 0f) stiffness = newStiffness
+        if (newDamping.isFinite() && newDamping >= 0f) damping = newDamping
+        if (newMaxAngleDeg.isFinite() && newMaxAngleDeg > 0f) maxAngleDeg = newMaxAngleDeg
+        angleDeg = angleDeg.coerceIn(-maxAngleDeg, maxAngleDeg)
+    }
 
     fun reset() {
         angleDeg = 0f
@@ -220,6 +227,9 @@ class RigPose {
     var eyeExpr: Int = CompanionEyeExpr.OPEN
     var zzzAlpha: Float = 0f
     var zzzPhase: Float = 0f
+    var propAlpha: Float = 0f
+    var activeState: CompanionState = CompanionState.IDLE
+    var isBlinking: Boolean = false
 
     fun copyFrom(other: RigPose) {
         rootOffsetX = other.rootOffsetX
@@ -245,6 +255,9 @@ class RigPose {
         eyeExpr = other.eyeExpr
         zzzAlpha = other.zzzAlpha
         zzzPhase = other.zzzPhase
+        propAlpha = other.propAlpha
+        activeState = other.activeState
+        isBlinking = other.isBlinking
     }
 
     fun blendFrom(from: RigPose, to: RigPose, alpha: Float) {
@@ -270,6 +283,9 @@ class RigPose {
         eyeExpr = to.eyeExpr
         zzzAlpha = lerp(from.zzzAlpha, to.zzzAlpha, s)
         zzzPhase = to.zzzPhase
+        propAlpha = lerp(from.propAlpha, to.propAlpha, s)
+        activeState = to.activeState
+        isBlinking = to.isBlinking
     }
 
     fun hasAllFiniteValues(): Boolean {
@@ -294,7 +310,8 @@ class RigPose {
             breathScaleY.isFinite() &&
             facingSign.isFinite() &&
             zzzAlpha.isFinite() &&
-            zzzPhase.isFinite()
+            zzzPhase.isFinite() &&
+            propAlpha.isFinite()
     }
 
     private fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
@@ -373,6 +390,33 @@ class CompanionRigAnimator {
         evaluateStatePose(CompanionState.IDLE, 1f, 0f, 0f, 0f, 0f, outputPose)
         fromPose.copyFrom(outputPose)
         targetPose.copyFrom(outputPose)
+    }
+
+    /**
+     * Applies spring-bone parameters parsed from Track-1 `rig_companion.json` (`springBones[]`).
+     * Falls back cleanly to canonical defaults when absent.
+     */
+    fun configureFromManifest(manifest: CompanionRigManifest?) {
+        val springs = manifest?.track1Rig?.springBones
+        val backSpec = springs?.get("Hair_Back")
+        val sideLSpec = springs?.get("Hair_Side_L")
+        val sideRSpec = springs?.get("Hair_Side_R")
+
+        if (backSpec != null) {
+            hairBackSpring.configure(backSpec.stiffness, backSpec.damping, backSpec.maxAngleDeg)
+        } else {
+            hairBackSpring.configure(HAIR_BACK_STIFFNESS, HAIR_BACK_DAMPING, HAIR_BACK_MAX_DEG)
+        }
+        if (sideLSpec != null) {
+            hairSideLSpring.configure(sideLSpec.stiffness, sideLSpec.damping, sideLSpec.maxAngleDeg)
+        } else {
+            hairSideLSpring.configure(HAIR_SIDE_STIFFNESS, HAIR_SIDE_DAMPING, HAIR_SIDE_MAX_DEG)
+        }
+        if (sideRSpec != null) {
+            hairSideRSpring.configure(sideRSpec.stiffness, sideRSpec.damping, sideRSpec.maxAngleDeg)
+        } else {
+            hairSideRSpring.configure(HAIR_SIDE_STIFFNESS, HAIR_SIDE_DAMPING, HAIR_SIDE_MAX_DEG)
+        }
     }
 
     fun triggerLandingSquash() {
@@ -540,9 +584,12 @@ class CompanionRigAnimator {
         out.legRLowerDeg = 0f
         out.breathScaleY = 1f
         out.facingSign = facing
+        out.activeState = state
+        out.isBlinking = blinkActiveSec > 0f
         out.eyeExpr = if (blinkActiveSec > 0f) CompanionEyeExpr.BLINK else CompanionEyeExpr.OPEN
         out.zzzAlpha = 0f
         out.zzzPhase = 0f
+        out.propAlpha = 0f
 
         when (state) {
             CompanionState.IDLE -> {
@@ -618,6 +665,7 @@ class CompanionRigAnimator {
                 out.eyeExpr = CompanionEyeExpr.SLEEP
                 out.zzzAlpha = 0.72f + 0.25f * sin(totalElapsedSec * 1.6f)
                 out.zzzPhase = (totalElapsedSec * 0.45f) % 1.0f
+                out.propAlpha = out.zzzAlpha
             }
 
             CompanionState.DRAG -> {
@@ -668,6 +716,7 @@ class CompanionRigAnimator {
                 out.legLUpperDeg = -8f * hopCurve
                 out.legRUpperDeg = 8f * hopCurve
                 out.eyeExpr = CompanionEyeExpr.WINK
+                out.propAlpha = hopCurve.coerceIn(0f, 1f)
             }
         }
     }
