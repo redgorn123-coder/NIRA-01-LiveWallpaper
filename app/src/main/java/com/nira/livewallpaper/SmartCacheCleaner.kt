@@ -94,9 +94,8 @@ object SmartCacheCleaner {
         if (activeThemeSetId.isNotBlank()) {
             protected.add("themes/$activeThemeSetId")
         }
-        if (WallpaperPrefs.getLocalVideoPath(context).isNotBlank()) {
-            protected.add("videos/user_local")
-        }
+        // Queue 7A Storage Protection: Unconditionally preserve user local video, custom studio & companion packs!
+        protected.add("videos/user_local")
         // Queue 4A Tier B Protection: User's Local-Only Photo Studio themes are NEVER evicted by LRU!
         protected.add(CustomStudioThemeStore.VAULT_SLOT_DIR)
         // Queue 5B Protection: Mini Companion packs under nira_vault/companions/ are NEVER evicted by LRU!

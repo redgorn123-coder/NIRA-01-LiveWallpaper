@@ -643,5 +643,134 @@
     <string name="feedback_endpoint_cleared_toast">ล้างลิงก์พร็อกซีแล้ว (ใช้โหมดคัดลอกออฟไลน์)</string>
     <string name="feedback_endpoint_save">บันทึกลิงก์ HTTPS</string>
     <string name="feedback_endpoint_saved_toast">บันทึกลิงก์พร็อกซีข้อเสนอแนะ HTTPS ในเครื่องแล้ว</string>
+
+    <!-- V3.6.3 (VC 34) Queue 7A: Design System V2 5-Category UX, Custom Vault, Studio Hub & Settings -->
+    <string name="q7_nav_store">ร้านค้า</string>
+    <string name="q7_nav_library">คลัง Custom</string>
+    <string name="q7_nav_studio">เครื่องมือ</string>
+    <string name="q7_nav_profile">โปรไฟล์</string>
+    <string name="q7_nav_settings">ตั้งค่า</string>
+    <string name="q7_topbar_live_stage">พรีวิวสด</string>
+    <string name="q7_topbar_back_menu">เมนู</string>
+    <string name="q7_swipe_hint_bar">ปัดซ้ายหรือขวาเพื่อสลับหมวดหมู่</string>
+
+    <!-- Store Sub-Tabs (4-in-1 Themes / Wallpaper / Icon Pack / Mini Companions) -->
+    <string name="q7_store_sub_themes">ธีม 4-in-1</string>
+    <string name="q7_store_sub_wallpaper">วอลเปเปอร์</string>
+    <string name="q7_store_sub_icons">ชุดไอคอน</string>
+    <string name="q7_store_sub_companions">Mini Companions</string>
+    <string name="q7_store_wp_title">เอนจินวอลเปเปอร์เคลื่อนไหว</string>
+    <string name="q7_store_wp_subtitle">พรีวิวเอนจินแบบเต็มจอก่อนกดใช้กับหน้าจอหลักของคุณ</string>
+    <string name="q7_store_wp_25d_title">เวที 2.5D NIRA แบบโต้ตอบ</string>
+    <string name="q7_store_wp_25d_desc">ตัวละคร 2.5D ล็อกตำแหน่งบนแท่น 60 ขีด พร้อมพารัลแลกซ์ไจโรและออร่าสด</string>
+    <string name="q7_store_wp_shader_title">Obsidian AMOLED ไลฟ์เชดเดอร์</string>
+    <string name="q7_store_wp_shader_desc">พื้นดำสนิท #000000 พร้อมคลื่นแสง GLSL ประหยัดแบตเตอรี่สูงสุด</string>
+    <string name="q7_store_wp_video_title">วิดีโอลูป Custom จากเครื่อง</string>
+    <string name="q7_store_wp_video_desc">เล่นวิดีโอผ่าน SAF ในเครื่อง 100% รองรับ Direct Fast Path หรือซ้อน 2.5D Hybrid GL</string>
+    <string name="q7_store_wp_btn_preview">เปิดพรีวิวสด</string>
+    <string name="q7_store_wp_btn_pick_video">เลือกวิดีโอ (SAF)</string>
+    <string name="q7_store_icons_title">ชุดไอคอนเวกเตอร์กลาง (4 สไตล์)</string>
+    <string name="q7_store_icons_subtitle">ไอคอนเวกเตอร์วาดสด 100% — ไร้โลโก้ลิขสิทธิ์ ไร้ไฟล์ PNG หนักเครื่อง</string>
+    <string name="q7_icon_style_cyber_glass">Cyber Glass Frost</string>
+    <string name="q7_icon_style_cyber_glass_desc">กระจกฝ้าโปร่งแสงพร้อมขอบไฮไลต์สีฟ้า Electric Cyan</string>
+    <string name="q7_icon_style_obsidian_neon">Obsidian Neon</string>
+    <string name="q7_icon_style_obsidian_neon_desc">แกนดำสนิท AMOLED ตัดเส้นเวกเตอร์นีออนคมชัด</string>
+    <string name="q7_icon_style_outline_white">Outline White</string>
+    <string name="q7_icon_style_outline_white_desc">ลายเส้นสีขาวมินิมอลสะอาดตา เหมาะกับวอลเปเปอร์โทนมืด</string>
+    <string name="q7_icon_style_monochrome">Adaptive Monochrome</string>
+    <string name="q7_icon_style_monochrome_desc">โทนสีเดียวคอนทราสต์สูงซิงก์กับสีธีมหลักอัตโนมัติ</string>
+    <string name="q7_icon_style_applied_toast">เปลี่ยนสไตล์ไอคอนแล้ว: %1$s</string>
+    <string name="q7_icon_btn_apply">ใช้สไตล์นี้</string>
+    <string name="q7_icon_btn_active">กำลังใช้</string>
+    <string name="q7_icon_open_pins">ปรับแต่งและปักหมุดทางลัดหน้าโฮม</string>
+
+    <!-- Library / Custom Vault Sub-Tabs -->
+    <string name="q7_lib_header_title">คลัง Custom</string>
+    <string name="q7_lib_header_subtitle">รวมชุดธีม รูปภาพ Custom วิดีโอ ไอคอน Custom และ Mini Companions ในเครื่องของคุณ</string>
+    <string name="q7_lib_sub_all">ทั้งหมด</string>
+    <string name="q7_lib_sub_themes">ชุดธีม</string>
+    <string name="q7_lib_sub_photos">ภาพ Custom</string>
+    <string name="q7_lib_sub_videos">วิดีโอ</string>
+    <string name="q7_lib_sub_icons">ไอคอน Custom</string>
+    <string name="q7_lib_sub_companions">คอมพาเนียน</string>
+    <string name="q7_lib_all_summary_format">สรุปคลัง: ธีม Custom %1$d ชุด • คอมพาเนียน %2$d ตัว • วิดีโอเครื่อง: %3$s</string>
+    <string name="q7_lib_all_video_ready">พร้อมใช้</string>
+    <string name="q7_lib_all_video_none">ยังไม่มี</string>
+    <string name="q7_lib_photos_empty">ยังไม่มีธีมภาพ Custom เปิดเครื่องมือ Studio เพื่อเปลี่ยนภาพของคุณเป็นธีม 9:16 ได้ทันที</string>
+    <string name="q7_lib_videos_empty">ยังไม่มีแพ็กวิดีโอ Custom เลือกวิดีโอในเครื่องหรือเปิด Video Studio เพื่อสร้างลูปลื่นๆ</string>
+    <string name="q7_lib_btn_open_studio">เปิด Studio Hub</string>
+    <string name="q7_lib_btn_preview_pack">พรีวิวและใช้งาน</string>
+    <string name="q7_lib_local_video_card_title">วิดีโอในเครื่อง (SAF)</string>
+    <string name="q7_lib_local_video_ready_desc">เก็บปลอดภัยใน nira_vault/videos/user_local/ (ไม่ถูกลบเมื่อล้างแคช)</string>
+    <string name="q7_lib_local_video_none_desc">นำเข้าคลิป .mp4 หรือ .webm ผ่าน SAF — เก็บในเครื่อง 100%</string>
+
+    <!-- Mini Companion Store & Vault Tab Binder (4 Quick Actions + Delete Lock) -->
+    <string name="q7_comp_store_title">ร้านค้า Mini Companion (30 มม. 60 FPS)</string>
+    <string name="q7_comp_store_subtitle">ตัวละครจิ๋ว 2.5D แยกชิ้นส่วน เรนเดอร์ใน 1 Draw Call (0 MB RAM เมื่อปิด)</string>
+    <string name="q7_comp_vault_title">คลังคอมพาเนียนและปุ่มลัด 4 อย่าง</string>
+    <string name="q7_comp_vault_subtitle">เปิด/ปิด ปรับขนาด ทดสอบท่าทาง หรือลบแพ็กที่ดาวน์โหลดไว้ได้ทันที</string>
+    <string name="q7_comp_badge_builtin">ติดเครื่อง • ล็อกป้องกันลบ</string>
+    <string name="q7_comp_badge_downloaded">แพ็กที่ดาวน์โหลด</string>
+    <string name="q7_comp_badge_active">กำลังใช้</string>
+    <string name="q7_comp_badge_60fps">ริก 60 FPS</string>
+    <string name="q7_comp_action_toggle">เปิดใช้งาน Mini Companion</string>
+    <string name="q7_comp_action_size_format">ขนาดคอมพาเนียน: %1$.1f ซม. (%2$d มม.)</string>
+    <string name="q7_comp_action_test_pose">ทดสอบแอนิเมชัน / ท่าทาง</string>
+    <string name="q7_comp_action_equip">เลือกใช้งาน</string>
+    <string name="q7_comp_action_equipped">กำลังใช้งาน</string>
+    <string name="q7_comp_action_delete">ลบแพ็ก</string>
+    <string name="q7_comp_action_protected">ป้องกันการลบ</string>
+    <string name="q7_comp_toast_test_pose">สั่งทดสอบแอนิเมชันและท่าทางบนพรีวิวสดแล้ว</string>
+    <string name="q7_comp_toast_protected">ตัวละครหลัก nira_chibi_01 ถูกล็อกป้องกันการลบถาวร</string>
+    <string name="q7_comp_toast_deleted_format">ลบแพ็กคอมพาเนียนแล้ว: %1$s</string>
+    <string name="q7_comp_toast_delete_failed">ไม่สามารถลบแพ็กคอมพาเนียนนี้ได้</string>
+    <string name="q7_comp_delete_confirm_title">ยืนยันการลบแพ็กคอมพาเนียน?</string>
+    <string name="q7_comp_delete_confirm_body">ต้องการลบแพ็ก %1$s ออกจากคลังในเครื่องหรือไม่? ตัวละครติดเครื่อง nira_chibi_01 จะยังคงอยู่ปกติ</string>
+    <string name="q7_comp_store_coming_slot">เตรียมพบแพ็ก Mini Companion 60 FPS เพิ่มเติมผ่าน R2 Catalog โดยไม่เพิ่มขนาดแอป</string>
+
+    <!-- Studio Hub Bento Grid (3 Cards + Photo-to-Companion Reserved Slot) -->
+    <string name="q7_studio_header_title">เครื่องมือ Studio Hub</string>
+    <string name="q7_studio_header_subtitle">สร้างสรรค์ในเครื่อง 100% — รูปภาพ ภาพตัดพื้นหลัง และวิดีโอทุกไฟล์อยู่ในมือถือคุณเท่านั้น</string>
+    <string name="q7_studio_card_photo_title">Photo Studio</string>
+    <string name="q7_studio_card_photo_badge">3 แตะ • ตัดพื้นหลัง AI</string>
+    <string name="q7_studio_card_photo_desc">เปลี่ยนรูปถ่ายเป็นธีม Custom 9:16 พร้อม Depth Clock และพรีเบลอหน้าโฮมด้วย ML Kit ออฟไลน์</string>
+    <string name="q7_studio_card_photo_cta">สร้างธีมจากภาพถ่าย</string>
+    <string name="q7_studio_card_video_title">Video Studio</string>
+    <string name="q7_studio_card_video_badge">Media3 • 0 FFmpeg</string>
+    <string name="q7_studio_card_video_desc">ตัดและปรับวิดีโอในเครื่องให้ลูปลื่นไหล พร้อมภาพปก Poster WebP สำรองอัตโนมัติ</string>
+    <string name="q7_studio_card_video_cta">เปิด Video Studio</string>
+    <string name="q7_studio_card_mixer_title">6-Layer Mixer &amp; GLSL</string>
+    <string name="q7_studio_card_mixer_badge">0 Samplers • เอฟเฟกต์สด</string>
+    <string name="q7_studio_card_mixer_desc">มิกซ์เชดเดอร์ GLSL ตัวละคร 2.5D ออร่าแท่น นาฬิกา Depth Clock และเอฟเฟกต์อากาศสด</string>
+    <string name="q7_studio_card_mixer_cta">เปิด 6-Layer Mixer</string>
+    <string name="q7_studio_card_p2c_title">Photo-to-Companion</string>
+    <string name="q7_studio_card_p2c_badge">เร็วๆ นี้</string>
+    <string name="q7_studio_card_p2c_desc">ช่องสำรองสำหรับเปลี่ยนภาพของคุณเป็น Mini Companion 2.5D เดินได้ขนาด 30 มม.</string>
+    <string name="q7_studio_card_p2c_toast">ฟีเจอร์ Photo-to-Companion เตรียมเปิดตัวในรอบอัปเดตถัดไป!</string>
+    <string name="q7_studio_card_stage_cta">เปิดพรีวิวสดและแผงปรับแต่ง</string>
+
+    <!-- Profile & System Settings Grouped Sections -->
+    <string name="q7_profile_header_title">โปรไฟล์และบัญชี</string>
+    <string name="q7_profile_header_subtitle">ซิงก์ 10 สล็อตคลาวด์ สิทธิ์แพ็กเกจ กล่องข้อเสนอแนะ Zero-PII และ Dual-Blackbox V2</string>
+    <string name="q7_settings_header_title">ตั้งค่าระบบ</string>
+    <string name="q7_settings_header_subtitle">จอภาพและ FPS ภาษาและอากาศ 233 เมือง คอมพาเนียน การล้างแคชปลอดภัย และ OTA</string>
+    <string name="q7_settings_group_display">จอภาพ, FPS และพรีเบลอหน้าโฮม</string>
+    <string name="q7_settings_fps_label">โปรไฟล์อัตรารีเฟรชหน้าจอ</string>
+    <string name="q7_settings_blur_switch">พรีเบลอพื้นหลังหน้าโฮม (16 px ไม่ดรอปแสง)</string>
+    <string name="q7_settings_amoled_switch">พื้นผิวดำสนิท AMOLED กลางคืน</string>
+    <string name="q7_settings_open_customize">เปิดแผงปรับแต่งภาพและเอฟเฟกต์ทั้งหมด</string>
+    <string name="q7_settings_group_lang_weather">ภาษาและสภาพอากาศ (233 เมือง • °C/°F)</string>
+    <string name="q7_settings_weather_summary_format">เมือง: %1$s • หน่วย: %2$s • เอฟเฟกต์อากาศ: %3$s</string>
+    <string name="q7_settings_weather_on">เปิด</string>
+    <string name="q7_settings_weather_off">ปิด</string>
+    <string name="q7_settings_unit_toggle">สลับ °C / °F</string>
+    <string name="q7_settings_open_weather">ตั้งค่า 233 เมืองและเอฟเฟกต์อากาศ</string>
+    <string name="q7_settings_group_companion_storage">Mini Companion และพื้นที่จัดเก็บปลอดภัย</string>
+    <string name="q7_settings_storage_protect_note">การล้างแคชจะเก็บรักษา custom_studio/, videos/user_local/ และ companions/ ไว้ 100%</string>
+    <string name="q7_settings_btn_clear_cache_safe">ล้างแคชชั่วคราวอย่างปลอดภัย</string>
+    <string name="q7_settings_companion_hide_lock">ซ่อน Mini Companion บนหน้าจอล็อก</string>
+    <string name="q7_settings_companion_reset_pos">รีเซ็ตตำแหน่งคอมพาเนียน</string>
+    <string name="q7_settings_companion_reset_toast">รีเซ็ตตำแหน่งคอมพาเนียนกลับกลางจอแล้ว</string>
+    <string name="q7_settings_group_ota_diag">อัปเดต OTA และวินิจฉัยระบบ</string>
 </resources>
 <!-- EOF_VERIFIED: strings.xml -->

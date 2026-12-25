@@ -43,11 +43,11 @@ class PlayUpdateCoordinator(
                 val total = state.totalBytesToDownload().coerceAtLeast(1L)
                 val pct = ((state.bytesDownloaded() * 100L) / total).toInt().coerceIn(0, 100)
                 WallpaperPrefs.setLastPlayUpdateStatus(context, "Downloading($pct%)")
-                stateCallback?.invoke(UpdateUiState.DOWNLOADING, "กำลังดาวน์โหลดอัปเดต Play Store ($pct%)...")
+                stateCallback?.invoke(UpdateUiState.DOWNLOADING, "Downloading Play Store update ($pct%)...")
             }
             InstallStatus.DOWNLOADED -> {
                 WallpaperPrefs.setLastPlayUpdateStatus(context, "ReadyToInstall")
-                stateCallback?.invoke(UpdateUiState.READY_TO_INSTALL, "ดาวน์โหลดอัปเดตเสร็จแล้ว — แตะเพื่อรีสตาร์ตติดตั้ง")
+                stateCallback?.invoke(UpdateUiState.READY_TO_INSTALL, "Update downloaded — tap to restart and install")
             }
             InstallStatus.INSTALLED -> {
                 WallpaperPrefs.setLastPlayUpdateStatus(context, "Installed")
@@ -77,12 +77,12 @@ class PlayUpdateCoordinator(
                     when {
                         info.installStatus() == InstallStatus.DOWNLOADED -> {
                             WallpaperPrefs.setLastPlayUpdateStatus(context, "ReadyToInstall")
-                            onStateChanged(UpdateUiState.READY_TO_INSTALL, "โหลดอัปเดตเสร็จแล้ว — พร้อมรีสตาร์ตติดตั้ง")
+                            onStateChanged(UpdateUiState.READY_TO_INSTALL, "Update ready — tap to restart and install")
                         }
                         info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE &&
                             info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE) -> {
                             WallpaperPrefs.setLastPlayUpdateStatus(context, "Available(VC${info.availableVersionCode()})")
-                            onStateChanged(UpdateUiState.AVAILABLE, "มีเวอร์ชันใหม่ (VC ${info.availableVersionCode()}) บน Google Play")
+                            onStateChanged(UpdateUiState.AVAILABLE, "New version (VC ${info.availableVersionCode()}) available on Google Play")
                         }
                         else -> {
                             WallpaperPrefs.setLastPlayUpdateStatus(context, "UpToDate")

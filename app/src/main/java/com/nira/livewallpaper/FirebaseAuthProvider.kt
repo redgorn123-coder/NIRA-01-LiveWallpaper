@@ -96,7 +96,7 @@ class FirebaseAuthProvider(
             onComplete(
                 false,
                 guestFallback.currentState(),
-                "ยังไม่ได้ตั้งค่า Firebase google-services.json ในรอบบิลด์นี้ (ใช้งาน Guest Mode ได้ปกติ)"
+                "Firebase google-services.json is not configured in this build (Guest Mode remains available)"
             )
             return
         }
@@ -108,7 +108,7 @@ class FirebaseAuthProvider(
                 onComplete(
                     false,
                     currentState(),
-                    "ไม่พบ Google ID Token กรุณาตรวจสอบ SHA-1 / SHA-256 SIG:3E5D56C2 ใน Firebase Console"
+                    "Missing Google ID Token. Verify SHA-1 / SHA-256 SIG:3E5D56C2 in Firebase Console"
                 )
                 return
             }
@@ -117,21 +117,21 @@ class FirebaseAuthProvider(
                 .addOnCompleteListener { authTask ->
                     if (authTask.isSuccessful) {
                         val session = currentState()
-                        onComplete(true, session, "เข้าสู่ระบบ Google สำเร็จ (${session.displayName})")
+                        onComplete(true, session, "Signed in with Google (${session.displayName})")
                     } else {
-                        val errMsg = authTask.exception?.message ?: "Firebase Auth ไม่สำเร็จ"
-                        onComplete(false, currentState(), "เข้าสู่ระบบไม่สำเร็จ: $errMsg")
+                        val errMsg = authTask.exception?.message ?: "Firebase Auth failed"
+                        onComplete(false, currentState(), "Sign-in failed: $errMsg")
                     }
                 }
         } catch (apiEx: ApiException) {
             onComplete(
                 false,
                 currentState(),
-                "Google Sign-In ยกเลิกหรือไม่สำเร็จ (Code ${apiEx.statusCode})"
+                "Google Sign-In canceled or failed (Code ${apiEx.statusCode})"
             )
         } catch (e: Exception) {
             val msg = e.message ?: e.javaClass.simpleName
-            onComplete(false, currentState(), "เกิดข้อผิดพลาดระหว่างล็อกอิน: $msg")
+            onComplete(false, currentState(), "Error during sign-in: $msg")
         }
     }
 
@@ -143,7 +143,7 @@ class FirebaseAuthProvider(
 
     fun deleteCurrentAuthAccount(onComplete: (DeleteAuthStatus, String) -> Unit) {
         if (!isFirebaseConfigured()) {
-            onComplete(DeleteAuthStatus.FAILED, "Firebase ยังไม่ได้เปิดใช้งานในบิลด์นี้")
+            onComplete(DeleteAuthStatus.FAILED, "Firebase is not enabled in this build")
             return
         }
         val user = try {
@@ -152,24 +152,24 @@ class FirebaseAuthProvider(
             null
         }
         if (user == null) {
-            onComplete(DeleteAuthStatus.DELETED, "ไม่พบบัญชีที่เข้าสู่ระบบอยู่")
+            onComplete(DeleteAuthStatus.DELETED, "No signed-in account found")
             return
         }
         user.delete()
             .addOnSuccessListener {
                 try { buildGoogleSignInClient()?.signOut() } catch (_: Exception) { }
-                onComplete(DeleteAuthStatus.DELETED, "ลบบัญชี Firebase Auth สำเร็จ")
+                onComplete(DeleteAuthStatus.DELETED, "Firebase Auth account deleted")
             }
             .addOnFailureListener { e ->
                 if (e is FirebaseAuthRecentLoginRequiredException) {
                     onComplete(
                         DeleteAuthStatus.NEEDS_REAUTH,
-                        "เพื่อความปลอดภัย กรุณายืนยันตัวตนด้วย Google อีกครั้งก่อนลบบัญชีถาวร"
+                        "For security, please re-verify with Google before permanently deleting your account"
                     )
                 } else {
                     onComplete(
                         DeleteAuthStatus.FAILED,
-                        "ลบบัญชีไม่สำเร็จ: ${e.message ?: e.javaClass.simpleName}"
+                        "Account deletion failed: ${e.message ?: e.javaClass.simpleName}"
                     )
                 }
             }
@@ -180,7 +180,7 @@ class FirebaseAuthProvider(
         onComplete: (Boolean, AuthSession, String) -> Unit
     ) {
         if (!isFirebaseConfigured()) {
-            onComplete(false, signOut(), "Firebase ไม่พร้อมใช้งาน")
+            onComplete(false, signOut(), "Firebase is unavailable")
             return
         }
         val user = try {
@@ -189,7 +189,7 @@ class FirebaseAuthProvider(
             null
         }
         if (user == null) {
-            onComplete(true, signOut(), "สลับกลับสู่โหมด Guest เรียบร้อยแล้ว")
+            onComplete(true, signOut(), "Switched back to Guest Mode")
             return
         }
         try {
@@ -197,7 +197,7 @@ class FirebaseAuthProvider(
             val account = task.getResult(ApiException::class.java)
             val idToken = account?.idToken?.trim().orEmpty()
             if (idToken.isEmpty()) {
-                onComplete(false, currentState(), "ไม่พบ Google ID Token สำหรับยืนยันตัวตนซ้ำ")
+                onComplete(false, currentState(), "Missing Google ID Token for re-authentication")
                 return
             }
             val credential = GoogleAuthProvider.getCredential(idToken, null)
@@ -208,20 +208,20 @@ class FirebaseAuthProvider(
                         user.delete()
                             .addOnSuccessListener {
                                 val guestSess = signOut()
-                                onComplete(true, guestSess, "ลบบัญชีและข้อมูลคลาวด์ทั้งหมดเรียบร้อยแล้ว (กลับสู่ Guest Mode)")
+                                onComplete(true, guestSess, "Account and all cloud data deleted (returned to Guest Mode)")
                             }
                             .addOnFailureListener { delEx ->
-                                onComplete(false, currentState(), "ลบบัญชีหลังยืนยันตัวตนไม่สำเร็จ: ${delEx.message ?: "Error"}")
+                                onComplete(false, currentState(), "Account deletion after re-auth failed: ${delEx.message ?: "Error"}")
                             }
                     }
                 }
                 .addOnFailureListener { reEx ->
-                    onComplete(false, currentState(), "ยืนยันตัวตนซ้ำไม่สำเร็จ: ${reEx.message ?: "Error"}")
+                    onComplete(false, currentState(), "Re-authentication failed: ${reEx.message ?: "Error"}")
                 }
         } catch (apiEx: ApiException) {
-            onComplete(false, currentState(), "ยกเลิกการยืนยันตัวตนซ้ำ (Code ${apiEx.statusCode})")
+            onComplete(false, currentState(), "Re-authentication canceled (Code ${apiEx.statusCode})")
         } catch (e: Exception) {
-            onComplete(false, currentState(), "เกิดข้อผิดพลาดระหว่างลบบัญชี: ${e.message ?: e.javaClass.simpleName}")
+            onComplete(false, currentState(), "Error during account deletion: ${e.message ?: e.javaClass.simpleName}")
         }
     }
 

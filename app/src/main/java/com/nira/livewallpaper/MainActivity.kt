@@ -46,6 +46,11 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.nira.livewallpaper.companion.rig.CompanionVaultUiBinder
+import com.nira.livewallpaper.ui.CompanionStoreVaultTabBinder
+import com.nira.livewallpaper.ui.DesignSystemV2Tokens
+import com.nira.livewallpaper.ui.NavFiveCategoryController
+import com.nira.livewallpaper.ui.ProfileSettingsV2UiBinder
+import com.nira.livewallpaper.ui.StudioHubBentoUiBinder
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -55,22 +60,17 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * NIRA 01 Live Wallpaper — V3.3.1 (VC 15 • Hybrid GL 3-Layer Rescue, LKG Safe-Mode, Smart Dock 3 Forms & Opt-In Blackbox).
+ * NIRA 01 Live Wallpaper — V3.6.3 (VC 34 • Queue 7A Design System V2 5-Category UX, Swipe Conflict Guard & 0-Thai-Leak).
  * Pure android.app.Activity + SurfaceView + Edge-to-Edge WindowInsets (API 26-36, Zero AppCompat Bloat).
  *
- * V3.3.1 Rescue & Reliability Additions:
- *   - SafeModeStateGuard.evaluateAndRescueIfNeeded() runs at the start of onCreate() (Zero-Uninstall Rescue from VC < 15 Hybrid GL).
- *   - Safe-Mode Recovery Banner with 1-Tap Opt-In Issue Reporter (pre-selecting Hybrid GL / Crash) + Dismiss button.
- *   - LKG Two-Phase Commit (beginRenderTrial) armed before enabling Hybrid GL 3-Layer overlays or importing SAF video.
- *   - Permanent Opt-In "รายงานปัญหาการใช้งาน" button in Tab 3 (Vault) -> ManualIssueReporter (Zero-PII <= 16 KB, 60s cooldown, Offline Copy/Share).
- *   - Preserves 100% V3.3.0 / V3.2.0 / V3.1.2: Smart Dock 3 Forms (4x1/2x2/4x2 + 1-Tap Pin + NIRA PWA Bridge),
- *     Theme Schema V3, Battery Color Drive, AudioDeviceTrigger toggle, Play In-App Updates Flexible Banner,
- *     2-Step Delete Account, Smart Auto-Clean Piggyback + LRU Cap, LTPO FPS & Diagnostics V3.3.1 (VC 15).
+ * Preserves 100% of V3.1.2-V3.6.2 capabilities: Dual-Blackbox V2, Hybrid GL 3-Layer Rescue, Smart Dock 3 Forms,
+ * 10-Theme Global Store, Photo/Video Studio & 6-Layer Mixer, Per-Character Aura/FX, Mini Companion 30 mm Cutout Rig,
+ * and Zero-PII In-App Feedback Box inside the 5-Category Floating Glass Bottom Bar architecture.
  */
 class MainActivity : Activity(), SurfaceHolder.Callback {
 
     companion object {
-        private const val APP_VERSION_DISPLAY = "V3.6.2 (VC 33)"
+        private const val APP_VERSION_DISPLAY = "V3.6.3 (VC 34)"
         private const val REQ_IMPORT_PATCH_ZIP = 2101
         private const val REQ_IMPORT_LOCAL_VIDEO = 2102
         private const val REQ_PICK_STUDIO_PHOTO = 2103
@@ -82,20 +82,23 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         private const val URL_TERMS_OF_USE = "https://redgorn123-coder.github.io/NIRA-01-LiveWallpaper/terms.html"
         private const val URL_DELETE_ACCOUNT = "https://redgorn123-coder.github.io/NIRA-01-LiveWallpaper/delete-account.html"
 
-        private const val NAV_THEMES = 0
-        private const val NAV_WIDGETS = 1
-        private const val NAV_VAULT = 2
-        private const val NAV_STORE = 3
+        // Queue 7A 5-Category Navigation (0..4) + Full-Bleed Live Stage Preview (-1)
+        private const val NAV_THEMES = -1
+        private const val NAV_STORE = NavFiveCategoryController.CAT_STORE
+        private const val NAV_WIDGETS = NavFiveCategoryController.CAT_LIBRARY
+        private const val NAV_STUDIO = NavFiveCategoryController.CAT_STUDIO
+        private const val NAV_VAULT = NavFiveCategoryController.CAT_PROFILE
+        private const val NAV_SETTINGS = NavFiveCategoryController.CAT_SETTINGS
 
-        private const val COLOR_OBSIDIAN = 0xFF050912.toInt()
+        private const val COLOR_OBSIDIAN = 0xFF000000.toInt()
         private const val COLOR_GLASS_DOCK = 0xDE07101E.toInt()
         private const val COLOR_GLASS_SHEET = 0xF2060D19.toInt()
-        private const val COLOR_CARD_BG = 0xCC0D182B.toInt()
-        private const val COLOR_CYBER = 0xFF00E5FF.toInt()
+        private const val COLOR_CARD_BG = 0xFF121216.toInt()
+        private const val COLOR_CYBER = 0xFF4CE0FF.toInt()
         private const val COLOR_EMERALD = 0xFF0DF5AD.toInt()
-        private const val COLOR_ROYAL = 0xFFF5B82E.toInt()
+        private const val COLOR_ROYAL = 0xFFF5D061.toInt()
         private const val COLOR_DANGER = 0xFFFF4D6D.toInt()
-        private const val COLOR_BORDER = 0xFF203856.toInt()
+        private const val COLOR_BORDER = 0xFF262A38.toInt()
     }
 
     private enum class PreviewEnginePath {
@@ -112,11 +115,20 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private var downloadsTabUiHandles: DownloadsTabUiBinder.UiHandles? = null
     private var myStudioLibraryHandles: PhotoStudioUiBinder.LibraryHandles? = null
     private var selectLibrarySubModeAction: ((Int) -> Unit)? = null
+    private var selectStoreSubTabAction: ((Int) -> Unit)? = null
     private var customizeSheetUiHandles: CustomizeSheetUiBinder.UiHandles? = null
     private var charAuraFxUiHandles: CharacterAuraFxUiBinder.UiHandles? = null
     private var companionVaultUiHandles: CompanionVaultUiBinder.UiHandles? = null
     private var feedbackUiHandles: FeedbackUiBinder.UiHandles? = null
     private var themeStoreUiHandles: ThemeLaunchStoreUiBinder.UiHandles? = null
+    private var bottomBarHandles: NavFiveCategoryController.BottomBarHandles? = null
+    private var storeIconsSubHandles: ProfileSettingsV2UiBinder.RefreshHandles? = null
+    private var storeCompanionSubHandles: CompanionStoreVaultTabBinder.UiHandles? = null
+    private var vaultCompanionSubHandles: CompanionStoreVaultTabBinder.UiHandles? = null
+    private var libAllSubHandles: ProfileSettingsV2UiBinder.RefreshHandles? = null
+    private var libPhotosSubHandles: ProfileSettingsV2UiBinder.RefreshHandles? = null
+    private var libVideosSubHandles: ProfileSettingsV2UiBinder.RefreshHandles? = null
+    private var settingsV2Handles: ProfileSettingsV2UiBinder.RefreshHandles? = null
     private var currentSession: AuthSession? = null
     private var serverBaseEntitlements: UserEntitlements = UserEntitlements.defaultFree()
     private var currentEntitlements: UserEntitlements = UserEntitlements.defaultFree()
@@ -183,6 +195,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
 
     // UI Navigation State
     private var activeNavTab = NAV_THEMES
+    private var lastSelectedCategory = NAV_STORE
     private var activeCarouselIndex = 0
     private var uiHidden = false
     private var customizeSheetOpen = false
@@ -198,6 +211,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var safeModeBannerRow: LinearLayout
     private lateinit var safeModeBannerText: TextView
     private lateinit var engineBadgeText: TextView
+    private lateinit var liveStageToggleBtn: Button
     private lateinit var accountPillBtn: Button
     private lateinit var stageHintPill: TextView
     private lateinit var themeDockContainer: LinearLayout
@@ -206,16 +220,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var btnUseThemeNow: Button
     private lateinit var btnOpenCustomize: Button
     private lateinit var bottomNavBar: LinearLayout
-    private lateinit var navBtnStore: Button
-    private lateinit var navBtnThemes: Button
-    private lateinit var navBtnWidgets: Button
-    private lateinit var navBtnVault: Button
+    private lateinit var categorySwipeHost: NavFiveCategoryController.SwipeConflictGuardFrameLayout
     private lateinit var restoreUiPillBtn: Button
 
-    // Tab 1 (Store), Tab 2 (Library/Widgets & Icons), Tab 3/4 (Downloads & Profile) Overlays
+    // Queue 7A 5-Category Overlays (Store / Library-Custom Vault / Studio Hub / Profile / System Settings)
     private lateinit var storeOverlayScroll: ScrollView
     private lateinit var widgetsOverlayScroll: ScrollView
+    private lateinit var studioOverlayScroll: ScrollView
     private lateinit var vaultOverlayScroll: ScrollView
+    private lateinit var settingsOverlayScroll: ScrollView
     private lateinit var dockOpacityLabel: TextView
     private lateinit var dockOpacitySeekBar: SeekBar
     private lateinit var dockFavoritesSummaryText: TextView
@@ -469,6 +482,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         myStudioLibraryHandles = null
         companionVaultUiHandles?.releasePreviews()
         companionVaultUiHandles = null
+        storeCompanionSubHandles?.release()
+        storeCompanionSubHandles = null
+        vaultCompanionSubHandles?.release()
+        vaultCompanionSubHandles = null
         themeStoreUiHandles?.release()
         themeStoreUiHandles = null
         if (::playUpdateCoordinator.isInitialized) {
@@ -837,16 +854,40 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         themeDockContainer = buildTheme2TapDock()
         root.addView(themeDockContainer)
 
+        categorySwipeHost = NavFiveCategoryController.SwipeConflictGuardFrameLayout(this).apply {
+            visibility = View.GONE
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            isSwipeEnabledProvider = { activeNavTab in NAV_STORE..NAV_SETTINGS && !customizeSheetOpen && !uiHidden }
+            currentCategoryProvider = { activeNavTab.coerceIn(NAV_STORE, NAV_SETTINGS) }
+            onSwipeToCategory = { targetCat: Int -> selectNavTab(targetCat) }
+        }
+
         storeOverlayScroll = buildStoreTabOverlay()
-        root.addView(storeOverlayScroll)
+        categorySwipeHost.addView(storeOverlayScroll)
 
         widgetsOverlayScroll = buildWidgetsPreviewOverlay()
-        root.addView(widgetsOverlayScroll)
+        categorySwipeHost.addView(widgetsOverlayScroll)
+
+        studioOverlayScroll = buildStudioHubOverlay()
+        categorySwipeHost.addView(studioOverlayScroll)
 
         vaultOverlayScroll = buildVaultAndPackageOverlay()
-        root.addView(vaultOverlayScroll)
+        categorySwipeHost.addView(vaultOverlayScroll)
 
-        bottomNavBar = buildBottom3TabNavBar()
+        settingsOverlayScroll = buildSettingsOverlay()
+        categorySwipeHost.addView(settingsOverlayScroll)
+
+        root.addView(categorySwipeHost)
+
+        val navHandles = NavFiveCategoryController.buildFloatingGlassBottomBar(
+            context = this,
+            onCategorySelected = { catIdx: Int -> selectNavTab(catIdx) }
+        )
+        bottomBarHandles = navHandles
+        bottomNavBar = navHandles.barContainer
         root.addView(bottomNavBar)
 
         restoreUiPillBtn = Button(this).apply {
@@ -904,19 +945,20 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             !::vaultOverlayScroll.isInitialized || !::restoreUiPillBtn.isInitialized ||
             !::customizeSheetPanel.isInitialized
         ) return
-        val navHeightPx = dp(60) + safeBottomPx
+        val navHeightPx = dp(82) + safeBottomPx
         topBarContainer.setPadding(
             dp(12) + safeLeftPx,
             dp(10) + safeTopPx,
             dp(12) + safeRightPx,
             dp(8)
         )
-        bottomNavBar.setPadding(
-            dp(10) + safeLeftPx,
-            dp(6),
-            dp(10) + safeRightPx,
-            dp(8) + safeBottomPx
-        )
+        (bottomNavBar.layoutParams as FrameLayout.LayoutParams).apply {
+            leftMargin = dp(12) + safeLeftPx
+            rightMargin = dp(12) + safeRightPx
+            bottomMargin = dp(10) + safeBottomPx
+        }
+        bottomNavBar.requestLayout()
+
         (themeDockContainer.layoutParams as FrameLayout.LayoutParams).apply {
             leftMargin = dp(12) + safeLeftPx
             rightMargin = dp(12) + safeRightPx
@@ -930,26 +972,21 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         stageHintPill.requestLayout()
 
         val overlayTopPad = dp(if (safeModeBannerRow.visibility == View.VISIBLE) 118 else 68) + safeTopPx
-        if (::storeOverlayScroll.isInitialized) {
-            storeOverlayScroll.setPadding(
+        val overlayScrolls = listOfNotNull(
+            if (::storeOverlayScroll.isInitialized) storeOverlayScroll else null,
+            widgetsOverlayScroll,
+            if (::studioOverlayScroll.isInitialized) studioOverlayScroll else null,
+            vaultOverlayScroll,
+            if (::settingsOverlayScroll.isInitialized) settingsOverlayScroll else null
+        )
+        for (sc in overlayScrolls) {
+            sc.setPadding(
                 dp(14) + safeLeftPx,
                 overlayTopPad,
                 dp(14) + safeRightPx,
                 navHeightPx + dp(16)
             )
         }
-        widgetsOverlayScroll.setPadding(
-            dp(14) + safeLeftPx,
-            overlayTopPad,
-            dp(14) + safeRightPx,
-            navHeightPx + dp(16)
-        )
-        vaultOverlayScroll.setPadding(
-            dp(14) + safeLeftPx,
-            overlayTopPad,
-            dp(14) + safeRightPx,
-            navHeightPx + dp(16)
-        )
 
         (restoreUiPillBtn.layoutParams as FrameLayout.LayoutParams).apply {
             rightMargin = dp(16) + safeRightPx
@@ -1113,6 +1150,29 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         })
         bar.addView(brandCol)
 
+        liveStageToggleBtn = Button(this).apply {
+            text = getString(R.string.q7_topbar_back_menu)
+            isAllCaps = false
+            textSize = 10.5f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setTextColor(DesignSystemV2Tokens.COLOR_TEXT_ON_ACCENT)
+            background = makeGlassDrawable(COLOR_CYBER, COLOR_CYBER, 16)
+            setPadding(dp(10), 0, dp(10), 0)
+            isSingleLine = true
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                dp(34)
+            ).apply { marginEnd = dp(6) }
+            setOnClickListener {
+                if (activeNavTab == NAV_THEMES) {
+                    selectNavTab(lastSelectedCategory)
+                } else {
+                    selectNavTab(NAV_THEMES)
+                }
+            }
+        }
+        bar.addView(liveStageToggleBtn)
+
         accountPillBtn = Button(this).apply {
             text = "Guest"
             isAllCaps = false
@@ -1120,7 +1180,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             setTextColor(0xFFD8EEFF.toInt())
             background = makeGlassDrawable(0xAA0A1628.toInt(), COLOR_BORDER, 16)
             setPadding(dp(10), 0, dp(10), 0)
-            maxWidth = dp(112)
+            maxWidth = dp(104)
             isSingleLine = true
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1300,39 +1360,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         return dock
     }
 
-    private fun buildBottom3TabNavBar(): LinearLayout {
-        val nav = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(0xF5040914.toInt())
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM
-            )
-        }
-        navBtnStore = makeNavTabButton(getString(R.string.nav_store), NAV_STORE)
-        navBtnThemes = makeNavTabButton(getString(R.string.nav_live), NAV_THEMES)
-        navBtnWidgets = makeNavTabButton(getString(R.string.nav_library), NAV_WIDGETS)
-        navBtnVault = makeNavTabButton(getString(R.string.nav_profile), NAV_VAULT)
-        nav.addView(navBtnStore)
-        nav.addView(navBtnThemes)
-        nav.addView(navBtnWidgets)
-        nav.addView(navBtnVault)
-        return nav
-    }
-
-    private fun makeNavTabButton(label: String, tabIdx: Int): Button {
-        return Button(this).apply {
-            text = label
-            isAllCaps = false
-            textSize = 11.5f
-            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply {
-                if (tabIdx != NAV_VAULT) marginEnd = dp(6)
-            }
-            setPadding(dp(4), 0, dp(4), 0)
-            setOnClickListener { selectNavTab(tabIdx) }
-        }
+    private fun triggerTestCompanionPoseOnStage() {
+        previewStageRenderer?.setCompanionEnabledLive(true)
+        previewStageRenderer?.resetCompanionPositionLive()
+        previewStageRenderer?.onCompanionTap(previewWidth * 0.5f, previewHeight * 0.82f)
+        notifyWallpaperLocalReload(immediate = true)
+        selectNavTab(NAV_THEMES)
+        refreshAllUi()
     }
 
     private fun openThemeSetPreviewDialog(themeSet: ThemeSetManifest) {
@@ -1442,10 +1476,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         )
     }
 
-    // --- Tab 1 (🏪 Store): V3.5.7 10-Theme Global Launch Store (60% Mass / 40% NIRA 2.5D) ---
+    // --- Category 0 (Store): 4-in-1 Themes / Wallpaper / Icon Pack / Mini Companions ---
     private fun buildStoreTabOverlay(): ScrollView {
         val scroll = ScrollView(this).apply {
-            setBackgroundColor(0xF5040812.toInt())
+            setBackgroundColor(DesignSystemV2Tokens.COLOR_BASE_AMOLED)
             visibility = View.GONE
             isFillViewport = true
             layoutParams = FrameLayout.LayoutParams(
@@ -1453,23 +1487,115 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         }
-        val host = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val rootBody = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+        val themesSubHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         themeStoreUiHandles = ThemeLaunchStoreUiBinder.attachStoreTab(
             activity = this,
-            parent = host,
+            parent = themesSubHost,
             onProClick = { selectNavTab(NAV_VAULT) },
             onDownloadsClick = {
                 selectNavTab(NAV_WIDGETS)
-                selectLibrarySubModeAction?.invoke(2)
+                selectLibrarySubModeAction?.invoke(NavFiveCategoryController.LIB_SUB_THEMES)
             },
             onThemeCardClick = { themeSet: ThemeSetManifest ->
                 openThemeSetPreviewDialog(themeSet)
             },
             onCreateMyThemeClick = {
-                openStudioPhotoPickerSaf()
+                selectNavTab(NAV_STUDIO)
             }
         )
-        scroll.addView(host)
+
+        val wallpaperSubHost = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        ProfileSettingsV2UiBinder.attachStoreWallpaperSubTab(
+            activity = this,
+            parent = wallpaperSubHost,
+            onPreviewMode = { carouselIdx: Int ->
+                selectStarterThemeCard(carouselIdx)
+                selectNavTab(NAV_THEMES)
+            },
+            onPickLocalVideo = { openLocalVideoPickerSaf() }
+        )
+
+        val iconsSubHost = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        storeIconsSubHandles = ProfileSettingsV2UiBinder.attachStoreIconsSubTab(
+            activity = this,
+            parent = iconsSubHost,
+            onIconStyleApplied = {
+                storeIconsSubHandles?.refresh()
+                refreshWidgetsTabUi()
+                refreshDiagnostics()
+            },
+            onOpenPinShortcuts = {
+                selectNavTab(NAV_WIDGETS)
+                selectLibrarySubModeAction?.invoke(NavFiveCategoryController.LIB_SUB_ICONS)
+            }
+        )
+
+        val companionsSubHost = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        storeCompanionSubHandles = CompanionStoreVaultTabBinder.attachStoreCompanionsTab(
+            activity = this,
+            parent = companionsSubHost,
+            onToggleChanged = { enabled: Boolean ->
+                previewStageRenderer?.setCompanionEnabledLive(enabled)
+                notifyWallpaperLocalReload(immediate = true)
+                companionVaultUiHandles?.refresh()
+                vaultCompanionSubHandles?.refresh()
+            },
+            onCompanionEquipped = {
+                previewStageRenderer?.requestPatchHotReload()
+                notifyWallpaperLocalReload(immediate = true)
+                companionVaultUiHandles?.refresh()
+                vaultCompanionSubHandles?.refresh()
+            },
+            onTestCompanionPose = { triggerTestCompanionPoseOnStage() }
+        )
+
+        val stripRef = arrayOfNulls<NavFiveCategoryController.SubTabStripHandles>(1)
+        fun applyStoreSubTab(subIdx: Int) {
+            val safe = NavFiveCategoryController.clampStoreSubTab(subIdx)
+            themesSubHost.visibility = if (safe == NavFiveCategoryController.STORE_SUB_THEMES) View.VISIBLE else View.GONE
+            wallpaperSubHost.visibility = if (safe == NavFiveCategoryController.STORE_SUB_WALLPAPER) View.VISIBLE else View.GONE
+            iconsSubHost.visibility = if (safe == NavFiveCategoryController.STORE_SUB_ICONS) View.VISIBLE else View.GONE
+            companionsSubHost.visibility = if (safe == NavFiveCategoryController.STORE_SUB_COMPANIONS) View.VISIBLE else View.GONE
+            stripRef[0]?.setSelectedIndex(safe)
+            when (safe) {
+                NavFiveCategoryController.STORE_SUB_THEMES ->
+                    themeStoreUiHandles?.refresh(currentEntitlements, playBillingManager?.getCurrentSnapshot()?.livePrices ?: emptyMap())
+                NavFiveCategoryController.STORE_SUB_ICONS -> storeIconsSubHandles?.refresh()
+                NavFiveCategoryController.STORE_SUB_COMPANIONS -> storeCompanionSubHandles?.refresh()
+            }
+        }
+        val strip = NavFiveCategoryController.buildSubTabStrip(
+            context = this,
+            labels = listOf(
+                getString(R.string.q7_store_sub_themes),
+                getString(R.string.q7_store_sub_wallpaper),
+                getString(R.string.q7_store_sub_icons),
+                getString(R.string.q7_store_sub_companions)
+            ),
+            initialIndex = NavFiveCategoryController.STORE_SUB_THEMES,
+            accentArgb = DesignSystemV2Tokens.COLOR_ACCENT_CYAN,
+            onSubTabSelected = { idx: Int -> applyStoreSubTab(idx) }
+        )
+        stripRef[0] = strip
+        selectStoreSubTabAction = { idx: Int -> applyStoreSubTab(idx) }
+
+        rootBody.addView(strip.stripScrollView)
+        rootBody.addView(themesSubHost)
+        rootBody.addView(wallpaperSubHost)
+        rootBody.addView(iconsSubHost)
+        rootBody.addView(companionsSubHost)
+        scroll.addView(rootBody)
         return scroll
     }
 
@@ -1628,95 +1754,190 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             }
         )
 
-        val libSwitchRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(10) }
-        }
-        val btnLibWidgets = Button(this).apply {
-            text = getString(R.string.library_subtab_widgets)
-            isAllCaps = false
-            textSize = 10.5f
-            isSingleLine = true
-            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(4) }
-            setPadding(dp(2), 0, dp(2), 0)
-        }
-        val btnLibStudio = Button(this).apply {
-            text = getString(R.string.library_subtab_studio)
-            isAllCaps = false
-            textSize = 10.5f
-            isSingleLine = true
-            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(4) }
-            setPadding(dp(2), 0, dp(2), 0)
-        }
-        val btnLibDownloads = Button(this).apply {
-            text = getString(R.string.library_subtab_downloads)
-            isAllCaps = false
-            textSize = 10.5f
-            isSingleLine = true
-            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f)
-            setPadding(dp(2), 0, dp(2), 0)
-        }
-        libSwitchRow.addView(btnLibWidgets)
-        libSwitchRow.addView(btnLibStudio)
-        libSwitchRow.addView(btnLibDownloads)
+        val libAllHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        libAllSubHandles = ProfileSettingsV2UiBinder.attachCustomMediaListSection(
+            activity = this,
+            parent = libAllHost,
+            filterVideoOnly = false,
+            includeSummaryBanner = true,
+            onOpenStudioHub = { selectNavTab(NAV_STUDIO) },
+            onPickLocalVideo = { openLocalVideoPickerSaf() },
+            onPreviewCustomPack = { rec: CustomStudioThemeStore.CustomStudioPackRecord ->
+                openCustomStudioPreviewDialog(rec)
+            }
+        )
+        libAllHost.addView(v358MyStudioHost)
 
+        val libPhotosHost = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        libPhotosSubHandles = ProfileSettingsV2UiBinder.attachCustomMediaListSection(
+            activity = this,
+            parent = libPhotosHost,
+            filterVideoOnly = false,
+            includeSummaryBanner = false,
+            onOpenStudioHub = { selectNavTab(NAV_STUDIO) },
+            onPickLocalVideo = { openLocalVideoPickerSaf() },
+            onPreviewCustomPack = { rec: CustomStudioThemeStore.CustomStudioPackRecord ->
+                openCustomStudioPreviewDialog(rec)
+            }
+        )
+
+        val libVideosHost = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        libVideosSubHandles = ProfileSettingsV2UiBinder.attachCustomMediaListSection(
+            activity = this,
+            parent = libVideosHost,
+            filterVideoOnly = true,
+            includeSummaryBanner = false,
+            onOpenStudioHub = { selectNavTab(NAV_STUDIO) },
+            onPickLocalVideo = { openLocalVideoPickerSaf() },
+            onPreviewCustomPack = { rec: CustomStudioThemeStore.CustomStudioPackRecord ->
+                openCustomStudioPreviewDialog(rec)
+            }
+        )
+
+        val vaultCompanionHost = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        vaultCompanionSubHandles = CompanionStoreVaultTabBinder.attachVaultCompanionsTab(
+            activity = this,
+            parent = vaultCompanionHost,
+            onToggleChanged = { enabled: Boolean ->
+                previewStageRenderer?.setCompanionEnabledLive(enabled)
+                notifyWallpaperLocalReload(immediate = true)
+                companionVaultUiHandles?.refresh()
+                storeCompanionSubHandles?.refresh()
+            },
+            onCompanionEquipped = {
+                previewStageRenderer?.requestPatchHotReload()
+                notifyWallpaperLocalReload(immediate = true)
+                companionVaultUiHandles?.refresh()
+                storeCompanionSubHandles?.refresh()
+            },
+            onSizeMmChangedLive = { sizeMm: Float ->
+                previewStageRenderer?.setCompanionSizeMmLive(sizeMm)
+            },
+            onSizeMmCommitted = { sizeMm: Float ->
+                previewStageRenderer?.setCompanionSizeMmLive(sizeMm)
+                notifyWallpaperLocalReload(immediate = false)
+                companionVaultUiHandles?.refresh()
+            },
+            onTestCompanionPose = { triggerTestCompanionPoseOnStage() },
+            onPackDeleted = {
+                previewStageRenderer?.requestPatchHotReload()
+                notifyWallpaperLocalReload(immediate = true)
+                refreshVaultCacheList()
+                companionVaultUiHandles?.refresh()
+                storeCompanionSubHandles?.refresh()
+            }
+        )
+
+        val libStripRef = arrayOfNulls<NavFiveCategoryController.SubTabStripHandles>(1)
         fun applyLibrarySubMode(subIdx: Int) {
-            val isWidgets = (subIdx == 0)
-            val isStudio = (subIdx == 1)
-            val isDownloads = (subIdx == 2)
-            v344WidgetsHost.visibility = if (isWidgets) View.VISIBLE else View.GONE
-            v358MyStudioHost.visibility = if (isStudio) View.VISIBLE else View.GONE
-            v357DownloadsHost.visibility = if (isDownloads) View.VISIBLE else View.GONE
-            btnLibWidgets.setTextColor(if (isWidgets) 0xFF04101C.toInt() else 0xFFD8EEFF.toInt())
-            btnLibWidgets.typeface = Typeface.create(Typeface.SANS_SERIF, if (isWidgets) Typeface.BOLD else Typeface.NORMAL)
-            btnLibWidgets.background = makeGlassDrawable(
-                if (isWidgets) COLOR_CYBER else 0xFF0E1B30.toInt(),
-                if (isWidgets) COLOR_CYBER else 0xFF203856.toInt(),
-                12
-            )
-            btnLibStudio.setTextColor(if (isStudio) 0xFF04101C.toInt() else 0xFFD8EEFF.toInt())
-            btnLibStudio.typeface = Typeface.create(Typeface.SANS_SERIF, if (isStudio) Typeface.BOLD else Typeface.NORMAL)
-            btnLibStudio.background = makeGlassDrawable(
-                if (isStudio) COLOR_EMERALD else 0xFF0E1B30.toInt(),
-                if (isStudio) COLOR_EMERALD else 0xFF203856.toInt(),
-                12
-            )
-            btnLibDownloads.setTextColor(if (isDownloads) 0xFF04101C.toInt() else 0xFFD8EEFF.toInt())
-            btnLibDownloads.typeface = Typeface.create(Typeface.SANS_SERIF, if (isDownloads) Typeface.BOLD else Typeface.NORMAL)
-            btnLibDownloads.background = makeGlassDrawable(
-                if (isDownloads) COLOR_ROYAL else 0xFF0E1B30.toInt(),
-                if (isDownloads) COLOR_ROYAL else 0xFF203856.toInt(),
-                12
-            )
-            if (isStudio) {
-                myStudioLibraryHandles?.refresh()
-            } else if (isDownloads) {
-                downloadsTabUiHandles?.refresh(currentEntitlements)
+            val safe = NavFiveCategoryController.clampLibrarySubTab(subIdx)
+            val isAll = (safe == NavFiveCategoryController.LIB_SUB_ALL)
+            val isThemes = (safe == NavFiveCategoryController.LIB_SUB_THEMES)
+            val isPhotos = (safe == NavFiveCategoryController.LIB_SUB_PHOTOS)
+            val isVideos = (safe == NavFiveCategoryController.LIB_SUB_VIDEOS)
+            val isIcons = (safe == NavFiveCategoryController.LIB_SUB_ICONS)
+            val isComp = (safe == NavFiveCategoryController.LIB_SUB_COMPANIONS)
+
+            libAllHost.visibility = if (isAll) View.VISIBLE else View.GONE
+            v358MyStudioHost.visibility = if (isAll) View.VISIBLE else View.GONE
+            v357DownloadsHost.visibility = if (isThemes) View.VISIBLE else View.GONE
+            libPhotosHost.visibility = if (isPhotos) View.VISIBLE else View.GONE
+            libVideosHost.visibility = if (isVideos) View.VISIBLE else View.GONE
+            v344WidgetsHost.visibility = if (isIcons) View.VISIBLE else View.GONE
+            vaultCompanionHost.visibility = if (isComp) View.VISIBLE else View.GONE
+            libStripRef[0]?.setSelectedIndex(safe)
+
+            when (safe) {
+                NavFiveCategoryController.LIB_SUB_ALL -> {
+                    libAllSubHandles?.refresh()
+                    myStudioLibraryHandles?.refresh()
+                }
+                NavFiveCategoryController.LIB_SUB_THEMES -> downloadsTabUiHandles?.refresh(currentEntitlements)
+                NavFiveCategoryController.LIB_SUB_PHOTOS -> libPhotosSubHandles?.refresh()
+                NavFiveCategoryController.LIB_SUB_VIDEOS -> libVideosSubHandles?.refresh()
+                NavFiveCategoryController.LIB_SUB_ICONS -> refreshWidgetsTabUi()
+                NavFiveCategoryController.LIB_SUB_COMPANIONS -> vaultCompanionSubHandles?.refresh()
             }
         }
+        val libStrip = NavFiveCategoryController.buildSubTabStrip(
+            context = this,
+            labels = listOf(
+                getString(R.string.q7_lib_sub_all),
+                getString(R.string.q7_lib_sub_themes),
+                getString(R.string.q7_lib_sub_photos),
+                getString(R.string.q7_lib_sub_videos),
+                getString(R.string.q7_lib_sub_icons),
+                getString(R.string.q7_lib_sub_companions)
+            ),
+            initialIndex = NavFiveCategoryController.LIB_SUB_ALL,
+            accentArgb = DesignSystemV2Tokens.COLOR_ACCENT_EMERALD,
+            onSubTabSelected = { idx: Int -> applyLibrarySubMode(idx) }
+        )
+        libStripRef[0] = libStrip
         selectLibrarySubModeAction = { idx: Int -> applyLibrarySubMode(idx) }
-        btnLibWidgets.setOnClickListener { applyLibrarySubMode(0) }
-        btnLibStudio.setOnClickListener { applyLibrarySubMode(1) }
-        btnLibDownloads.setOnClickListener { applyLibrarySubMode(2) }
-        applyLibrarySubMode(0)
+        applyLibrarySubMode(NavFiveCategoryController.LIB_SUB_ALL)
 
+        scroll.setBackgroundColor(DesignSystemV2Tokens.COLOR_BASE_AMOLED)
         body.removeAllViews()
-        body.addView(libSwitchRow)
-        body.addView(v344WidgetsHost)
-        body.addView(v358MyStudioHost)
+        body.addView(
+            DesignSystemV2Tokens.createPageHeader(
+                context = this,
+                title = getString(R.string.q7_lib_header_title),
+                subtitle = getString(R.string.q7_lib_header_subtitle)
+            )
+        )
+        body.addView(libStrip.stripScrollView)
+        body.addView(libAllHost)
         body.addView(v357DownloadsHost)
+        body.addView(libPhotosHost)
+        body.addView(libVideosHost)
+        body.addView(v344WidgetsHost)
+        body.addView(vaultCompanionHost)
 
         scroll.addView(body)
         return scroll
     }
 
-    // --- Tab 3 (👤 คลัง & แพ็กเกจ): Play Update + Account + Opt-In Issue Reporter + Auto-Clean + OTA + Diagnostics ---
+    // --- Category 2 (Studio Hub — Center '+' Button): Bento Grid 3 Cards + Photo-to-Companion Reserved ---
+    private fun buildStudioHubOverlay(): ScrollView {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(DesignSystemV2Tokens.COLOR_BASE_AMOLED)
+            visibility = View.GONE
+            isFillViewport = true
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        StudioHubBentoUiBinder.attachStudioHub(
+            activity = this,
+            parent = body,
+            onOpenPhotoStudio = { openStudioPhotoPickerSaf() },
+            onOpenVideoStudio = { openStudioVideoPickerSaf() },
+            onOpenMixerGlsl = { openProceduralMixerStudio() },
+            onOpenLiveStageCustomize = {
+                selectNavTab(NAV_THEMES)
+                openCustomizeSheet()
+            }
+        )
+        scroll.addView(body)
+        return scroll
+    }
+
+    // --- Category 3 (Profile): Account & Entitlements + Queue 6 Feedback Box + Dual-Blackbox V2 ---
     private fun buildVaultAndPackageOverlay(): ScrollView {
         val scroll = ScrollView(this).apply {
-            setBackgroundColor(0xEA050A14.toInt())
+            setBackgroundColor(DesignSystemV2Tokens.COLOR_BASE_AMOLED)
             visibility = View.GONE
             isFillViewport = true
             layoutParams = FrameLayout.LayoutParams(
@@ -1726,17 +1947,18 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         }
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
-        body.addView(TextView(this).apply {
-            text = getString(R.string.vault_header_title)
-            setTextColor(0xFFEAF7FF.toInt())
-            textSize = 16f
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-        })
+        body.addView(
+            DesignSystemV2Tokens.createPageHeader(
+                context = this,
+                title = getString(R.string.q7_profile_header_title),
+                subtitle = getString(R.string.q7_profile_header_subtitle)
+            )
+        )
         vaultVersionBadgeText = TextView(this).apply {
             setTextColor(COLOR_CYBER)
             textSize = 10.5f
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-            setPadding(0, dp(2), 0, dp(8))
+            setPadding(0, 0, 0, dp(8))
         }
         body.addView(vaultVersionBadgeText)
 
@@ -1863,55 +2085,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         accCard.addView(btnDeleteAccount)
         body.addView(accCard)
 
-        // Card 1A: V3.5.6 In-App Language Selector (System / English / ไทย — Strictly Local-Only)
-        val langCard = makeCard(getString(R.string.lang_card_title))
-        langCard.addView(makeSmallLabel(getString(R.string.lang_card_subtitle)))
-        val langRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        }
-        val currentLangMode = LocalePrefHelper.getSelectedLanguage(this)
-        val langChoices = listOf(
-            LocalePrefHelper.LANG_SYSTEM to getString(R.string.lang_option_system),
-            LocalePrefHelper.LANG_EN to getString(R.string.lang_option_en),
-            LocalePrefHelper.LANG_TH to getString(R.string.lang_option_th)
-        )
-        for ((langKey, langLabel) in langChoices) {
-            val isSelected = (langKey == currentLangMode)
-            langRow.addView(Button(this).apply {
-                text = langLabel
-                isAllCaps = false
-                textSize = 11.5f
-                typeface = Typeface.create(Typeface.SANS_SERIF, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
-                setTextColor(if (isSelected) 0xFF04101C.toInt() else 0xFFDCEFFF.toInt())
-                background = makeGlassDrawable(
-                    if (isSelected) COLOR_CYBER else 0xFF102038.toInt(),
-                    if (isSelected) COLOR_CYBER else 0xFF285582.toInt(),
-                    10
-                )
-                layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply { marginEnd = dp(4) }
-                setPadding(dp(4), 0, dp(4), 0)
-                setOnClickListener {
-                    if (LocalePrefHelper.getSelectedLanguage(this@MainActivity) != langKey) {
-                        LocalePrefHelper.setSelectedLanguage(this@MainActivity, langKey)
-                        SmartDockStateManager.broadcastSync(applicationContext)
-                        Toast.makeText(
-                            this@MainActivity,
-                            getString(R.string.lang_switched_toast, langLabel),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        recreate()
-                    }
-                }
-            })
-        }
-        langCard.addView(langRow)
-        body.addView(langCard)
-
-        // Card 1B: V3.5.7 Hybrid Tier Billing Storefront (Single Packs • Studio Pass • Lifetime Pro • Cloudflare Verifier)
+        // Card 1B: V3.5.7 Hybrid Tier Billing Storefront (Entitlements & Pro Tiers)
         billingStoreUiHandles = HybridBillingUiBinder.attachHybridStorefrontCard(
             activity = this,
             parent = body,
@@ -1920,7 +2094,151 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             onVerifierUrlUpdated = { refreshDiagnostics() }
         )
 
-        // Card 2: Smart Auto-Clean
+        // Card 2: V3.6.2 Queue 6 In-App Zero-PII Feedback Box (Decoupled from Dual-Blackbox V2)
+        feedbackUiHandles = FeedbackUiBinder.attachFeedbackCard(
+            activity = this,
+            parent = body,
+            resolveHybrid3Layer = { isHybrid3LayerActive() }
+        )
+
+        // Card 3: Dual-Blackbox V2 Diagnostics Button & Legal Links
+        val legalCard = makeCard(getString(R.string.card_legal_title))
+        legalCard.addView(Button(this).apply {
+            text = getString(R.string.btn_open_blackbox_v2)
+            isAllCaps = false
+            textSize = 12f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setTextColor(0xFF04101C.toInt())
+            background = makeGlassDrawable(COLOR_ROYAL, 0xFFFFE082.toInt(), 10)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(40)
+            ).apply { bottomMargin = dp(8) }
+            setOnClickListener {
+                BlackboxV2UiBinder.showV2DiagnosticsDialog(
+                    activity = this@MainActivity,
+                    defaultCategoryKey = "auto_rescue",
+                    enginePath = resolveCurrentEnginePathKey(),
+                    fpsMode = WallpaperPrefs.getLocalFpsProfile(this@MainActivity),
+                    dispMaxHz = deviceMaxHz.roundToInt(),
+                    onTierCResetDone = {
+                        draftThemeMode = WallpaperPrefs.THEME_25D_CYBERLAB
+                        draftThemeId = ThemeCatalog.THEME_CYBERLAB_25D
+                        draftShowChar = true
+                        draftVideoHud = false
+                        hasUnappliedThemeDraft = false
+                        activeCarouselIndex = themeModeToCarouselIndex(draftThemeMode)
+                        pushDraftToPreviewRenderer()
+                        notifyWallpaperLocalReload(immediate = true)
+                        refreshAllUi()
+                    }
+                )
+            }
+        })
+
+        val legalRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        legalRow.addView(Button(this).apply {
+            text = getString(R.string.btn_privacy_policy)
+            isAllCaps = false
+            textSize = 10.5f
+            setTextColor(0xFFD8EEFF.toInt())
+            background = makeGlassDrawable(0xFF102038.toInt(), 0xFF28537E.toInt(), 10)
+            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(4) }
+            setPadding(dp(4), 0, dp(4), 0)
+            setOnClickListener { openExternalHttpsUrl(URL_PRIVACY_POLICY) }
+        })
+        legalRow.addView(Button(this).apply {
+            text = getString(R.string.btn_terms_of_use)
+            isAllCaps = false
+            textSize = 10.5f
+            setTextColor(0xFFD8EEFF.toInt())
+            background = makeGlassDrawable(0xFF102038.toInt(), 0xFF28537E.toInt(), 10)
+            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(4) }
+            setPadding(dp(4), 0, dp(4), 0)
+            setOnClickListener { openExternalHttpsUrl(URL_TERMS_OF_USE) }
+        })
+        legalRow.addView(Button(this).apply {
+            text = getString(R.string.btn_delete_account_web)
+            isAllCaps = false
+            textSize = 10.5f
+            setTextColor(0xFFFFD8DC.toInt())
+            background = makeGlassDrawable(0xFF26121A.toInt(), 0xFF6B3242.toInt(), 10)
+            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f)
+            setPadding(dp(4), 0, dp(4), 0)
+            setOnClickListener { openExternalHttpsUrl(URL_DELETE_ACCOUNT) }
+        })
+        legalCard.addView(legalRow)
+
+        legalCard.addView(Button(this).apply {
+            text = getString(R.string.btn_background_battery)
+            isAllCaps = false
+            textSize = 12f
+            setTextColor(0xFFD8EEFF.toInt())
+            background = makeGlassDrawable(0xFF102038.toInt(), 0xFF28537E.toInt(), 10)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38))
+            setOnClickListener { openAppBatterySettings() }
+        })
+        body.addView(legalCard)
+
+        scroll.addView(body)
+        return scroll
+    }
+
+    // --- Category 4 (System Settings): Display/FPS/Blur + Language/233 Cities + Companion & Safe Storage + OTA ---
+    private fun buildSettingsOverlay(): ScrollView {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(DesignSystemV2Tokens.COLOR_BASE_AMOLED)
+            visibility = View.GONE
+            isFillViewport = true
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+        settingsV2Handles = ProfileSettingsV2UiBinder.attachSystemSettingsGroupedCards(
+            activity = this,
+            parent = body,
+            onSettingsChangedReload = {
+                previewStageRenderer?.requestPatchHotReload()
+                notifyWallpaperLocalReload(immediate = true)
+                refreshAllUi()
+            },
+            onLanguageChangedRecreate = { recreate() },
+            onOpenFullCustomizeSheet = {
+                selectNavTab(NAV_THEMES)
+                openCustomizeSheet()
+            },
+            onOpenWeather233Cities = {
+                selectNavTab(NAV_THEMES)
+                openCustomizeSheet()
+                customizeSheetUiHandles?.selectTab(1)
+            },
+            onResetCompanionPosition = {
+                previewStageRenderer?.resetCompanionPositionLive()
+                notifyWallpaperLocalReload(immediate = true)
+                companionVaultUiHandles?.refresh()
+                vaultCompanionSubHandles?.refresh()
+            },
+            onSafeCacheCleared = { freedKb: Long, evictedCount: Int ->
+                refreshVaultCacheList()
+                refreshAutoCleanControls()
+                Toast.makeText(
+                    this@MainActivity,
+                    getString(R.string.toast_autoclean_done, freedKb, evictedCount),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        )
+
+        // Smart Auto-Clean Policy Card
         val cleanCard = makeCard(getString(R.string.card_autoclean_title))
         val cleanToggleRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1996,7 +2314,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         })
         body.addView(cleanCard)
 
-        // Card 3: OTA Patch Center & nira_vault Per-Module Cache
+        // OTA Patch Center & nira_vault Per-Module Cache
         val otaCard = makeCard(getString(R.string.card_ota_title))
         patchUrlInput = EditText(this).apply {
             setText(WallpaperPrefs.getPatchManifestUrl(this@MainActivity))
@@ -2089,97 +2407,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         otaCard.addView(vaultCacheContainer)
         body.addView(otaCard)
 
-        // Card 3B: V3.6.2 (VC 33) Queue 6 In-App Zero-PII Feedback Box (Decoupled from Dual-Blackbox V2)
-        feedbackUiHandles = FeedbackUiBinder.attachFeedbackCard(
-            activity = this,
-            parent = body,
-            resolveHybrid3Layer = { isHybrid3LayerActive() }
-        )
-
-        // Card 4: Legal Links (Privacy, Terms of Use, Delete Account), Opt-In Issue Reporter & Background Shortcut
-        val legalCard = makeCard(getString(R.string.card_legal_title))
-        legalCard.addView(Button(this).apply {
-            text = getString(R.string.btn_open_blackbox_v2)
-            isAllCaps = false
-            textSize = 12f
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-            setTextColor(0xFF04101C.toInt())
-            background = makeGlassDrawable(COLOR_ROYAL, 0xFFFFE082.toInt(), 10)
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(40)
-            ).apply { bottomMargin = dp(8) }
-            setOnClickListener {
-                BlackboxV2UiBinder.showV2DiagnosticsDialog(
-                    activity = this@MainActivity,
-                    defaultCategoryKey = "auto_rescue",
-                    enginePath = resolveCurrentEnginePathKey(),
-                    fpsMode = WallpaperPrefs.getLocalFpsProfile(this@MainActivity),
-                    dispMaxHz = deviceMaxHz.roundToInt(),
-                    onTierCResetDone = {
-                        draftThemeMode = WallpaperPrefs.THEME_25D_CYBERLAB
-                        draftThemeId = ThemeCatalog.THEME_CYBERLAB_25D
-                        draftShowChar = true
-                        draftVideoHud = false
-                        hasUnappliedThemeDraft = false
-                        activeCarouselIndex = themeModeToCarouselIndex(draftThemeMode)
-                        pushDraftToPreviewRenderer()
-                        notifyWallpaperLocalReload(immediate = true)
-                        refreshAllUi()
-                    }
-                )
-            }
-        })
-
-        val legalRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(8) }
-        }
-        legalRow.addView(Button(this).apply {
-            text = getString(R.string.btn_privacy_policy)
-            isAllCaps = false
-            textSize = 10.5f
-            setTextColor(0xFFD8EEFF.toInt())
-            background = makeGlassDrawable(0xFF102038.toInt(), 0xFF28537E.toInt(), 10)
-            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(4) }
-            setPadding(dp(4), 0, dp(4), 0)
-            setOnClickListener { openExternalHttpsUrl(URL_PRIVACY_POLICY) }
-        })
-        legalRow.addView(Button(this).apply {
-            text = getString(R.string.btn_terms_of_use)
-            isAllCaps = false
-            textSize = 10.5f
-            setTextColor(0xFFD8EEFF.toInt())
-            background = makeGlassDrawable(0xFF102038.toInt(), 0xFF28537E.toInt(), 10)
-            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(4) }
-            setPadding(dp(4), 0, dp(4), 0)
-            setOnClickListener { openExternalHttpsUrl(URL_TERMS_OF_USE) }
-        })
-        legalRow.addView(Button(this).apply {
-            text = getString(R.string.btn_delete_account_web)
-            isAllCaps = false
-            textSize = 10.5f
-            setTextColor(0xFFFFD8DC.toInt())
-            background = makeGlassDrawable(0xFF26121A.toInt(), 0xFF6B3242.toInt(), 10)
-            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f)
-            setPadding(dp(4), 0, dp(4), 0)
-            setOnClickListener { openExternalHttpsUrl(URL_DELETE_ACCOUNT) }
-        })
-        legalCard.addView(legalRow)
-
-        legalCard.addView(Button(this).apply {
-            text = getString(R.string.btn_background_battery)
-            isAllCaps = false
-            textSize = 12f
-            setTextColor(0xFFD8EEFF.toInt())
-            background = makeGlassDrawable(0xFF102038.toInt(), 0xFF28537E.toInt(), 10)
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38))
-            setOnClickListener { openAppBatterySettings() }
-        })
-        // Card 4+5 folded into V3.4.4 Cyber Glass Frost Diagnostics Accordion (collapsed by default)
         val diagCard = makeCard("Diagnostics $APP_VERSION_DISPLAY")
         diagnosticsText = TextView(this).apply {
             setTextColor(0xFF93B3D0.toInt())
@@ -2189,7 +2416,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             setPadding(0, dp(4), 0, 0)
         }
         diagCard.addView(diagnosticsText)
-        CustomizeSheetUiBinder.attachDiagnosticsAccordion(this, body, listOf(legalCard, diagCard))
+        CustomizeSheetUiBinder.attachDiagnosticsAccordion(this, body, listOf(diagCard))
 
         scroll.addView(body)
         return scroll
@@ -2819,43 +3046,75 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     // =========================================================================
     private fun selectNavTab(tabIdx: Int) {
         activeNavTab = tabIdx
+        if (tabIdx in NAV_STORE..NAV_SETTINGS) {
+            lastSelectedCategory = tabIdx
+        }
         closeCustomizeSheet()
         if (::storeOverlayScroll.isInitialized) {
             storeOverlayScroll.visibility = if (tabIdx == NAV_STORE) View.VISIBLE else View.GONE
         }
         widgetsOverlayScroll.visibility = if (tabIdx == NAV_WIDGETS) View.VISIBLE else View.GONE
+        if (::studioOverlayScroll.isInitialized) {
+            studioOverlayScroll.visibility = if (tabIdx == NAV_STUDIO) View.VISIBLE else View.GONE
+        }
         vaultOverlayScroll.visibility = if (tabIdx == NAV_VAULT) View.VISIBLE else View.GONE
+        if (::settingsOverlayScroll.isInitialized) {
+            settingsOverlayScroll.visibility = if (tabIdx == NAV_SETTINGS) View.VISIBLE else View.GONE
+        }
+        if (::categorySwipeHost.isInitialized) {
+            categorySwipeHost.visibility = if (tabIdx in NAV_STORE..NAV_SETTINGS) View.VISIBLE else View.GONE
+        }
         themeDockContainer.visibility = if (tabIdx == NAV_THEMES && !uiHidden) View.VISIBLE else View.GONE
         stageHintPill.visibility = if (tabIdx == NAV_THEMES && !uiHidden) View.VISIBLE else View.GONE
 
         setPreviewRenderRunning(tabIdx == NAV_THEMES)
         refreshNavBarStyles()
-        if (tabIdx == NAV_STORE) {
-            themeStoreUiHandles?.refresh(currentEntitlements, playBillingManager?.getCurrentSnapshot()?.livePrices ?: emptyMap())
-        } else if (tabIdx == NAV_WIDGETS) {
-            refreshWidgetsTabUi()
-            downloadsTabUiHandles?.refresh(currentEntitlements)
-        } else if (tabIdx == NAV_VAULT) {
-            refreshLobbyStatus()
-            refreshVaultCacheList()
-            refreshAutoCleanControls()
-            refreshDiagnostics()
-            feedbackUiHandles?.refresh()
+        when (tabIdx) {
+            NAV_STORE -> {
+                themeStoreUiHandles?.refresh(currentEntitlements, playBillingManager?.getCurrentSnapshot()?.livePrices ?: emptyMap())
+                storeIconsSubHandles?.refresh()
+                storeCompanionSubHandles?.refresh()
+            }
+            NAV_WIDGETS -> {
+                refreshWidgetsTabUi()
+                libAllSubHandles?.refresh()
+                libPhotosSubHandles?.refresh()
+                libVideosSubHandles?.refresh()
+                myStudioLibraryHandles?.refresh()
+                downloadsTabUiHandles?.refresh(currentEntitlements)
+                vaultCompanionSubHandles?.refresh()
+            }
+            NAV_VAULT -> {
+                refreshLobbyStatus()
+                feedbackUiHandles?.refresh()
+            }
+            NAV_SETTINGS -> {
+                settingsV2Handles?.refresh()
+                refreshVaultCacheList()
+                refreshAutoCleanControls()
+                refreshDiagnostics()
+            }
         }
     }
 
     private fun refreshNavBarStyles() {
-        if (!isUiInitialized || !::navBtnThemes.isInitialized || !::navBtnWidgets.isInitialized || !::navBtnVault.isInitialized) return
-        val accent = activeAccentColor()
-        val pairs = listOf(NAV_STORE to navBtnStore, NAV_THEMES to navBtnThemes, NAV_WIDGETS to navBtnWidgets, NAV_VAULT to navBtnVault)
-        for ((idx, btn) in pairs) {
-            val active = idx == activeNavTab
-            btn.setTextColor(if (active) 0xFF04101C.toInt() else 0xFFD8EEFF.toInt())
-            btn.typeface = Typeface.create(Typeface.SANS_SERIF, if (active) Typeface.BOLD else Typeface.NORMAL)
-            btn.background = makeGlassDrawable(
-                if (active) accent else 0xFF0E1B30.toInt(),
-                if (active) accent else 0xFF203856.toInt(),
-                12
+        if (!isUiInitialized) return
+        val isLiveStage = (activeNavTab == NAV_THEMES)
+        bottomBarHandles?.updateSelection(
+            activeCategory = if (isLiveStage) lastSelectedCategory else activeNavTab,
+            isLiveStageMode = isLiveStage
+        )
+        if (::liveStageToggleBtn.isInitialized) {
+            liveStageToggleBtn.text = getString(
+                if (isLiveStage) R.string.q7_topbar_back_menu else R.string.q7_topbar_live_stage
+            )
+            liveStageToggleBtn.setTextColor(
+                if (isLiveStage) DesignSystemV2Tokens.COLOR_TEXT_ON_ACCENT else DesignSystemV2Tokens.COLOR_TEXT_PRIMARY
+            )
+            liveStageToggleBtn.background = makeGlassDrawable(
+                if (isLiveStage) COLOR_CYBER else DesignSystemV2Tokens.COLOR_SURFACE_ELEVATED,
+                COLOR_CYBER,
+                16
             )
         }
     }
@@ -3939,7 +4198,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 refreshAutoCleanControls()
                 myStudioLibraryHandles?.refresh()
                 selectNavTab(NAV_WIDGETS)
-                selectLibrarySubModeAction?.invoke(1)
+                selectLibrarySubModeAction?.invoke(NavFiveCategoryController.LIB_SUB_ALL)
                 openCustomStudioPreviewDialog(savedRecord)
             }
         )
@@ -4004,7 +4263,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 refreshAutoCleanControls()
                 myStudioLibraryHandles?.refresh()
                 selectNavTab(NAV_WIDGETS)
-                selectLibrarySubModeAction?.invoke(1)
+                selectLibrarySubModeAction?.invoke(NavFiveCategoryController.LIB_SUB_ALL)
                 openCustomStudioPreviewDialog(savedRecord)
             }
         )
@@ -4018,7 +4277,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 refreshAutoCleanControls()
                 myStudioLibraryHandles?.refresh()
                 selectNavTab(NAV_WIDGETS)
-                selectLibrarySubModeAction?.invoke(1)
+                selectLibrarySubModeAction?.invoke(NavFiveCategoryController.LIB_SUB_ALL)
                 openCustomStudioPreviewDialog(savedRecord)
             }
         )

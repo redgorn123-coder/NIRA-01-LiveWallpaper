@@ -23,21 +23,21 @@ object CharacterRegistry {
             base.copy(
                 id = SKIN_TACTICAL,
                 displayName = "Tactical Shorts",
-                subtitle = "ชุดเกราะ NIRA 01 + กางเกงขาสั้น (8572)",
+                subtitle = "NIRA 01 Tactical Armor & Shorts (8572)",
                 engineType = CharacterManifest.ENGINE_25D_PARALLAX,
                 isBuiltInSkin = true
             ),
             base.copy(
                 id = SKIN_BODYSUIT,
                 displayName = "Cyber Bodysuit",
-                subtitle = "บอดี้สูทไซเบอร์เต็มตัว (8568)",
+                subtitle = "Full Cyber Bodysuit (8568)",
                 engineType = CharacterManifest.ENGINE_25D_PARALLAX,
                 isBuiltInSkin = true
             ),
             base.copy(
                 id = SKIN_CASUAL,
                 displayName = "Casual Cyber",
-                subtitle = "เสื้อกล้ามเดรสสั้นกรมท่า-ดำ (8565)",
+                subtitle = "Navy-Black Sleeveless Cyber Dress (8565)",
                 engineType = CharacterManifest.ENGINE_25D_PARALLAX,
                 isBuiltInSkin = true
             )
@@ -116,10 +116,10 @@ object CharacterRegistry {
         val aliasVault = skinId == SKIN_TACTICAL &&
             PatchAssetResolver.resolveLocalFile(context, "characters/nira_01/body.png") != null
         return when {
-            directVault -> "nira_vault พร้อมใช้"
-            aliasVault -> "Vault Alias พร้อมใช้"
-            skinId == SKIN_TACTICAL -> "ฐาน (พร้อมใช้)"
-            else -> "ฐาน (รอ .zip)"
+            directVault -> "nira_vault Ready"
+            aliasVault -> "Vault Alias Ready"
+            skinId == SKIN_TACTICAL -> "Built-in (Ready)"
+            else -> "Base (Pending .zip)"
         }
     }
 

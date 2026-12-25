@@ -31,7 +31,7 @@
     <string name="lang_card_subtitle">Stored locally on this device only (never synced to Cloud Firestore).</string>
     <string name="lang_option_system">System</string>
     <string name="lang_option_en">English</string>
-    <string name="lang_option_th">ไทย</string>
+    <string name="lang_option_th">Thai</string>
     <string name="lang_switched_toast">Language updated: %1$s</string>
 
     <!-- MainActivity Stage, Preview & Safe-Mode -->
@@ -643,5 +643,134 @@
     <string name="feedback_endpoint_cleared_toast">Feedback proxy URL cleared (offline Copy mode).</string>
     <string name="feedback_endpoint_save">Save HTTPS URL</string>
     <string name="feedback_endpoint_saved_toast">Feedback HTTPS proxy URL saved locally.</string>
+
+    <!-- V3.6.3 (VC 34) Queue 7A: Design System V2 5-Category UX, Custom Vault, Studio Hub & Settings -->
+    <string name="q7_nav_store">Store</string>
+    <string name="q7_nav_library">Custom</string>
+    <string name="q7_nav_studio">Studio</string>
+    <string name="q7_nav_profile">Profile</string>
+    <string name="q7_nav_settings">Settings</string>
+    <string name="q7_topbar_live_stage">Live Stage</string>
+    <string name="q7_topbar_back_menu">Menu</string>
+    <string name="q7_swipe_hint_bar">Swipe left or right to switch categories</string>
+
+    <!-- Store Sub-Tabs (4-in-1 Themes / Wallpaper / Icon Pack / Mini Companions) -->
+    <string name="q7_store_sub_themes">4-in-1 Themes</string>
+    <string name="q7_store_sub_wallpaper">Wallpaper</string>
+    <string name="q7_store_sub_icons">Icon Pack</string>
+    <string name="q7_store_sub_companions">Mini Companions</string>
+    <string name="q7_store_wp_title">Live Wallpaper Engines</string>
+    <string name="q7_store_wp_subtitle">Preview any engine on the full-bleed Live Stage before applying to your Home Screen.</string>
+    <string name="q7_store_wp_25d_title">NIRA 2.5D Interactive Stage</string>
+    <string name="q7_store_wp_25d_desc">Stage-locked 2.5D parallax character, 60-tick pedestal, gyro depth &amp; live aura FX.</string>
+    <string name="q7_store_wp_shader_title">Obsidian AMOLED Live Shader</string>
+    <string name="q7_store_wp_shader_desc">Pure #000000 AMOLED canvas with real-time GLSL light waves for peak battery efficiency.</string>
+    <string name="q7_store_wp_video_title">Custom Local Video Loop</string>
+    <string name="q7_store_wp_video_desc">Zero-upload SAF video playback with Direct Fast Path or 2.5D Hybrid GL overlays.</string>
+    <string name="q7_store_wp_btn_preview">Open Live Preview</string>
+    <string name="q7_store_wp_btn_pick_video">Pick Video (SAF)</string>
+    <string name="q7_store_icons_title">Generic Vector Icon Packs (4 Styles)</string>
+    <string name="q7_store_icons_subtitle">100% procedural vector glyphs — zero trademarked logos, zero PNG bloat.</string>
+    <string name="q7_icon_style_cyber_glass">Cyber Glass Frost</string>
+    <string name="q7_icon_style_cyber_glass_desc">Translucent frosted bevel with electric cyan rim highlights.</string>
+    <string name="q7_icon_style_obsidian_neon">Obsidian Neon</string>
+    <string name="q7_icon_style_obsidian_neon_desc">True-black AMOLED core with crisp neon vector strokes.</string>
+    <string name="q7_icon_style_outline_white">Outline White</string>
+    <string name="q7_icon_style_outline_white_desc">Minimal pure-white thin-line vector set for dark wallpapers.</string>
+    <string name="q7_icon_style_monochrome">Adaptive Monochrome</string>
+    <string name="q7_icon_style_monochrome_desc">High-contrast monochrome style synced to your theme accent.</string>
+    <string name="q7_icon_style_applied_toast">Icon style applied: %1$s</string>
+    <string name="q7_icon_btn_apply">Apply Style</string>
+    <string name="q7_icon_btn_active">Active</string>
+    <string name="q7_icon_open_pins">Customize &amp; Pin Home Shortcuts</string>
+
+    <!-- Library / Custom Vault Sub-Tabs -->
+    <string name="q7_lib_header_title">Custom Vault</string>
+    <string name="q7_lib_header_subtitle">All local Custom themes, photos, videos, vector icons, and Mini Companions on this device.</string>
+    <string name="q7_lib_sub_all">All</string>
+    <string name="q7_lib_sub_themes">Theme Sets</string>
+    <string name="q7_lib_sub_photos">Custom Photos</string>
+    <string name="q7_lib_sub_videos">Videos</string>
+    <string name="q7_lib_sub_icons">Custom Icons</string>
+    <string name="q7_lib_sub_companions">Companions</string>
+    <string name="q7_lib_all_summary_format">Vault Summary: %1$d Custom themes • %2$d companions • Local video: %3$s</string>
+    <string name="q7_lib_all_video_ready">Ready</string>
+    <string name="q7_lib_all_video_none">None</string>
+    <string name="q7_lib_photos_empty">No Custom Photo themes yet. Open Studio Hub to turn any photo into a 9:16 depth theme.</string>
+    <string name="q7_lib_videos_empty">No Custom Video packs yet. Pick a local video or open Video Studio to craft a smooth loop.</string>
+    <string name="q7_lib_btn_open_studio">Open Studio Hub</string>
+    <string name="q7_lib_btn_preview_pack">Preview &amp; Apply</string>
+    <string name="q7_lib_local_video_card_title">Local Device Video (SAF)</string>
+    <string name="q7_lib_local_video_ready_desc">Stored locally in nira_vault/videos/user_local/ (protected from cache clean).</string>
+    <string name="q7_lib_local_video_none_desc">Import any local .mp4 or .webm clip via SAF — stays 100% on your device.</string>
+
+    <!-- Mini Companion Store & Vault Tab Binder (4 Quick Actions + Delete Lock) -->
+    <string name="q7_comp_store_title">Mini Companion Store (30 mm 60 FPS)</string>
+    <string name="q7_comp_store_subtitle">2.5D articulated cutout companions rendered in 1 draw call (0 MB RAM when OFF).</string>
+    <string name="q7_comp_vault_title">Companion Vault &amp; Quick Actions</string>
+    <string name="q7_comp_vault_subtitle">Manage installed companions, tune live size, test poses, or remove downloaded packs.</string>
+    <string name="q7_comp_badge_builtin">Built-in • Protected</string>
+    <string name="q7_comp_badge_downloaded">Downloaded Pack</string>
+    <string name="q7_comp_badge_active">Active</string>
+    <string name="q7_comp_badge_60fps">60 FPS Rig</string>
+    <string name="q7_comp_action_toggle">Mini Companion Active</string>
+    <string name="q7_comp_action_size_format">Companion Size: %1$.1f cm (%2$d mm)</string>
+    <string name="q7_comp_action_test_pose">Test Animation / Pose</string>
+    <string name="q7_comp_action_equip">Equip</string>
+    <string name="q7_comp_action_equipped">Equipped</string>
+    <string name="q7_comp_action_delete">Delete Pack</string>
+    <string name="q7_comp_action_protected">Protected</string>
+    <string name="q7_comp_toast_test_pose">Triggered companion animation &amp; pose preview on Live Stage.</string>
+    <string name="q7_comp_toast_protected">Built-in nira_chibi_01 is permanently protected and cannot be deleted.</string>
+    <string name="q7_comp_toast_deleted_format">Deleted companion pack: %1$s</string>
+    <string name="q7_comp_toast_delete_failed">Could not delete companion pack.</string>
+    <string name="q7_comp_delete_confirm_title">Delete Companion Pack?</string>
+    <string name="q7_comp_delete_confirm_body">Remove downloaded pack %1$s from local companion vault? Built-in nira_chibi_01 remains unaffected.</string>
+    <string name="q7_comp_store_coming_slot">More 60 FPS Mini Companions coming via R2 Catalog — zero app bloat.</string>
+
+    <!-- Studio Hub Bento Grid (3 Cards + Photo-to-Companion Reserved Slot) -->
+    <string name="q7_studio_header_title">Studio Hub</string>
+    <string name="q7_studio_header_subtitle">100% Local-Only creative suite — every photo, cutout, and video stays on your phone.</string>
+    <string name="q7_studio_card_photo_title">Photo Studio</string>
+    <string name="q7_studio_card_photo_badge">3-Tap • AI Cutout</string>
+    <string name="q7_studio_card_photo_desc">Turn any gallery photo into a 9:16 Depth Clock + Home Blur Custom theme with on-device ML Kit cutout.</string>
+    <string name="q7_studio_card_photo_cta">Create Photo Theme</string>
+    <string name="q7_studio_card_video_title">Video Studio</string>
+    <string name="q7_studio_card_video_badge">Media3 • 0 FFmpeg</string>
+    <string name="q7_studio_card_video_desc">Trim, loop, and optimize local videos into ultra-smooth wallpapers with automatic Poster WebP fallback.</string>
+    <string name="q7_studio_card_video_cta">Open Video Studio</string>
+    <string name="q7_studio_card_mixer_title">6-Layer Mixer &amp; GLSL</string>
+    <string name="q7_studio_card_mixer_badge">0 Samplers • Live FX</string>
+    <string name="q7_studio_card_mixer_desc">Combine procedural GLSL shaders, 2.5D character, pedestal aura, Depth Clock, and live weather particles.</string>
+    <string name="q7_studio_card_mixer_cta">Launch 6-Layer Mixer</string>
+    <string name="q7_studio_card_p2c_title">Photo-to-Companion</string>
+    <string name="q7_studio_card_p2c_badge">Coming Soon</string>
+    <string name="q7_studio_card_p2c_desc">Reserved slot for turning your own artwork into a walking 30 mm 2.5D Mini Companion rig.</string>
+    <string name="q7_studio_card_p2c_toast">Photo-to-Companion is reserved for an upcoming release — stay tuned!</string>
+    <string name="q7_studio_card_stage_cta">Open Live Stage &amp; Customize Sheet</string>
+
+    <!-- Profile & System Settings Grouped Sections -->
+    <string name="q7_profile_header_title">Profile &amp; Account</string>
+    <string name="q7_profile_header_subtitle">Cloud 10-Slot sync, entitlements, Zero-PII Feedback Box, and Dual-Blackbox V2 diagnostics.</string>
+    <string name="q7_settings_header_title">System Settings</string>
+    <string name="q7_settings_header_subtitle">Display &amp; FPS, Language &amp; 233 Cities Weather, Mini Companion, Storage Cache, and OTA.</string>
+    <string name="q7_settings_group_display">Display, FPS &amp; Home Blur</string>
+    <string name="q7_settings_fps_label">Refresh Rate Profile</string>
+    <string name="q7_settings_blur_switch">Home Screen Pre-Blur (16 px, 0% dimming)</string>
+    <string name="q7_settings_amoled_switch">AMOLED Obsidian Night Surface</string>
+    <string name="q7_settings_open_customize">Open Full Visual &amp; FX Customize Sheet</string>
+    <string name="q7_settings_group_lang_weather">Language &amp; Weather (233 Cities • °C/°F)</string>
+    <string name="q7_settings_weather_summary_format">City: %1$s • Unit: %2$s • Weather FX: %3$s</string>
+    <string name="q7_settings_weather_on">ON</string>
+    <string name="q7_settings_weather_off">OFF</string>
+    <string name="q7_settings_unit_toggle">Toggle °C / °F</string>
+    <string name="q7_settings_open_weather">Configure 233 Cities &amp; Weather FX</string>
+    <string name="q7_settings_group_companion_storage">Mini Companion &amp; Safe Storage</string>
+    <string name="q7_settings_storage_protect_note">Clear Cache strictly preserves custom_studio/, videos/user_local/, and companions/.</string>
+    <string name="q7_settings_btn_clear_cache_safe">Clear Temp Cache Safely</string>
+    <string name="q7_settings_companion_hide_lock">Hide Mini Companion on Lock Screen</string>
+    <string name="q7_settings_companion_reset_pos">Reset Companion Position</string>
+    <string name="q7_settings_companion_reset_toast">Companion position reset to center floor.</string>
+    <string name="q7_settings_group_ota_diag">OTA Updates &amp; Diagnostics</string>
 </resources>
 <!-- EOF_VERIFIED: strings.xml -->

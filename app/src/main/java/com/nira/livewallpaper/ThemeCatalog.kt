@@ -30,7 +30,7 @@ object ThemeCatalog {
             stageId = "cyberlab_calm",
             characterId = WallpaperPrefs.DEFAULT_CHARACTER_ID,
             defaultDockForm = SmartDockStateManager.DOCK_HALO_CAPSULE,
-            description = "Stage-Locked 2.5D + แท่น 60 ขีด + Bevel AO 0.68"
+            description = "Stage-Locked 2.5D + 60-Tick Pedestal + Bevel AO 0.68"
         ),
         ThemeBundleManifest(
             themeId = THEME_OBSIDIAN_SHADER,
@@ -44,11 +44,11 @@ object ThemeCatalog {
             stageId = "cyberlab_calm",
             characterId = WallpaperPrefs.DEFAULT_CHARACTER_ID,
             defaultDockForm = SmartDockStateManager.DOCK_HALO_CAPSULE,
-            description = "โหมดมินิมอลไร้ตัวละคร ประหยัดแบตสูงสุด"
+            description = "Character-free minimal mode for maximum battery savings"
         ),
         ThemeBundleManifest(
             themeId = THEME_USER_LOCAL_VIDEO,
-            displayName = "วิดีโอส่วนตัวจากเครื่อง (SAF)",
+            displayName = "Local Device Video (SAF)",
             tier = ThemeBundleManifest.TIER_FREE,
             priceHintThb = 0,
             engineMode = ThemeBundleManifest.MODE_DIRECT_VIDEO,
@@ -58,7 +58,7 @@ object ThemeCatalog {
             stageId = "cyberlab_calm",
             characterId = WallpaperPrefs.DEFAULT_CHARACTER_ID,
             defaultDockForm = SmartDockStateManager.DOCK_HALO_CAPSULE,
-            description = "Direct Fast Path (0% OpenGL) หรือซ้อน 2.5D Hybrid GL"
+            description = "Direct Fast Path (0% OpenGL) or 2.5D Hybrid GL overlay"
         ),
         ThemeBundleManifest(
             themeId = THEME_ROYAL_GOLD_25D,
@@ -72,7 +72,7 @@ object ThemeCatalog {
             stageId = "cyberlab_calm",
             characterId = WallpaperPrefs.DEFAULT_CHARACTER_ID,
             defaultDockForm = SmartDockStateManager.DOCK_ORBIT_RING,
-            description = "ชุดสีทอง Executive + ซิงก์ Orbit Ring & Material You"
+            description = "Executive gold palette + Orbit Ring & Material You sync"
         ),
         ThemeBundleManifest(
             themeId = THEME_NEON_OVERDRIVE_PASS,
@@ -86,7 +86,7 @@ object ThemeCatalog {
             stageId = "cyberlab_calm",
             characterId = WallpaperPrefs.DEFAULT_CHARACTER_ID,
             defaultDockForm = SmartDockStateManager.DOCK_CYBER_DECK,
-            description = "ธีมครบเซตคู่ Cyber Command Deck 4x2 + 1-Tap NIRA AI"
+            description = "Full theme set paired with Cyber Command Deck 4x2 + 1-Tap NIRA AI"
         )
     )
 
@@ -138,7 +138,7 @@ object ThemeCatalog {
                 if (isThemeUnlocked(theme, entitlements)) {
                     if (INTERNAL_TESTING_PREVIEW_UNLOCK) "CURATED • PREVIEW" else "OWNED"
                 } else {
-                    "฿${theme.priceHintThb.coerceAtLeast(39)}"
+                    "THB ${theme.priceHintThb.coerceAtLeast(39)}"
                 }
             }
             ThemeBundleManifest.TIER_NIRA_PASS -> {

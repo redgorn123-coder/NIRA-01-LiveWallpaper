@@ -182,7 +182,7 @@ object WallpaperPrefs {
     const val FALLBACK_CHARACTER_ID = "nira_01"
     const val DEFAULT_STAGE_ASSET = "stages/cyberlab_calm.png"
     const val DEFAULT_SHOW_CHARACTER = true
-    const val DEFAULT_PATCH_VERSION = "Bundled V3.6.2"
+    const val DEFAULT_PATCH_VERSION = "Bundled V3.6.3"
     const val DEFAULT_PATCH_MANIFEST_URL = "https://redgorn123-coder.github.io/NIRA-01-LiveWallpaper/patch_manifest.json"
 
     // Local-Only 3D Resolution Quality ("low" | "medium" | "high")
@@ -219,7 +219,8 @@ object WallpaperPrefs {
     fun migrateV311DefaultsIfNeeded(context: Context) {
         val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
         val curPatchVer = prefs.getString(KEY_ACTIVE_PATCH_VERSION, "").orEmpty()
-        if (curPatchVer.equals("Bundled V3.6.1", ignoreCase = true) ||
+        if (curPatchVer.equals("Bundled V3.6.2", ignoreCase = true) ||
+            curPatchVer.equals("Bundled V3.6.1", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.6.0", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.5.9", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.5.8", ignoreCase = true) ||
