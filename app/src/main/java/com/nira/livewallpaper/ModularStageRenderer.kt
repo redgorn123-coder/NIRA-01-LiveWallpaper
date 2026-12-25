@@ -1367,6 +1367,7 @@ class ModularStageRenderer(
     private fun syncCompanionAtlasOnGlThread() {
         if (localCompanionEnabled) {
             companionRenderer.ensureAtlasLoaded(context, localCompanionId)
+            companionAnimator.configureFromManifest(companionRenderer.getActiveManifest())
         } else {
             companionRenderer.releaseAtlasTexture()
             companionPhysics.setInteractive(false)
@@ -1653,6 +1654,7 @@ class ModularStageRenderer(
         companionAnimator.reset()
         if (localCompanionEnabled) {
             companionRenderer.ensureAtlasLoaded(context, localCompanionId)
+            companionAnimator.configureFromManifest(companionRenderer.getActiveManifest())
         }
     }
 
@@ -2796,6 +2798,7 @@ class ModularStageRenderer(
         if (drawCompanionNow) {
             if (!companionRenderer.isAtlasLoaded()) {
                 companionRenderer.ensureAtlasLoaded(context, localCompanionId)
+                companionAnimator.configureFromManifest(companionRenderer.getActiveManifest())
             }
             companionPhysics.step(dt)
             if (companionPhysics.consumeLandingSquashFlag()) {

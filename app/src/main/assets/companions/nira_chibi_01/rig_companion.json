@@ -1,0 +1,985 @@
+{
+  "schemaVersion": "1.0.0",
+  "companionId": "nira_chibi_01",
+  "displayName": {
+    "en": "NIRA 01 Chibi",
+    "th": "NIRA 01 จิ๋ว"
+  },
+  "author": "NIRA Studio",
+  "builtIn": true,
+  "deleteProtected": true,
+  "assets": {
+    "atlas": "parts_atlas.webp",
+    "preview": "preview.webp",
+    "atlasWidth": 2000,
+    "atlasHeight": 2000,
+    "previewSize": 512,
+    "premultipliedAlpha": false,
+    "trueAlphaDefringePx": 1,
+    "atlasSha256": "aabbcac8283290ea2dd6bc847e927a5a28376190723195e1b135b6babd03ac51",
+    "previewSha256": "5c38ed9df7180217fe76b8f5a9f4359d461a8af5d645ab5513a412562273727b"
+  },
+  "physicalScale": {
+    "physicalHeightMm": 30.0,
+    "minHeightCm": 2.0,
+    "maxHeightCm": 4.5,
+    "referenceRigHeightUnits": 1.0,
+    "footAnchorY": 0.0,
+    "hitBoxWidthRatio": 0.72,
+    "hitBoxHeightRatio": 1.05
+  },
+  "animationConfig": {
+    "poseCrossfadeMs": 180,
+    "landingSquashScaleX": 1.13,
+    "landingSquashScaleY": 0.87,
+    "dragMaxSwingDeg": 25.0,
+    "idleBreatheAmplitude": 0.014,
+    "blinkIntervalSec": [
+      2.6,
+      5.0
+    ],
+    "blinkDurationSec": 0.14,
+    "ltpoFpsProfile": {
+      "activeStates": 60,
+      "idleStates": 24,
+      "sleepState": 12,
+      "hidden": 0
+    },
+    "asymmetryPolicy": "Z_ORDER_SWAP_NO_X_FLIP"
+  },
+  "springBones": [
+    {
+      "boneId": "Hair_Back",
+      "stiffness": 115.0,
+      "damping": 11.5,
+      "maxAngleDeg": 24.0,
+      "gravityBias": 0.18
+    },
+    {
+      "boneId": "Hair_Side_L",
+      "stiffness": 165.0,
+      "damping": 13.0,
+      "maxAngleDeg": 28.0,
+      "gravityBias": 0.12
+    },
+    {
+      "boneId": "Hair_Side_R",
+      "stiffness": 165.0,
+      "damping": 13.0,
+      "maxAngleDeg": 28.0,
+      "gravityBias": 0.12
+    }
+  ],
+  "drawOrder": {
+    "facingRight": [
+      "Hair_Back",
+      "Thigh_L",
+      "Calf_L",
+      "Shoe_L",
+      "Arm_L",
+      "Pelvis",
+      "Torso",
+      "Thigh_R",
+      "Calf_R",
+      "Boot_R",
+      "Head",
+      "Blush",
+      "Eyes",
+      "Mouth",
+      "Hair_Side_L",
+      "Hair_Bangs",
+      "Hair_Side_R",
+      "Cyber_Horns",
+      "Arm_R",
+      "Prop_Overlay"
+    ],
+    "facingLeft": [
+      "Hair_Back",
+      "Thigh_R",
+      "Calf_R",
+      "Boot_R",
+      "Arm_R",
+      "Pelvis",
+      "Torso",
+      "Thigh_L",
+      "Calf_L",
+      "Shoe_L",
+      "Head",
+      "Blush",
+      "Eyes",
+      "Mouth",
+      "Hair_Side_R",
+      "Hair_Bangs",
+      "Hair_Side_L",
+      "Cyber_Horns",
+      "Arm_L",
+      "Prop_Overlay"
+    ]
+  },
+  "bones": [
+    {
+      "id": "Root",
+      "parent": null,
+      "localPos": [
+        0.0,
+        0.0
+      ],
+      "pivot": [
+        0.5,
+        0.0
+      ],
+      "size": [
+        0.0,
+        0.0
+      ],
+      "partId": null,
+      "notes": "World anchor at feet center (posX, posY, 30mm scale, Squash/Stretch, BodyTilt)"
+    },
+    {
+      "id": "Pelvis",
+      "parent": "Root",
+      "localPos": [
+        0.0,
+        0.34
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        0.24,
+        0.13
+      ],
+      "partId": "pelvis_shorts"
+    },
+    {
+      "id": "Thigh_R",
+      "parent": "Pelvis",
+      "localPos": [
+        -0.06,
+        -0.04
+      ],
+      "pivot": [
+        0.5,
+        0.12
+      ],
+      "size": [
+        0.11,
+        0.18
+      ],
+      "partId": "leg_r_cyborg_thigh",
+      "notes": "Right cyborg leg (asymmetric)"
+    },
+    {
+      "id": "Calf_R",
+      "parent": "Thigh_R",
+      "localPos": [
+        0.0,
+        -0.14
+      ],
+      "pivot": [
+        0.5,
+        0.14
+      ],
+      "size": [
+        0.09,
+        0.14
+      ],
+      "partId": "leg_r_cyborg_calf"
+    },
+    {
+      "id": "Boot_R",
+      "parent": "Calf_R",
+      "localPos": [
+        0.005,
+        -0.11
+      ],
+      "pivot": [
+        0.42,
+        0.22
+      ],
+      "size": [
+        0.1,
+        0.09
+      ],
+      "partId": "leg_r_cyborg_boot"
+    },
+    {
+      "id": "Thigh_L",
+      "parent": "Pelvis",
+      "localPos": [
+        0.06,
+        -0.04
+      ],
+      "pivot": [
+        0.5,
+        0.12
+      ],
+      "size": [
+        0.1,
+        0.17
+      ],
+      "partId": "leg_l_human_thigh",
+      "notes": "Left human leg (asymmetric)"
+    },
+    {
+      "id": "Calf_L",
+      "parent": "Thigh_L",
+      "localPos": [
+        0.0,
+        -0.14
+      ],
+      "pivot": [
+        0.5,
+        0.14
+      ],
+      "size": [
+        0.08,
+        0.13
+      ],
+      "partId": "leg_l_human_calf"
+    },
+    {
+      "id": "Shoe_L",
+      "parent": "Calf_L",
+      "localPos": [
+        0.005,
+        -0.11
+      ],
+      "pivot": [
+        0.42,
+        0.25
+      ],
+      "size": [
+        0.1,
+        0.08
+      ],
+      "partId": "leg_l_human_shoe"
+    },
+    {
+      "id": "Torso",
+      "parent": "Pelvis",
+      "localPos": [
+        0.0,
+        0.07
+      ],
+      "pivot": [
+        0.5,
+        0.88
+      ],
+      "size": [
+        0.24,
+        0.22
+      ],
+      "partId": "torso_nira01"
+    },
+    {
+      "id": "Arm_R",
+      "parent": "Torso",
+      "localPos": [
+        -0.1,
+        0.16
+      ],
+      "pivot": [
+        0.35,
+        0.12
+      ],
+      "size": [
+        0.12,
+        0.22
+      ],
+      "partId": "arm_r_black_sleeve",
+      "notes": "Right human arm with fitted long black off-shoulder sleeve & fingerless glove"
+    },
+    {
+      "id": "Arm_L",
+      "parent": "Torso",
+      "localPos": [
+        0.1,
+        0.16
+      ],
+      "pivot": [
+        0.68,
+        0.12
+      ],
+      "size": [
+        0.13,
+        0.23
+      ],
+      "partId": "arm_l_cyborg",
+      "notes": "Single left cyborg mechanical arm (waves on TAP_REACT)"
+    },
+    {
+      "id": "Head",
+      "parent": "Torso",
+      "localPos": [
+        0.0,
+        0.2
+      ],
+      "pivot": [
+        0.5,
+        0.88
+      ],
+      "size": [
+        0.36,
+        0.34
+      ],
+      "partId": "head_base"
+    },
+    {
+      "id": "Hair_Back",
+      "parent": "Head",
+      "localPos": [
+        0.0,
+        0.18
+      ],
+      "pivot": [
+        0.5,
+        0.18
+      ],
+      "size": [
+        0.46,
+        0.56
+      ],
+      "partId": "hair_back",
+      "springBone": true
+    },
+    {
+      "id": "Blush",
+      "parent": "Head",
+      "localPos": [
+        0.0,
+        0.12
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        0.26,
+        0.1
+      ],
+      "partId": "face_blush"
+    },
+    {
+      "id": "Eyes",
+      "parent": "Head",
+      "localPos": [
+        0.0,
+        0.15
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        0.28,
+        0.12
+      ],
+      "partId": "eyes_open",
+      "swappableSlot": "eyes"
+    },
+    {
+      "id": "Mouth",
+      "parent": "Head",
+      "localPos": [
+        0.0,
+        0.08
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        0.08,
+        0.05
+      ],
+      "partId": "mouth_smile",
+      "swappableSlot": "mouth"
+    },
+    {
+      "id": "Hair_Bangs",
+      "parent": "Head",
+      "localPos": [
+        0.0,
+        0.23
+      ],
+      "pivot": [
+        0.5,
+        0.2
+      ],
+      "size": [
+        0.38,
+        0.3
+      ],
+      "partId": "hair_bangs"
+    },
+    {
+      "id": "Hair_Side_L",
+      "parent": "Head",
+      "localPos": [
+        -0.15,
+        0.22
+      ],
+      "pivot": [
+        0.5,
+        0.1
+      ],
+      "size": [
+        0.11,
+        0.32
+      ],
+      "partId": "hair_side_l",
+      "springBone": true
+    },
+    {
+      "id": "Hair_Side_R",
+      "parent": "Head",
+      "localPos": [
+        0.15,
+        0.22
+      ],
+      "pivot": [
+        0.5,
+        0.1
+      ],
+      "size": [
+        0.11,
+        0.32
+      ],
+      "partId": "hair_side_r",
+      "springBone": true
+    },
+    {
+      "id": "Cyber_Horns",
+      "parent": "Head",
+      "localPos": [
+        0.0,
+        0.32
+      ],
+      "pivot": [
+        0.5,
+        0.85
+      ],
+      "size": [
+        0.32,
+        0.17
+      ],
+      "partId": "cyber_horns"
+    },
+    {
+      "id": "Prop_Overlay",
+      "parent": "Head",
+      "localPos": [
+        0.22,
+        0.34
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        0.18,
+        0.18
+      ],
+      "partId": "prop_zzz",
+      "swappableSlot": "prop",
+      "visibleByDefault": false
+    }
+  ],
+  "partsUv": {
+    "_calibrationNote": "Pixel-tight calibrated normalized UV [u0, v0, u1, v1] (+bilinear pad) verified on 2000x2000 True-Alpha parts_atlas.webp.",
+    "head_base": {
+      "uv": [
+        0.06641,
+        0.13281,
+        0.19531,
+        0.29834
+      ],
+      "px": [
+        133,
+        266,
+        391,
+        597
+      ],
+      "row": 1,
+      "col": 1
+    },
+    "hair_back": {
+      "uv": [
+        0.24072,
+        0.12256,
+        0.41553,
+        0.35693
+      ],
+      "px": [
+        481,
+        245,
+        831,
+        714
+      ],
+      "row": 1,
+      "col": 2
+    },
+    "hair_bangs": {
+      "uv": [
+        0.44922,
+        0.13281,
+        0.60449,
+        0.27686
+      ],
+      "px": [
+        898,
+        266,
+        1209,
+        554
+      ],
+      "row": 1,
+      "col": 3
+    },
+    "hair_side_l": {
+      "uv": [
+        0.64258,
+        0.12842,
+        0.69141,
+        0.2998
+      ],
+      "px": [
+        1285,
+        257,
+        1383,
+        600
+      ],
+      "row": 1,
+      "col": 4
+    },
+    "hair_side_r": {
+      "uv": [
+        0.71484,
+        0.12842,
+        0.76416,
+        0.2998
+      ],
+      "px": [
+        1430,
+        257,
+        1528,
+        600
+      ],
+      "row": 1,
+      "col": 5
+    },
+    "cyber_horns": {
+      "uv": [
+        0.81738,
+        0.14209,
+        0.92969,
+        0.22607
+      ],
+      "px": [
+        1635,
+        284,
+        1859,
+        452
+      ],
+      "row": 1,
+      "col": 6
+    },
+    "eyes_open": {
+      "uv": [
+        0.05957,
+        0.4248,
+        0.20459,
+        0.48291
+      ],
+      "px": [
+        119,
+        850,
+        409,
+        966
+      ],
+      "row": 2,
+      "col": 1
+    },
+    "eyes_closed": {
+      "uv": [
+        0.24805,
+        0.42822,
+        0.38379,
+        0.48096
+      ],
+      "px": [
+        496,
+        856,
+        768,
+        962
+      ],
+      "row": 2,
+      "col": 2
+    },
+    "eyes_wink": {
+      "uv": [
+        0.43066,
+        0.4248,
+        0.57227,
+        0.48242
+      ],
+      "px": [
+        861,
+        850,
+        1145,
+        965
+      ],
+      "row": 2,
+      "col": 3
+    },
+    "mouth_smile": {
+      "uv": [
+        0.61914,
+        0.44971,
+        0.65723,
+        0.46533
+      ],
+      "px": [
+        1238,
+        899,
+        1314,
+        931
+      ],
+      "row": 2,
+      "col": 4
+    },
+    "mouth_happy": {
+      "uv": [
+        0.67236,
+        0.44385,
+        0.71143,
+        0.47314
+      ],
+      "px": [
+        1345,
+        888,
+        1423,
+        946
+      ],
+      "row": 2,
+      "col": 5
+    },
+    "mouth_surprised": {
+      "uv": [
+        0.72754,
+        0.44434,
+        0.75,
+        0.4707
+      ],
+      "px": [
+        1455,
+        889,
+        1500,
+        941
+      ],
+      "row": 2,
+      "col": 6
+    },
+    "face_blush": {
+      "uv": [
+        0.79688,
+        0.44775,
+        0.93652,
+        0.49023
+      ],
+      "px": [
+        1594,
+        896,
+        1873,
+        980
+      ],
+      "row": 2,
+      "col": 7
+    },
+    "torso_nira01": {
+      "uv": [
+        0.0918,
+        0.56348,
+        0.21582,
+        0.71387
+      ],
+      "px": [
+        184,
+        1127,
+        432,
+        1428
+      ],
+      "row": 3,
+      "col": 1
+    },
+    "pelvis_shorts": {
+      "uv": [
+        0.30957,
+        0.58984,
+        0.46045,
+        0.6875
+      ],
+      "px": [
+        619,
+        1180,
+        921,
+        1375
+      ],
+      "row": 3,
+      "col": 2
+    },
+    "arm_l_cyborg": {
+      "uv": [
+        0.52637,
+        0.57666,
+        0.604,
+        0.72021
+      ],
+      "px": [
+        1053,
+        1153,
+        1208,
+        1440
+      ],
+      "row": 3,
+      "col": 3
+    },
+    "arm_r_black_sleeve": {
+      "uv": [
+        0.85645,
+        0.5791,
+        0.93115,
+        0.7207
+      ],
+      "px": [
+        1713,
+        1158,
+        1862,
+        1441
+      ],
+      "row": 3,
+      "col": 4
+    },
+    "leg_r_cyborg_thigh": {
+      "uv": [
+        0.0791,
+        0.7959,
+        0.14258,
+        0.95459
+      ],
+      "px": [
+        158,
+        1592,
+        285,
+        1909
+      ],
+      "row": 4,
+      "col": 1
+    },
+    "leg_r_cyborg_calf": {
+      "uv": [
+        0.17383,
+        0.83057,
+        0.21436,
+        0.93359
+      ],
+      "px": [
+        348,
+        1661,
+        429,
+        1867
+      ],
+      "row": 4,
+      "col": 2
+    },
+    "leg_r_cyborg_boot": {
+      "uv": [
+        0.24902,
+        0.88428,
+        0.30127,
+        0.95508
+      ],
+      "px": [
+        498,
+        1769,
+        603,
+        1910
+      ],
+      "row": 4,
+      "col": 3
+    },
+    "leg_l_human_thigh": {
+      "uv": [
+        0.40625,
+        0.80176,
+        0.45801,
+        0.93262
+      ],
+      "px": [
+        812,
+        1604,
+        916,
+        1865
+      ],
+      "row": 4,
+      "col": 4
+    },
+    "leg_l_human_calf": {
+      "uv": [
+        0.48975,
+        0.83154,
+        0.53027,
+        0.93164
+      ],
+      "px": [
+        980,
+        1663,
+        1061,
+        1863
+      ],
+      "row": 4,
+      "col": 5
+    },
+    "leg_l_human_shoe": {
+      "uv": [
+        0.55859,
+        0.88916,
+        0.61914,
+        0.95264
+      ],
+      "px": [
+        1117,
+        1778,
+        1238,
+        1905
+      ],
+      "row": 4,
+      "col": 6
+    },
+    "prop_zzz": {
+      "uv": [
+        0.68945,
+        0.79688,
+        0.75879,
+        0.86816
+      ],
+      "px": [
+        1379,
+        1594,
+        1518,
+        1736
+      ],
+      "row": 4,
+      "col": 7
+    },
+    "prop_sparkles": {
+      "uv": [
+        0.78027,
+        0.80322,
+        0.84717,
+        0.87207
+      ],
+      "px": [
+        1561,
+        1606,
+        1694,
+        1744
+      ],
+      "row": 4,
+      "col": 8
+    },
+    "prop_energy_orb": {
+      "uv": [
+        0.87207,
+        0.80713,
+        0.93115,
+        0.87109
+      ],
+      "px": [
+        1744,
+        1614,
+        1862,
+        1742
+      ],
+      "row": 4,
+      "col": 9
+    },
+    "prop_aura_nodes": {
+      "uv": [
+        0.72217,
+        0.89404,
+        0.89551,
+        0.94824
+      ],
+      "px": [
+        1444,
+        1788,
+        1791,
+        1896
+      ],
+      "row": 4,
+      "col": 10
+    }
+  },
+  "expressions": {
+    "IDLE": {
+      "eyes": "eyes_open",
+      "mouth": "mouth_smile",
+      "prop": null
+    },
+    "BLINK": {
+      "eyes": "eyes_closed",
+      "mouth": "mouth_smile",
+      "prop": null
+    },
+    "WALK": {
+      "eyes": "eyes_open",
+      "mouth": "mouth_smile",
+      "prop": null
+    },
+    "SIT": {
+      "eyes": "eyes_open",
+      "mouth": "mouth_smile",
+      "prop": null
+    },
+    "SLEEP": {
+      "eyes": "eyes_closed",
+      "mouth": "mouth_smile",
+      "prop": "prop_zzz"
+    },
+    "DRAG": {
+      "eyes": "eyes_open",
+      "mouth": "mouth_surprised",
+      "prop": null
+    },
+    "FALL": {
+      "eyes": "eyes_open",
+      "mouth": "mouth_surprised",
+      "prop": null
+    },
+    "TAP_REACT": {
+      "eyes": "eyes_wink",
+      "mouth": "mouth_happy",
+      "prop": "prop_sparkles"
+    }
+  },
+  "walkCycle8Phase": {
+    "phases": [
+      "CONTACT_R",
+      "DOWN_R",
+      "PASSING_R",
+      "UP_R",
+      "CONTACT_L",
+      "DOWN_L",
+      "PASSING_L",
+      "UP_L"
+    ],
+    "strideLengthRatio": 0.42,
+    "hipBobAmplitude": 0.028,
+    "maxLegSwingDeg": 26.0,
+    "maxKneeBendDeg": 22.0,
+    "maxArmSwingDeg": 20.0,
+    "bodyForwardLeanDeg": 4.5
+  }
+}

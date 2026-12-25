@@ -8,6 +8,7 @@ import com.nira.livewallpaper.companion.rig.CompanionState
 import com.nira.livewallpaper.companion.rig.CompanionVaultRepository
 import com.nira.livewallpaper.companion.rig.RigAtlasLoader
 import com.nira.livewallpaper.companion.rig.SpringBone
+import com.nira.livewallpaper.companion.rig.Track1ExpressionIndex
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -461,6 +462,132 @@ class MiniCompanion5BTest {
         val assetsDir = resolveAppDir("src/main/assets")
         val bundledMp4s = assetsDir.walkTopDown().filter { it.isFile && it.name.endsWith(".mp4", ignoreCase = true) }.toList()
         assertTrue("Zero bundled .mp4 assets allowed", bundledMp4s.isEmpty())
+    }
+
+    @Test
+    fun gateE_bundledTrack1NiraChibiAssetsAndZeroWarningManifestParse() {
+        // 1. Exactly 3 finalized Track-1 files under app/src/main/assets/companions/nira_chibi_01/
+        val bundledDir = resolveAppDir("src/main/assets/companions/nira_chibi_01")
+        val bundledFiles = bundledDir.listFiles()?.filter { it.isFile }?.map { it.name }?.sorted().orEmpty()
+        assertEquals(
+            "Expected ONLY parts_atlas.webp, preview.webp, rig_companion.json in bundled companion dir",
+            listOf("parts_atlas.webp", "preview.webp", "rig_companion.json"),
+            bundledFiles
+        )
+
+        val atlasFile = File(bundledDir, RigAtlasLoader.FILE_PARTS_ATLAS_WEBP)
+        val previewFile = File(bundledDir, RigAtlasLoader.FILE_PREVIEW_WEBP)
+        val manifestFile = File(bundledDir, RigAtlasLoader.FILE_RIG_MANIFEST)
+
+        assertTrue("parts_atlas.webp must be non-empty and <= MAX_ATLAS_BYTES", atlasFile.length() in 1L..RigAtlasLoader.MAX_ATLAS_BYTES)
+        assertTrue("preview.webp must be non-empty", previewFile.length() in 1L..(2L * 1024L * 1024L))
+        assertTrue("rig_companion.json must be non-empty and <= MAX_MANIFEST_BYTES", manifestFile.length() in 1L..RigAtlasLoader.MAX_MANIFEST_BYTES)
+
+        // Verify valid WebP RIFF container signatures on both bundled True-Alpha WebP assets
+        for (webpFile in listOf(atlasFile, previewFile)) {
+            val header = ByteArray(12)
+            webpFile.inputStream().use { it.read(header) }
+            val riff = String(header, 0, 4, Charsets.US_ASCII)
+            val webp = String(header, 8, 4, Charsets.US_ASCII)
+            assertEquals("${webpFile.name} must start with RIFF", "RIFF", riff)
+            assertEquals("${webpFile.name} must have WEBP FourCC", "WEBP", webp)
+        }
+
+        // Verify bundled asset path helper matches exact bundled path
+        assertEquals(
+            "companions/nira_chibi_01/parts_atlas.webp",
+            RigAtlasLoader.buildBundledAssetPath("nira_chibi_01", "parts_atlas.webp")
+        )
+        assertNull(RigAtlasLoader.buildBundledAssetPath("../escape", "parts_atlas.webp"))
+        assertNull(RigAtlasLoader.buildBundledAssetPath("nira_chibi_01", "evil.so"))
+
+        // 2. Parse real bundled rig_companion.json -> ZERO fallback/parse warnings!
+        val rawJson = manifestFile.readText(Charsets.UTF_8)
+        val manifest = RigAtlasLoader.parseManifestFromJsonString(rawJson)
+        assertEquals("nira_chibi_01", manifest.companionId)
+        assertEquals("NIRA 01 Chibi", manifest.displayName)
+        assertTrue("Thai displayName must be present", manifest.displayNameTh.isNotBlank() && manifest.displayNameTh != manifest.displayName)
+        assertTrue(manifest.isBuiltIn)
+
+        val track1 = manifest.track1Rig
+        assertNotNull("Track-1 rig spec must parse cleanly", track1)
+        assertTrue("Expected 0 parse warnings, got: ${track1!!.parseWarnings}", track1.parseWarnings.isEmpty())
+
+        // 3. All 21 bones, topological evalOrder, and all 27 calibrated partsUv
+        assertEquals("Expected 21 bones (Root + 20 drawable)", 21, track1.bones.size)
+        assertEquals(21, track1.evalOrder.size)
+        val seenEval = HashSet<Int>()
+        for (boneIdx in track1.evalOrder) {
+            val pIdx = track1.bones[boneIdx].parentIndex
+            assertTrue("Parent must precede child in evalOrder for ${track1.bones[boneIdx].id}", pIdx < 0 || pIdx in seenEval)
+            seenEval.add(boneIdx)
+        }
+        assertEquals("Expected 27 calibrated partsUv entries", 27, track1.partsUv.size)
+        for ((partKey, uv) in track1.partsUv) {
+            assertEquals("UV for $partKey must have 4 floats", 4, uv.size)
+            assertTrue("Invalid UV range for $partKey", uv[0] >= 0f && uv[1] >= 0f && uv[2] <= 1f && uv[3] <= 1f && uv[2] > uv[0] && uv[3] > uv[1])
+        }
+
+        // 4. All 3 springBones parsed & wired cleanly to CompanionRigAnimator
+        assertEquals(3, track1.springBones.size)
+        val hairBackSpec = track1.springBones["Hair_Back"]
+        val hairSideLSpec = track1.springBones["Hair_Side_L"]
+        val hairSideRSpec = track1.springBones["Hair_Side_R"]
+        assertNotNull(hairBackSpec)
+        assertNotNull(hairSideLSpec)
+        assertNotNull(hairSideRSpec)
+        assertEquals(115.0f, hairBackSpec!!.stiffness, 0.001f)
+        assertEquals(11.5f, hairBackSpec.damping, 0.001f)
+        assertEquals(24.0f, hairBackSpec.maxAngleDeg, 0.001f)
+        assertEquals(165.0f, hairSideLSpec!!.stiffness, 0.001f)
+        assertEquals(13.0f, hairSideLSpec.damping, 0.001f)
+        assertEquals(28.0f, hairSideLSpec.maxAngleDeg, 0.001f)
+
+        val animator = CompanionRigAnimator()
+        animator.configureFromManifest(manifest)
+        assertEquals(115.0f, animator.hairBackSpring.stiffness, 0.001f)
+        assertEquals(165.0f, animator.hairSideLSpring.stiffness, 0.001f)
+        assertEquals(165.0f, animator.hairSideRSpring.stiffness, 0.001f)
+
+        // 5. Both drawOrder lists (20 bones <= MAX_QUADS = 24) with asymmetric facing swap
+        assertEquals(20, track1.drawOrderFacingRight.size)
+        assertEquals(20, track1.drawOrderFacingLeft.size)
+        assertTrue(track1.drawOrderFacingRight.size <= CompanionRigRenderer.MAX_QUADS)
+        assertEquals(track1.drawOrderFacingRight.toSet(), track1.drawOrderFacingLeft.toSet())
+        val armLIdx = track1.boneIndexById["Arm_L"]!!
+        val armRIdx = track1.boneIndexById["Arm_R"]!!
+        assertNotEquals(
+            track1.drawOrderFacingRight.indexOf(armLIdx),
+            track1.drawOrderFacingLeft.indexOf(armLIdx)
+        )
+        assertNotEquals(
+            track1.drawOrderFacingRight.indexOf(armRIdx),
+            track1.drawOrderFacingLeft.indexOf(armRIdx)
+        )
+
+        // 6. All 8 expressions parsed & pre-indexed cleanly
+        assertEquals(8, track1.expressions.size)
+        for (eIdx in 0 until Track1ExpressionIndex.EXPR_COUNT) {
+            assertNotNull("Missing eyes UV for expr $eIdx", track1.exprEyesUv[eIdx])
+            assertNotNull("Missing mouth UV for expr $eIdx", track1.exprMouthUv[eIdx])
+        }
+        assertNotNull("SLEEP must resolve prop_zzz UV", track1.exprPropUv[Track1ExpressionIndex.EXPR_SLEEP])
+        assertNotNull("TAP_REACT must resolve prop_sparkles UV", track1.exprPropUv[Track1ExpressionIndex.EXPR_TAP_REACT])
+
+        // 7. Vault override precedence (`nira_vault/companions/nira_chibi_01/` overrides bundled manifest)
+        val tempVault = Files.createTempDirectory("nira_companion5b_override_test").toFile()
+        try {
+            val overrideDir = File(tempVault, "companions/nira_chibi_01").apply { mkdirs() }
+            val overrideJson = rawJson.replace("NIRA 01 Chibi", "NIRA 01 Vault Override")
+            File(overrideDir, RigAtlasLoader.FILE_RIG_MANIFEST).writeText(overrideJson, Charsets.UTF_8)
+            val vaultLoaded = RigAtlasLoader.loadManifestFromVault(tempVault, "nira_chibi_01")
+            assertEquals("NIRA 01 Vault Override", vaultLoaded.displayName)
+            assertNotNull(vaultLoaded.track1Rig)
+            assertTrue(vaultLoaded.track1Rig!!.parseWarnings.isEmpty())
+            assertFalse("Built-in nira_chibi_01 must remain delete-protected", CompanionVaultRepository.deleteCompanionPackFromVault(tempVault, "nira_chibi_01"))
+        } finally {
+            tempVault.deleteRecursively()
+        }
     }
 }
 // EOF_VERIFIED: MiniCompanion5BTest.kt
