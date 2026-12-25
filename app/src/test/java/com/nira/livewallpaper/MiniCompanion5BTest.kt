@@ -511,9 +511,10 @@ class MiniCompanion5BTest {
 
         val track1 = manifest.track1Rig
         assertNotNull("Track-1 rig spec must parse cleanly", track1)
-        assertTrue("Expected 0 parse warnings, got: ${track1!!.parseWarnings}", track1.parseWarnings.isEmpty())
+        assertEquals("Expected V2 schemaVersion 1.1.0", "1.1.0", track1!!.schemaVersion)
+        assertTrue("Expected 0 parse warnings, got: ${track1.parseWarnings}", track1.parseWarnings.isEmpty())
 
-        // 3. All 21 bones, topological evalOrder, and all 27 calibrated partsUv
+        // 3. All 21 bones, topological evalOrder, and all 27 calibrated partsUv with 0 overlaps
         assertEquals("Expected 21 bones (Root + 20 drawable)", 21, track1.bones.size)
         assertEquals(21, track1.evalOrder.size)
         val seenEval = HashSet<Int>()
@@ -523,9 +524,18 @@ class MiniCompanion5BTest {
             seenEval.add(boneIdx)
         }
         assertEquals("Expected 27 calibrated partsUv entries", 27, track1.partsUv.size)
-        for ((partKey, uv) in track1.partsUv) {
+        val uvEntries = track1.partsUv.entries.toList()
+        for ((partKey, uv) in uvEntries) {
             assertEquals("UV for $partKey must have 4 floats", 4, uv.size)
             assertTrue("Invalid UV range for $partKey", uv[0] >= 0f && uv[1] >= 0f && uv[2] <= 1f && uv[3] <= 1f && uv[2] > uv[0] && uv[3] > uv[1])
+        }
+        for (i in uvEntries.indices) {
+            val (k1, a) = uvEntries[i]
+            for (j in i + 1 until uvEntries.size) {
+                val (k2, b) = uvEntries[j]
+                val overlaps = a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]
+                assertFalse("partsUv overlap detected between $k1 and $k2", overlaps)
+            }
         }
 
         // 4. All 3 springBones parsed & wired cleanly to CompanionRigAnimator
@@ -549,13 +559,26 @@ class MiniCompanion5BTest {
         assertEquals(165.0f, animator.hairSideLSpring.stiffness, 0.001f)
         assertEquals(165.0f, animator.hairSideRSpring.stiffness, 0.001f)
 
-        // 5. Both drawOrder lists (20 bones <= MAX_QUADS = 24) with asymmetric facing swap
+        // 5. Both drawOrder lists (20 bones <= MAX_QUADS = 24), BOTH legs before Pelvis & front arm before Head
         assertEquals(20, track1.drawOrderFacingRight.size)
         assertEquals(20, track1.drawOrderFacingLeft.size)
         assertTrue(track1.drawOrderFacingRight.size <= CompanionRigRenderer.MAX_QUADS)
         assertEquals(track1.drawOrderFacingRight.toSet(), track1.drawOrderFacingLeft.toSet())
+        val pelvisIdx = track1.boneIndexById["Pelvis"]!!
+        val headIdx = track1.boneIndexById["Head"]!!
         val armLIdx = track1.boneIndexById["Arm_L"]!!
         val armRIdx = track1.boneIndexById["Arm_R"]!!
+        val legBoneIds = listOf("Thigh_L", "Calf_L", "Shoe_L", "Thigh_R", "Calf_R", "Boot_R")
+        for (order in listOf(track1.drawOrderFacingRight, track1.drawOrderFacingLeft)) {
+            val pelvisPos = order.indexOf(pelvisIdx)
+            val headPos = order.indexOf(headIdx)
+            for (legId in legBoneIds) {
+                val legIdx = track1.boneIndexById[legId]!!
+                assertTrue("Leg bone $legId must draw before Pelvis", order.indexOf(legIdx) < pelvisPos)
+            }
+            assertTrue("Arm_L must draw before Head", order.indexOf(armLIdx) < headPos)
+            assertTrue("Arm_R must draw before Head", order.indexOf(armRIdx) < headPos)
+        }
         assertNotEquals(
             track1.drawOrderFacingRight.indexOf(armLIdx),
             track1.drawOrderFacingLeft.indexOf(armLIdx)
@@ -565,16 +588,107 @@ class MiniCompanion5BTest {
             track1.drawOrderFacingLeft.indexOf(armRIdx)
         )
 
-        // 6. All 8 expressions parsed & pre-indexed cleanly
+        // 6. All 8 expressions parsed & pre-indexed cleanly + native aspect ratios for swappable mouth/prop slots
         assertEquals(8, track1.expressions.size)
         for (eIdx in 0 until Track1ExpressionIndex.EXPR_COUNT) {
             assertNotNull("Missing eyes UV for expr $eIdx", track1.exprEyesUv[eIdx])
             assertNotNull("Missing mouth UV for expr $eIdx", track1.exprMouthUv[eIdx])
+            assertTrue("Mouth aspect ratio must be positive for expr $eIdx", track1.exprMouthAspectRatio[eIdx] > 0f)
         }
         assertNotNull("SLEEP must resolve prop_zzz UV", track1.exprPropUv[Track1ExpressionIndex.EXPR_SLEEP])
         assertNotNull("TAP_REACT must resolve prop_sparkles UV", track1.exprPropUv[Track1ExpressionIndex.EXPR_TAP_REACT])
+        assertTrue(track1.exprPropAspectRatio[Track1ExpressionIndex.EXPR_SLEEP] > 0f)
+        assertTrue(track1.exprPropAspectRatio[Track1ExpressionIndex.EXPR_TAP_REACT] > 0f)
 
-        // 7. Vault override precedence (`nira_vault/companions/nira_chibi_01/` overrides bundled manifest)
+        val mouthBone = track1.bones[track1.boneIndexById["Mouth"]!!]
+        val compH = 200f
+        val mouthBh = mouthBone.heightNorm * compH
+        val smileBw = CompanionRigRenderer.resolveTrack1QuadWidthPx(
+            mouthBone,
+            mouthBh,
+            track1.exprMouthAspectRatio[Track1ExpressionIndex.EXPR_IDLE],
+            compH
+        )
+        val happyBw = CompanionRigRenderer.resolveTrack1QuadWidthPx(
+            mouthBone,
+            mouthBh,
+            track1.exprMouthAspectRatio[Track1ExpressionIndex.EXPR_TAP_REACT],
+            compH
+        )
+        val surprisedBw = CompanionRigRenderer.resolveTrack1QuadWidthPx(
+            mouthBone,
+            mouthBh,
+            track1.exprMouthAspectRatio[Track1ExpressionIndex.EXPR_DRAG],
+            compH
+        )
+        assertEquals(2.44f, smileBw / mouthBh, 0.03f)
+        assertEquals(1.33f, happyBw / mouthBh, 0.03f)
+        assertEquals(0.85f, surprisedBw / mouthBh, 0.03f)
+        assertTrue("mouth_surprised must render narrower than mouth_smile (no wide stretch)", surprisedBw < happyBw && happyBw < smileBw)
+
+        // 7. V2 joint angle calibration verification (IDLE, WALK, SIT, TAP_REACT, DRAG)
+        val v2Anim = CompanionRigAnimator()
+        v2Anim.reset()
+        // IDLE rest pose: outward-hanging arms centered at 0° (±3° breathing sway)
+        for (i in 0 until 120) {
+            val p = v2Anim.update(0.016f, CompanionState.IDLE, 1f, 0f, 0f, 110f, 0f, 0f)
+            assertTrue("IDLE Arm_L must stay within ±3°", abs(p.armLUpperDeg) <= 3.01f)
+            assertTrue("IDLE Arm_R must stay within ±3°", abs(p.armRUpperDeg) <= 3.01f)
+            assertEquals(0f, p.armLLowerDeg, 0.001f)
+            assertEquals(0f, p.armRLowerDeg, 0.001f)
+        }
+        // WALK: Thigh ±22°, Calf 0°..+20° (never negative), Arm ±16°..18°
+        for (facing in floatArrayOf(1f, -1f)) {
+            var maxArm = 0f
+            var maxThigh = 0f
+            var maxCalf = 0f
+            for (i in 0 until 120) {
+                val p = v2Anim.update(0.016f, CompanionState.WALK, facing, facing * 140f, 0f, 110f, 0f, 0f)
+                if (i >= 20) { // After 180 ms crossfade completes
+                    assertTrue("WALK Calf_L must never be negative: ${p.legLLowerDeg}", p.legLLowerDeg >= -0.001f)
+                    assertTrue("WALK Calf_R must never be negative: ${p.legRLowerDeg}", p.legRLowerDeg >= -0.001f)
+                    assertTrue("WALK Calf_L exceeded +20°: ${p.legLLowerDeg}", p.legLLowerDeg <= 20.01f)
+                    assertTrue("WALK Calf_R exceeded +20°: ${p.legRLowerDeg}", p.legRLowerDeg <= 20.01f)
+                    assertTrue("WALK Thigh_L exceeded ±22°: ${p.legLUpperDeg}", abs(p.legLUpperDeg) <= 22.01f)
+                    assertTrue("WALK Arm_L exceeded ±18°: ${p.armLUpperDeg}", abs(p.armLUpperDeg) <= 18.01f)
+                    maxArm = maxOf(maxArm, abs(p.armLUpperDeg))
+                    maxThigh = maxOf(maxThigh, abs(p.legLUpperDeg))
+                    maxCalf = maxOf(maxCalf, p.legLLowerDeg)
+                }
+            }
+            assertTrue("WALK arm swing should reach ~16..18° (got $maxArm)", maxArm in 15.5f..18.01f)
+            assertTrue("WALK thigh stride should reach ~22° (got $maxThigh)", maxThigh in 20.0f..22.01f)
+            assertTrue("WALK calf bend should reach ~20° (got $maxCalf)", maxCalf in 18.0f..20.01f)
+        }
+        // SIT: Thigh -45°..-48°, Calf +52°..+55°
+        for (i in 0 until 25) {
+            v2Anim.update(0.016f, CompanionState.SIT, 1f, 0f, 0f, 110f, 0f, 0f)
+        }
+        val sitPose = v2Anim.outputPose
+        assertTrue("SIT Thigh_L must be in -48°..-45° (got ${sitPose.legLUpperDeg})", sitPose.legLUpperDeg in -48.01f..-45.0f)
+        assertTrue("SIT Thigh_R must be in -48°..-45° (got ${sitPose.legRUpperDeg})", sitPose.legRUpperDeg in -48.01f..-45.0f)
+        assertTrue("SIT Calf_L must be in +52°..+55° (got ${sitPose.legLLowerDeg})", sitPose.legLLowerDeg in 52.0f..55.01f)
+        assertTrue("SIT Calf_R must be in +52°..+55° (got ${sitPose.legRLowerDeg})", sitPose.legRLowerDeg in 52.0f..55.01f)
+
+        // TAP_REACT: Arm_L waves cleanly upward in -115°..-105°
+        for (i in 0 until 45) {
+            val tapProg = i / 44f
+            val p = v2Anim.update(0.016f, CompanionState.TAP_REACT, 1f, 0f, 0f, 110f, 0f, tapProg)
+            if (i >= 15) { // After 180 ms crossfade
+                assertTrue("TAP_REACT Arm_L must wave in -115°..-105° (got ${p.armLUpperDeg})", p.armLUpperDeg in -115.01f..-104.99f)
+            }
+        }
+        // DRAG: rootRotDeg strictly clamped within ±20° even with extreme input
+        for (i in 0 until 25) {
+            v2Anim.update(0.016f, CompanionState.DRAG, 1f, 0f, 0f, 110f, 35f, 0f)
+        }
+        assertEquals(20f, v2Anim.outputPose.rootRotDeg, 0.001f)
+        for (i in 0 until 25) {
+            v2Anim.update(0.016f, CompanionState.DRAG, -1f, 0f, 0f, 110f, -35f, 0f)
+        }
+        assertEquals(-20f, v2Anim.outputPose.rootRotDeg, 0.001f)
+
+        // 8. Vault override precedence (`nira_vault/companions/nira_chibi_01/` overrides bundled manifest)
         val tempVault = Files.createTempDirectory("nira_companion5b_override_test").toFile()
         try {
             val overrideDir = File(tempVault, "companions/nira_chibi_01").apply { mkdirs() }

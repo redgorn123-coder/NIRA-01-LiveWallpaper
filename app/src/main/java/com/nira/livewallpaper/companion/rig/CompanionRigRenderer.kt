@@ -59,6 +59,26 @@ void main() {
     gl_FragColor = vec4(col, outA);
 }
 """
+
+        /**
+         * Preserves native aspect ratio for swappable `mouth` and `prop` slots (`bw = bh * uvW / uvH`)
+         * using pre-computed Float ratios from `RigAtlasLoader` (strictly Zero-GC on render thread).
+         */
+        fun resolveTrack1QuadWidthPx(
+            bone: RigBoneSpec,
+            targetHeightPx: Float,
+            swappedPartAspectRatio: Float,
+            companionHeightPx: Float
+        ): Float {
+            if (
+                (bone.slotType == Track1SlotType.SLOT_MOUTH || bone.slotType == Track1SlotType.SLOT_PROP) &&
+                swappedPartAspectRatio.isFinite() &&
+                swappedPartAspectRatio > 0f
+            ) {
+                return targetHeightPx * swappedPartAspectRatio
+            }
+            return bone.widthNorm * companionHeightPx
+        }
     }
 
     private var programId: Int = 0
@@ -236,6 +256,7 @@ void main() {
 
                 var uvArr: FloatArray? = track1.boneDefaultUv[boneIdx]
                 var partAlpha = 1.0f
+                var swappedAspectRatio = 0f
                 when (bone.slotType) {
                     Track1SlotType.SLOT_EYES -> {
                         val exprUv = track1.exprEyesUv[exprIdx]
@@ -243,7 +264,12 @@ void main() {
                     }
                     Track1SlotType.SLOT_MOUTH -> {
                         val exprUv = track1.exprMouthUv[exprIdx]
-                        if (exprUv != null) uvArr = exprUv
+                        if (exprUv != null) {
+                            uvArr = exprUv
+                            swappedAspectRatio = track1.exprMouthAspectRatio[exprIdx]
+                        } else {
+                            swappedAspectRatio = track1.boneDefaultAspectRatio[boneIdx]
+                        }
                     }
                     Track1SlotType.SLOT_PROP -> {
                         val exprUv = track1.exprPropUv[exprIdx]
@@ -251,6 +277,7 @@ void main() {
                             continue
                         }
                         uvArr = exprUv
+                        swappedAspectRatio = track1.exprPropAspectRatio[exprIdx]
                         partAlpha = pose.propAlpha.coerceIn(0f, 1f)
                     }
                     else -> {
@@ -272,10 +299,12 @@ void main() {
                 val tx = track1BoneMatrices[mOff + 4]
                 val ty = track1BoneMatrices[mOff + 5]
 
-                val xLeft = -bone.pivotX * bone.widthNorm * companionHeightPx
-                val xRight = (1f - bone.pivotX) * bone.widthNorm * companionHeightPx
-                val yTop = -bone.pivotY * bone.heightNorm * companionHeightPx
-                val yBottom = (1f - bone.pivotY) * bone.heightNorm * companionHeightPx
+                val bh = bone.heightNorm * companionHeightPx
+                val bw = resolveTrack1QuadWidthPx(bone, bh, swappedAspectRatio, companionHeightPx)
+                val xLeft = -bone.pivotX * bw
+                val xRight = (1f - bone.pivotX) * bw
+                val yTop = -bone.pivotY * bh
+                val yBottom = (1f - bone.pivotY) * bh
 
                 // Vertex 0: Top-Left
                 val wx0 = a * xLeft + c * yTop + tx
