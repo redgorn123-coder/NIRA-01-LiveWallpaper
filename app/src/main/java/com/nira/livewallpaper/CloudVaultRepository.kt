@@ -83,7 +83,7 @@ object CloudVaultRepository {
             onComplete(
                 SyncSummary(
                     success = false,
-                    message = "โหมด Guest ออฟไลน์ — บันทึก 10 Slots ลงในเครื่องแล้ว",
+                    message = "Guest offline mode — 10 slots saved locally",
                     slots = localSlots,
                     entitlements = UserEntitlements.defaultFree(),
                     loadoutsCount = 0,
@@ -97,7 +97,7 @@ object CloudVaultRepository {
             onComplete(
                 SyncSummary(
                     success = false,
-                    message = "Firebase Firestore ยังไม่พร้อมใช้งาน (ใช้งานค่าในเครื่องต่อไปได้ปกติ)",
+                    message = "Firebase Firestore is unavailable (continuing with local settings)",
                     slots = localSlots,
                     entitlements = UserEntitlements.defaultFree(),
                     loadoutsCount = 0,
@@ -127,7 +127,7 @@ object CloudVaultRepository {
                         onComplete(
                             SyncSummary(
                                 success = false,
-                                message = "อัปเดตโปรไฟล์ users/{uid} ไม่สำเร็จ: ${e.message ?: "Error"}",
+                                message = "Failed to update users/{uid} profile: ${e.message ?: "Error"}",
                                 slots = localSlots,
                                 entitlements = UserEntitlements.defaultFree(),
                                 loadoutsCount = 0,
@@ -140,7 +140,7 @@ object CloudVaultRepository {
                 onComplete(
                     SyncSummary(
                         success = false,
-                        message = "เชื่อมต่อ Cloud Firestore ไม่สำเร็จ (ใช้ค่าในเครื่องแทน): ${e.message ?: "Offline"}",
+                        message = "Cloud Firestore connection failed (using local config): ${e.message ?: "Offline"}",
                         slots = localSlots,
                         entitlements = UserEntitlements.defaultFree(),
                         loadoutsCount = 0,
@@ -196,7 +196,7 @@ object CloudVaultRepository {
                             onComplete(
                                 SyncSummary(
                                     success = true,
-                                    message = "ซิงก์ Cloud Firestore 10 Modular Slots สำเร็จ",
+                                    message = "Synced 10 Modular Slots with Cloud Firestore",
                                     slots = mergedSlots,
                                     entitlements = entitlements,
                                     loadoutsCount = 1,
@@ -209,7 +209,7 @@ object CloudVaultRepository {
                         onComplete(
                             SyncSummary(
                                 success = false,
-                                message = "บันทึก config/livewallpaper ไม่สำเร็จ: ${e.message ?: "Error"}",
+                                message = "Failed to save config/livewallpaper: ${e.message ?: "Error"}",
                                 slots = mergedSlots,
                                 entitlements = UserEntitlements.defaultFree(),
                                 loadoutsCount = 0,
@@ -222,7 +222,7 @@ object CloudVaultRepository {
                 onComplete(
                     SyncSummary(
                         success = false,
-                        message = "อ่าน config/livewallpaper ไม่สำเร็จ: ${e.message ?: "Error"}",
+                        message = "Failed to read config/livewallpaper: ${e.message ?: "Error"}",
                         slots = localSlots,
                         entitlements = UserEntitlements.defaultFree(),
                         loadoutsCount = 0,
@@ -263,11 +263,11 @@ object CloudVaultRepository {
     ) {
         val uid = session.uid?.trim().orEmpty()
         if (session.mode != AuthMode.ONLINE || uid.isEmpty()) {
-            onComplete(false, "ต้องเข้าสู่ระบบ Google ก่อนบันทึก Loadout ขึ้นคลาวด์")
+            onComplete(false, "Sign in with Google before saving cloud loadouts")
             return
         }
         val db = getFirestoreOrNull(context) ?: run {
-            onComplete(false, "Firestore ไม่พร้อมใช้งาน")
+            onComplete(false, "Firestore is unavailable")
             return
         }
         val cleanId = loadoutId.trim().ifEmpty { "default" }
@@ -283,10 +283,10 @@ object CloudVaultRepository {
             .document(cleanId)
             .set(payload, SetOptions.merge())
             .addOnSuccessListener {
-                onComplete(true, "บันทึก Loadout '$name' สำเร็จ")
+                onComplete(true, "Saved loadout '$name'")
             }
             .addOnFailureListener { e ->
-                onComplete(false, "บันทึก Loadout ไม่สำเร็จ: ${e.message ?: "Error"}")
+                onComplete(false, "Failed to save loadout: ${e.message ?: "Error"}")
             }
     }
 
@@ -403,12 +403,12 @@ object CloudVaultRepository {
     ) {
         val cleanUid = uid.trim()
         if (cleanUid.isEmpty()) {
-            onComplete(false, "ไม่พบรหัสบัญชีสำหรับการลบข้อมูลคลาวด์")
+            onComplete(false, "Missing account UID for cloud data deletion")
             return
         }
         val db = getFirestoreOrNull(context)
         if (db == null) {
-            onComplete(true, "Firestore ไม่ได้เชื่อมต่อ — ข้ามการลบเอกสารคลาวด์")
+            onComplete(true, "Firestore is not connected — skipped cloud document deletion")
             return
         }
         val userRef = db.collection(COLLECTION_USERS).document(cleanUid)
@@ -424,10 +424,10 @@ object CloudVaultRepository {
                 batch.delete(userRef)
                 batch.commit()
                     .addOnSuccessListener {
-                        onComplete(true, "ลบข้อมูล Cloud Firestore ของบัญชีเรียบร้อยแล้ว")
+                        onComplete(true, "Cloud Firestore account data deleted")
                     }
                     .addOnFailureListener { e ->
-                        onComplete(false, "ลบข้อมูล Cloud Firestore ไม่สำเร็จ: ${e.message ?: "Error"}")
+                        onComplete(false, "Failed to delete Cloud Firestore data: ${e.message ?: "Error"}")
                     }
             }
     }

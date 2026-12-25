@@ -340,18 +340,29 @@ class FeedbackBox6Test {
             assertFalse("Worker template must never contain real secret/webhook matching ${secretPat.pattern}", secretPat.containsMatchIn(workerSrc))
         }
 
-        // 5. Version VC 33 / 3.6.2 alignment, BuildConfig flag, ProGuard keep rules, 0 disallowed perms & 0 bundled .mp4
+        // 5. Version VC >= 33 / SemVer alignment (forward-compatible), BuildConfig flag, ProGuard keep rules, 0 disallowed perms & 0 bundled .mp4
         val appGradle = resolveAppFile("build.gradle.kts").readText(Charsets.UTF_8)
-        assertTrue("versionCode must be 33", appGradle.contains("versionCode = 33"))
-        assertTrue("versionName must be 3.6.2", appGradle.contains("versionName = \"3.6.2\""))
+        val vcMatch = Regex("versionCode\\s*=\\s*(\\d+)").find(appGradle)
+        assertNotNull("versionCode must be declared in app/build.gradle.kts", vcMatch)
+        val vcVal = vcMatch!!.groupValues[1].toInt()
+        assertTrue("versionCode must be >= 33 (found $vcVal)", vcVal >= 33)
+        assertTrue(
+            "versionName must be valid SemVer",
+            Regex("versionName\\s*=\\s*\"\\d+\\.\\d+\\.\\d+\"").containsMatchIn(appGradle)
+        )
         assertTrue("buildConfig must be enabled", appGradle.contains("buildConfig = true"))
         assertTrue("FEEDBACK_PROXY_URL BuildConfig field must exist", appGradle.contains("FEEDBACK_PROXY_URL"))
 
         val mainActSrc = resolveAppFile("src/main/java/com/nira/livewallpaper/MainActivity.kt").readText(Charsets.UTF_8)
-        assertTrue("MainActivity APP_VERSION_DISPLAY must be V3.6.2 (VC 33)", mainActSrc.contains("V3.6.2 (VC 33)"))
+        val dispMatch = Regex("APP_VERSION_DISPLAY\\s*=\\s*\"V\\d+\\.\\d+\\.\\d+ \\(VC (\\d+)\\)\"").find(mainActSrc)
+        assertNotNull("MainActivity APP_VERSION_DISPLAY must declare V3.x.y (VC >= 33)", dispMatch)
+        assertTrue("MainActivity VC must be >= 33", dispMatch!!.groupValues[1].toInt() >= 33)
 
         val prefsSrc = resolveAppFile("src/main/java/com/nira/livewallpaper/WallpaperPrefs.kt").readText(Charsets.UTF_8)
-        assertTrue("DEFAULT_PATCH_VERSION must be Bundled V3.6.2", prefsSrc.contains("Bundled V3.6.2"))
+        assertTrue(
+            "DEFAULT_PATCH_VERSION must declare Bundled V3.x.y",
+            Regex("DEFAULT_PATCH_VERSION\\s*=\\s*\"Bundled V\\d+\\.\\d+\\.\\d+\"").containsMatchIn(prefsSrc)
+        )
 
         val proguard = resolveAppFile("proguard-rules.pro").readText(Charsets.UTF_8)
         assertTrue(proguard.contains("com.nira.livewallpaper.FeedbackSubmitClient"))

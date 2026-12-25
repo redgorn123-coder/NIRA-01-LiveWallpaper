@@ -121,7 +121,7 @@ data class CharacterManifest(
             id = "nira_01",
             displayName = "NIRA 01 • Cyber Core (2.5D)",
             version = "3.1.0",
-            subtitle = "ฐานหลักใน APK",
+            subtitle = "Bundled APK Baseline",
             engineType = ENGINE_25D_PARALLAX,
             bodyImage = "body.png",
             blinkImage = "blink.png",

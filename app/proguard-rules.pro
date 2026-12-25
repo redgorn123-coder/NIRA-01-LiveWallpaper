@@ -274,6 +274,9 @@
 -keep class com.nira.livewallpaper.FeedbackUiBinder { *; }
 -keep class com.nira.livewallpaper.FeedbackUiBinder$* { *; }
 
+# V3.6.3 (VC 34) Queue 7A Design System V2 5-Category Navigation, Swipe Guard & UI Binders
+-keep class com.nira.livewallpaper.ui.** { *; }
+
 # Media3 ExoPlayer Core + Transformer/Effect (0 FFmpeg, 0 .so, 16 KB Safe)
 -keep class androidx.media3.exoplayer.** { *; }
 -keep class androidx.media3.transformer.** { *; }

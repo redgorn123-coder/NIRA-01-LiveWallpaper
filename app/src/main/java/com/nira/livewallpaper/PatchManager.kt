@@ -75,7 +75,7 @@ object PatchManager {
                 manifest = null,
                 currentVersion = currentVer,
                 hasUpdate = false,
-                message = "URL ไม่ถูกต้อง: ระบบ OTA อนุญาตเฉพาะลิงก์ HTTPS เท่านั้น"
+                message = "Invalid URL: OTA system allows HTTPS links only"
             )
         }
         return try {
@@ -89,7 +89,7 @@ object PatchManager {
                     manifest = manifest,
                     currentVersion = currentVer,
                     hasUpdate = false,
-                    message = "แพตช์ ${manifest.patchVersion} ต้องใช้แอปเวอร์ชัน VC ${manifest.minAppVersionCode} ขึ้นไป (เครื่องปัจจุบัน VC $appVc)"
+                    message = "Patch ${manifest.patchVersion} requires app VC ${manifest.minAppVersionCode}+ (current VC $appVc)"
                 )
             }
             if (!manifest.compatibility.isCompatibleWithV310()) {
@@ -98,7 +98,7 @@ object PatchManager {
                     manifest = manifest,
                     currentVersion = currentVer,
                     hasUpdate = false,
-                    message = "แพตช์ ${manifest.patchVersion} ใช้เอนจิน ${manifest.compatibility.engineType} ที่ยังไม่รองรับบน V3.1.0"
+                    message = "Patch ${manifest.patchVersion} uses unsupported engine ${manifest.compatibility.engineType}"
                 )
             }
             val hasUpdate = manifest.patchVersion != currentVer
@@ -109,9 +109,9 @@ object PatchManager {
                 currentVersion = currentVer,
                 hasUpdate = hasUpdate,
                 message = if (hasUpdate) {
-                    "พบแพตช์ใหม่ ${manifest.patchVersion} (${manifest.assets.size} ไฟล์)$notePart"
+                    "New patch available: ${manifest.patchVersion} (${manifest.assets.size} files)$notePart"
                 } else {
-                    "แพตช์ปัจจุบัน (${manifest.patchVersion}) เป็นรุ่นล่าสุดแล้ว (${manifest.assets.size} ไฟล์)$notePart"
+                    "Current patch (${manifest.patchVersion}) is up to date (${manifest.assets.size} files)$notePart"
                 }
             )
         } catch (e: Exception) {
@@ -121,7 +121,7 @@ object PatchManager {
                 manifest = null,
                 currentVersion = currentVer,
                 hasUpdate = false,
-                message = "เชื่อมต่อ OTA Manifest ไม่สำเร็จ: $err"
+                message = "Failed to connect to OTA Manifest: $err"
             )
         }
     }
@@ -131,7 +131,7 @@ object PatchManager {
         manifestUrl: String,
         onProgress: ((String) -> Unit)? = null
     ): PatchOperationResult {
-        onProgress?.invoke("กำลังตรวจสอบ patch_manifest.json ผ่าน HTTPS")
+        onProgress?.invoke("Checking patch_manifest.json over HTTPS")
         val check = checkManifestFromHttps(context, manifestUrl)
         val manifest = check.manifest
         if (!check.success || manifest == null) {
@@ -185,11 +185,11 @@ object PatchManager {
                     totalBytes += stagedFile.length()
                     reusedCount++
                     installedCount++
-                    onProgress?.invoke("ใช้แคชเดิม (${index + 1}/${manifest.assets.size}): $cleanTarget")
+                    onProgress?.invoke("Reusing cached asset (${index + 1}/${manifest.assets.size}): $cleanTarget")
                     continue
                 }
 
-                onProgress?.invoke("กำลังดาวน์โหลด (${index + 1}/${manifest.assets.size}): $cleanTarget")
+                onProgress?.invoke("Downloading (${index + 1}/${manifest.assets.size}): $cleanTarget")
                 val bytes = downloadBytesHttpsOnly(resolvedUrl, maxAllowedBytes)
                 val actualSha = computeSha256Hex(bytes)
                 if (!actualSha.equals(asset.sha256, ignoreCase = true)) {
@@ -206,7 +206,7 @@ object PatchManager {
                 installedCount++
             }
 
-            onProgress?.invoke("กำลังสลับแพตช์ลง nira_vault แบบ Atomic")
+            onProgress?.invoke("Swapping patch atomically into nira_vault")
             mergeStagingIntoVaultAtomic(appCtx, stagingDir)
             CharacterBitmapLoader.clearBitmapCache()
             WallpaperPrefs.setActivePatchInfo(appCtx, manifest.patchVersion, System.currentTimeMillis())
@@ -216,7 +216,7 @@ object PatchManager {
                 success = true,
                 patchVersion = manifest.patchVersion,
                 filesInstalled = installedCount,
-                message = "ติดตั้งแพตช์ ${manifest.patchVersion} ลง nira_vault สำเร็จ ($installedCount ไฟล์ • แคชเดิม $reusedCount)",
+                message = "Installed patch ${manifest.patchVersion} into nira_vault ($installedCount files • $reusedCount cached)",
                 releaseNotes = manifest.releaseNotes
             )
         } catch (e: Exception) {
@@ -226,7 +226,7 @@ object PatchManager {
                 success = false,
                 patchVersion = WallpaperPrefs.getActivePatchVersion(appCtx),
                 filesInstalled = 0,
-                message = "ติดตั้งแพตช์ OTA ไม่สำเร็จ (กู้คืนสถานะเดิมอัตโนมัติ): $err"
+                message = "OTA patch install failed (previous state restored): $err"
             )
         }
     }
@@ -244,7 +244,7 @@ object PatchManager {
             if (!stagingDir.mkdirs() && !stagingDir.isDirectory) {
                 throw IllegalStateException("Cannot create staging directory")
             }
-            onProgress?.invoke("กำลังตรวจสแกนความปลอดภัยไฟล์ ZIP (SAF)")
+            onProgress?.invoke("Scanning ZIP archive security (SAF)")
 
             val inputStream = appCtx.contentResolver.openInputStream(zipUri)
                 ?: throw IllegalStateException("Cannot open selected ZIP URI")
@@ -318,16 +318,16 @@ object PatchManager {
             }
 
             if (extractedCount == 0) {
-                throw IllegalArgumentException("ไม่พบไฟล์สินทรัพย์ที่ถูกต้องภายในไฟล์ ZIP")
+                throw IllegalArgumentException("No valid asset files found inside ZIP archive")
             }
 
             detectedManifest?.let { m ->
                 val appVc = getInstalledAppVersionCode(appCtx)
                 if (m.minAppVersionCode > appVc) {
-                    throw IllegalArgumentException("แพตช์ ${m.patchVersion} ต้องใช้แอป VC ${m.minAppVersionCode} ขึ้นไป")
+                    throw IllegalArgumentException("Patch ${m.patchVersion} requires app VC ${m.minAppVersionCode}+")
                 }
                 if (!m.compatibility.isCompatibleWithV310()) {
-                    throw IllegalArgumentException("แพตช์ ${m.patchVersion} ไม่รองรับเอนจิน ${m.compatibility.engineType}")
+                    throw IllegalArgumentException("Patch ${m.patchVersion} does not support engine ${m.compatibility.engineType}")
                 }
                 for (asset in m.assets) {
                     val clean = PatchSecurityValidator.sanitizeRelativePath(asset.targetPath) ?: continue
@@ -341,7 +341,7 @@ object PatchManager {
                 }
             }
 
-            onProgress?.invoke("กำลังติดตั้งลง nira_vault แบบ Atomic ($extractedCount ไฟล์)")
+            onProgress?.invoke("Installing atomically into nira_vault ($extractedCount files)")
             mergeStagingIntoVaultAtomic(appCtx, stagingDir)
             CharacterBitmapLoader.clearBitmapCache()
             WallpaperPrefs.setActivePatchInfo(appCtx, detectedPatchVersion, System.currentTimeMillis())
@@ -356,7 +356,7 @@ object PatchManager {
                 success = true,
                 patchVersion = detectedPatchVersion,
                 filesInstalled = extractedCount,
-                message = "นำเข้าแพตช์ออฟไลน์ $detectedPatchVersion ลง nira_vault สำเร็จ ($extractedCount ไฟล์)",
+                message = "Imported offline patch $detectedPatchVersion into nira_vault ($extractedCount files)",
                 releaseNotes = detectedManifest?.releaseNotes.orEmpty()
             )
         } catch (e: Exception) {
@@ -366,7 +366,7 @@ object PatchManager {
                 success = false,
                 patchVersion = WallpaperPrefs.getActivePatchVersion(appCtx),
                 filesInstalled = 0,
-                message = "นำเข้าแพตช์ ZIP ไม่สำเร็จ: $err"
+                message = "Failed to import ZIP patch: $err"
             )
         }
     }
@@ -384,7 +384,7 @@ object PatchManager {
     ): PatchOperationResult {
         val appCtx = context.applicationContext
         return try {
-            onProgress?.invoke("กำลังตรวจสอบไฟล์วิดีโอจากเครื่อง (SAF)")
+            onProgress?.invoke("Inspecting local video file (SAF)")
             val mime = appCtx.contentResolver.getType(videoUri)?.lowercase().orEmpty()
             val ext = when {
                 mime.contains("webm") -> "webm"
@@ -409,7 +409,7 @@ object PatchManager {
             val tmpFile = File(targetFile.parentFile, "${targetFile.name}.swap_tmp")
             var totalBytes = 0L
             val input = appCtx.contentResolver.openInputStream(videoUri)
-                ?: throw IllegalStateException("ไม่สามารถเปิดไฟล์วิดีโอที่เลือกได้")
+                ?: throw IllegalStateException("Cannot open selected video file")
             input.use { src ->
                 FileOutputStream(tmpFile).use { fos ->
                     val buf = ByteArray(IO_BUFFER_BYTES)
@@ -419,7 +419,7 @@ object PatchManager {
                         totalBytes += r.toLong()
                         if (totalBytes > PatchSecurityValidator.MAX_VIDEO_FILE_BYTES) {
                             tmpFile.delete()
-                            throw SecurityException("ไฟล์วิดีโอใหญ่เกิน 50 MB (แนะนำ <= 25 MB เพื่อประหยัดพื้นที่)")
+                            throw SecurityException("Video file exceeds 50 MB limit (recommended <= 25 MB)")
                         }
                         fos.write(buf, 0, r)
                     }
@@ -428,7 +428,7 @@ object PatchManager {
             }
             if (totalBytes < 1024L) {
                 tmpFile.delete()
-                throw IllegalArgumentException("ไฟล์วิดีโอไม่สมบูรณ์หรือมีขนาดเล็กเกินไป")
+                throw IllegalArgumentException("Video file is incomplete or too small")
             }
             if (targetFile.exists()) targetFile.delete()
             if (!tmpFile.renameTo(targetFile)) {
@@ -442,7 +442,7 @@ object PatchManager {
             // Generate upright, non-black Poster WebP thumbnail for Video -> Poster WebP -> GLSL Shader Auto-Fallback Chain
             var savedPosterRel = ""
             if (posterFile != null) {
-                onProgress?.invoke("กำลังสร้างภาพปก Poster WebP สำหรับ Auto-Fallback")
+                onProgress?.invoke("Generating Poster WebP thumbnail for Auto-Fallback")
                 try {
                     val frame = VideoViewportTransform.extractSmartPosterBitmap(targetFile, videoMeta)
                     if (frame != null) {
@@ -480,7 +480,7 @@ object PatchManager {
                 success = true,
                 patchVersion = WallpaperPrefs.getActivePatchVersion(appCtx),
                 filesInstalled = if (savedPosterRel.isNotEmpty()) 2 else 1,
-                message = "นำเข้าวิดีโอสำเร็จ ($sizeMb • $dimTag • พร้อมพรีวิว)"
+                message = "Imported local video ($sizeMb • $dimTag • ready to preview)"
             )
         } catch (e: Exception) {
             val err = e.message ?: e.javaClass.simpleName
@@ -488,7 +488,7 @@ object PatchManager {
                 success = false,
                 patchVersion = WallpaperPrefs.getActivePatchVersion(appCtx),
                 filesInstalled = 0,
-                message = "นำเข้าวิดีโอไม่สำเร็จ: $err"
+                message = "Failed to import local video: $err"
             )
         }
     }
@@ -502,14 +502,14 @@ object PatchManager {
                 success = true,
                 patchVersion = WallpaperPrefs.getActivePatchVersion(appCtx),
                 filesInstalled = 0,
-                message = "ลบแคชโมดูล $slotDir/$itemId ออกจาก nira_vault แล้ว"
+                message = "Deleted module cache $slotDir/$itemId from nira_vault"
             )
         } else {
             PatchOperationResult(
                 success = false,
                 patchVersion = WallpaperPrefs.getActivePatchVersion(appCtx),
                 filesInstalled = 0,
-                message = "ไม่พบโมดูล $slotDir/$itemId ใน nira_vault"
+                message = "Module $slotDir/$itemId not found in nira_vault"
             )
         }
     }
@@ -530,7 +530,7 @@ object PatchManager {
                 success = true,
                 patchVersion = WallpaperPrefs.DEFAULT_PATCH_VERSION,
                 filesInstalled = 0,
-                message = "กู้คืนสู่ค่าโรงงาน (${WallpaperPrefs.DEFAULT_PATCH_VERSION}) และล้าง nira_vault เรียบร้อยแล้ว"
+                message = "Restored factory baseline (${WallpaperPrefs.DEFAULT_PATCH_VERSION}) and cleared nira_vault"
             )
         } catch (e: Exception) {
             val err = e.message ?: e.javaClass.simpleName
@@ -538,7 +538,7 @@ object PatchManager {
                 success = false,
                 patchVersion = WallpaperPrefs.getActivePatchVersion(appCtx),
                 filesInstalled = 0,
-                message = "กู้คืนค่าโรงงานไม่สำเร็จ: $err"
+                message = "Factory baseline restore failed: $err"
             )
         }
     }
