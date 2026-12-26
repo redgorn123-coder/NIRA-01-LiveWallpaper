@@ -65,17 +65,17 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * NIRA 01 Live Wallpaper — V3.6.4 (VC 35 • Queue 7B Pre-Beta Onboarding, OEM Setup Helper, Play Review & Local Rank).
+ * NIRA 01 Live Wallpaper — V3.7.0 (VC 36 • Queue 8 Cloudflare R2 Multi-Catalog & Online Security Phase 1/1C).
  * Pure android.app.Activity + SurfaceView + Edge-to-Edge WindowInsets (API 26-36, Zero AppCompat Bloat).
  *
- * Preserves 100% of V3.1.2-V3.6.3 capabilities: Dual-Blackbox V2, Hybrid GL 3-Layer Rescue, Smart Dock 3 Forms,
+ * Preserves 100% of V3.1.2-V3.6.4 capabilities: Dual-Blackbox V2, Hybrid GL 3-Layer Rescue, Smart Dock 3 Forms,
  * 10-Theme Global Store, Photo/Video Studio & 6-Layer Mixer, Per-Character Aura/FX, Mini Companion 30 mm Cutout Rig,
- * Zero-PII In-App Feedback Box, and 5-Category Floating Glass Bottom Bar architecture.
+ * Zero-PII In-App Feedback Box, 5-Category Floating Glass Bottom Bar, Onboarding 30s, OEM Setup Helper, and Local Rank.
  */
 class MainActivity : Activity(), SurfaceHolder.Callback {
 
     companion object {
-        private const val APP_VERSION_DISPLAY = "V3.6.4 (VC 35)"
+        private const val APP_VERSION_DISPLAY = "V3.7.0 (VC 36)"
         private const val REQ_IMPORT_PATCH_ZIP = 2101
         private const val REQ_IMPORT_LOCAL_VIDEO = 2102
         private const val REQ_PICK_STUDIO_PHOTO = 2103

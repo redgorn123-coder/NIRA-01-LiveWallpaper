@@ -1,6 +1,8 @@
 package com.nira.livewallpaper
 
 import android.content.Context
+import com.nira.livewallpaper.companion.rig.CompanionVaultRepository
+import com.nira.livewallpaper.security.AssetSecurityValidator
 import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
@@ -700,6 +702,264 @@ object ThemeCloudDownloadManager {
 
     fun inspectInstalledPackStatus(context: Context, themeId: String): InstalledPackStatus {
         return inspectInstalledPackStatus(PatchAssetResolver.getVaultRootDir(context), themeId)
+    }
+
+    // --- Queue 8 (V3.7.0 / VC 36): R2 Wallpapers & Companions Vault Isolation ---
+
+    const val VAULT_WALLPAPERS_DIR = "wallpapers"
+    const val VAULT_COMPANIONS_DIR = "companions"
+
+    data class VaultInstallOutcome(
+        val success: Boolean,
+        val itemId: String,
+        val slotDir: String,
+        val filesInstalled: Int,
+        val totalBytes: Long,
+        val statusCode: String,
+        val detail: String
+    )
+
+    /**
+     * Installs a `DIRECT_VIDEO_MP4` wallpaper strictly into `<vaultRoot>/wallpapers/<wallId>/<media_vN.mp4>`
+     * via all 7 gates of [AssetSecurityValidator.validateAndInstallDirectVideoMp4Atomic].
+     */
+    fun installDirectVideoWallpaperAtomicToVault(
+        vaultRootDir: File,
+        stagingRootDir: File,
+        wallId: String,
+        mediaFileName: String,
+        sourceUrl: String,
+        mp4Bytes: ByteArray,
+        expectedSha256Hex: String,
+        allowedHosts: Set<String> = AssetSecurityValidator.DEFAULT_R2_ALLOWED_HOSTS
+    ): VaultInstallOutcome {
+        val res = AssetSecurityValidator.validateAndInstallDirectVideoMp4Atomic(
+            vaultRootDir = vaultRootDir,
+            stagingRootDir = stagingRootDir,
+            wallId = wallId,
+            mediaFileName = mediaFileName,
+            sourceUrl = sourceUrl,
+            mp4Bytes = mp4Bytes,
+            expectedSha256Hex = expectedSha256Hex,
+            allowedHosts = allowedHosts
+        )
+        return if (res.allowed) {
+            VaultInstallOutcome(
+                success = true,
+                itemId = wallId.trim(),
+                slotDir = VAULT_WALLPAPERS_DIR,
+                filesInstalled = 1,
+                totalBytes = mp4Bytes.size.toLong(),
+                statusCode = res.code,
+                detail = res.detail
+            )
+        } else {
+            VaultInstallOutcome(
+                success = false,
+                itemId = wallId.trim(),
+                slotDir = VAULT_WALLPAPERS_DIR,
+                filesInstalled = 0,
+                totalBytes = 0L,
+                statusCode = res.code,
+                detail = res.detail
+            )
+        }
+    }
+
+    /**
+     * Installs an R2 Companion Pack strictly into `<vaultRoot>/companions/<companionId>/`
+     * with magic-byte checks, <= 2048px decompression-bomb guard, constant-time SHA-256,
+     * canonical confinement, and built-in `nira_chibi_01` overwrite protection.
+     */
+    fun installCompanionPackAtomicToVault(
+        vaultRootDir: File,
+        stagingRootDir: File,
+        companionId: String,
+        packVersion: String,
+        filePayloads: Map<String, ByteArray>,
+        expectedSha256ByPath: Map<String, String>
+    ): VaultInstallOutcome {
+        val cleanId = companionId.trim()
+        if (!AssetSecurityValidator.isValidVaultId(cleanId)) {
+            return VaultInstallOutcome(false, cleanId, VAULT_COMPANIONS_DIR, 0, 0L, "INVALID_COMPANION_ID", "Invalid companionId")
+        }
+        if (CompanionVaultRepository.isBuiltInProtected(cleanId)) {
+            return VaultInstallOutcome(false, cleanId, VAULT_COMPANIONS_DIR, 0, 0L, "BUILTIN_PROTECTED", "Built-in companion cannot be overwritten")
+        }
+        if (filePayloads.isEmpty()) {
+            return VaultInstallOutcome(false, cleanId, VAULT_COMPANIONS_DIR, 0, 0L, "EMPTY_COMPANION_PACK", "Empty companion pack")
+        }
+
+        val stageDir = File(File(stagingRootDir, VAULT_COMPANIONS_DIR), cleanId)
+        deleteQuietly(stageDir)
+        if (!stageDir.mkdirs() && !stageDir.isDirectory) {
+            return VaultInstallOutcome(false, cleanId, VAULT_COMPANIONS_DIR, 0, 0L, "STAGING_IO_ERR", "Cannot create companion staging dir")
+        }
+
+        return try {
+            var totalBytes = 0L
+            var installedCount = 0
+            for ((rawPath, payload) in filePayloads) {
+                val cleanRel = AssetSecurityValidator.sanitizeZipPackEntryPath(rawPath)
+                    ?: throw SecurityException("Blocked companion asset path: $rawPath")
+                val expectedSha = expectedSha256ByPath[rawPath] ?: expectedSha256ByPath[cleanRel]
+                if (expectedSha == null || !AssetSecurityValidator.isValidSha256Hex(expectedSha)) {
+                    throw SecurityException("Missing or invalid SHA-256 for $cleanRel")
+                }
+                if (payload.size.toLong() > MAX_SINGLE_ASSET_BYTES) {
+                    throw SecurityException("Companion asset exceeds ceiling: $cleanRel")
+                }
+                totalBytes += payload.size.toLong()
+                if (totalBytes > MAX_PACK_TOTAL_BYTES) {
+                    throw SecurityException("Companion pack exceeds total ceiling")
+                }
+                val actualDigest = AssetSecurityValidator.computeSha256Bytes(payload)
+                if (!AssetSecurityValidator.sha256MatchesConstantTime(actualDigest, expectedSha)) {
+                    throw SecurityException("SHA-256 mismatch for $cleanRel")
+                }
+                if (!AssetSecurityValidator.validateMagicBytesForExtension(cleanRel, payload)) {
+                    throw SecurityException("Magic-byte validation failed for $cleanRel")
+                }
+                val outFile = File(stageDir, cleanRel)
+                if (!AssetSecurityValidator.isSafeDestination(stageDir, outFile)) {
+                    throw SecurityException("Path escape blocked: $rawPath")
+                }
+                outFile.parentFile?.mkdirs()
+                FileOutputStream(outFile).use { fos ->
+                    fos.write(payload)
+                    fos.flush()
+                }
+                val lower = cleanRel.lowercase(Locale.US)
+                if ((lower.endsWith(".png") || lower.endsWith(".webp")) &&
+                    !AssetSecurityValidator.isWithinImageBounds(outFile, AssetSecurityValidator.DEFAULT_MAX_IMAGE_DIM)
+                ) {
+                    throw SecurityException("Image exceeds 2048px bounds: $cleanRel")
+                }
+                installedCount++
+            }
+
+            writePackReceiptFile(stageDir, cleanId, packVersion, installedCount, totalBytes)
+            swapStagedSlotPackIntoVaultAtomic(vaultRootDir, VAULT_COMPANIONS_DIR, cleanId, stageDir)
+
+            VaultInstallOutcome(
+                success = true,
+                itemId = cleanId,
+                slotDir = VAULT_COMPANIONS_DIR,
+                filesInstalled = installedCount,
+                totalBytes = totalBytes,
+                statusCode = "COMPANION_INSTALLED_OK",
+                detail = "Installed $cleanId ($installedCount verified files)"
+            )
+        } catch (t: Throwable) {
+            deleteQuietly(stageDir)
+            VaultInstallOutcome(
+                success = false,
+                itemId = cleanId,
+                slotDir = VAULT_COMPANIONS_DIR,
+                filesInstalled = 0,
+                totalBytes = 0L,
+                statusCode = "COMPANION_REJECTED",
+                detail = (t.message ?: t.javaClass.simpleName).take(96)
+            )
+        }
+    }
+
+    /**
+     * Deletes ONLY `<vaultRoot>/wallpapers/<wallId>/` with canonical confinement,
+     * unconditionally preserving `videos/user_local/`, `custom_studio/`, `companions/`, `profile/`, and `entitlements/`.
+     */
+    fun uninstallWallpaperPackFromVault(vaultRootDir: File, wallId: String): Boolean {
+        val cleanId = wallId.trim()
+        if (!AssetSecurityValidator.isValidVaultId(cleanId)) return false
+        return try {
+            val wallRoot = File(vaultRootDir, VAULT_WALLPAPERS_DIR)
+            val targetDir = File(wallRoot, cleanId)
+            if (!AssetSecurityValidator.isSafeDestination(wallRoot, targetDir)) return false
+            if (!targetDir.exists()) return false
+            targetDir.deleteRecursively()
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    /**
+     * Deletes ONLY an external downloaded companion under `<vaultRoot>/companions/<companionId>/`.
+     * Built-in `nira_chibi_01` is strictly locked against deletion.
+     */
+    fun uninstallCompanionPackFromVault(vaultRootDir: File, companionId: String): Boolean {
+        val cleanId = companionId.trim()
+        if (!AssetSecurityValidator.isValidVaultId(cleanId)) return false
+        if (CompanionVaultRepository.isBuiltInProtected(cleanId)) return false
+        return try {
+            val compRoot = File(vaultRootDir, VAULT_COMPANIONS_DIR)
+            val targetDir = File(compRoot, cleanId)
+            if (!AssetSecurityValidator.isSafeDestination(compRoot, targetDir)) return false
+            if (!targetDir.exists()) return false
+            targetDir.deleteRecursively()
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    /**
+     * No-Blackout guarantee when a downloaded R2 wallpaper is uninstalled while active:
+     * falls back to the guaranteed offline bundled baseline (`THEME_25D_CYBERLAB`).
+     */
+    fun resolveNoBlackoutFallbackMode(
+        currentThemeMode: String,
+        activeR2WallpaperId: String,
+        removedWallpaperId: String
+    ): String {
+        val activeClean = activeR2WallpaperId.trim()
+        val removedClean = removedWallpaperId.trim()
+        return if (activeClean.isNotEmpty() && activeClean.equals(removedClean, ignoreCase = true)) {
+            WallpaperPrefs.DEFAULT_THEME_MODE
+        } else {
+            currentThemeMode.ifBlank { WallpaperPrefs.DEFAULT_THEME_MODE }
+        }
+    }
+
+    private fun swapStagedSlotPackIntoVaultAtomic(
+        vaultRootDir: File,
+        slotDirName: String,
+        itemId: String,
+        packStageDir: File
+    ) {
+        val slotRoot = File(vaultRootDir, slotDirName)
+        if (!slotRoot.exists()) slotRoot.mkdirs()
+        val finalDir = File(slotRoot, itemId)
+        if (!AssetSecurityValidator.isSafeDestination(slotRoot, finalDir)) {
+            throw SecurityException("Destination escaped vault confinement")
+        }
+        val swapTmpDir = File(slotRoot, "$itemId.swap_tmp")
+        val backupDir = File(slotRoot, "$itemId.swap_bak")
+
+        deleteQuietly(swapTmpDir)
+        deleteQuietly(backupDir)
+
+        copyDirRecursive(packStageDir, swapTmpDir)
+        var backedUp = false
+        try {
+            if (finalDir.exists()) {
+                if (!finalDir.renameTo(backupDir)) {
+                    throw IllegalStateException("Unable to back up existing slot pack")
+                }
+                backedUp = true
+            }
+            if (!swapTmpDir.renameTo(finalDir)) {
+                copyDirRecursive(swapTmpDir, finalDir)
+                deleteQuietly(swapTmpDir)
+            }
+            if (backedUp) deleteQuietly(backupDir)
+            deleteQuietly(packStageDir)
+        } catch (t: Throwable) {
+            deleteQuietly(finalDir)
+            if (backedUp && backupDir.exists()) {
+                backupDir.renameTo(finalDir)
+            }
+            deleteQuietly(swapTmpDir)
+            throw t
+        }
     }
 
     private fun writePackReceiptFile(

@@ -825,5 +825,13 @@
     <string name="q7b_rank_stats_format">Active Days: %1$d (Streak %2$dd) • Custom Packs: %3$d • Companion Taps: %4$d</string>
     <string name="q7b_rank_storage_note">Protected in nira_vault/profile/ — preserved across cache cleanups.</string>
     <string name="q7b_settings_storage_protect_note_v364">Clear Cache strictly preserves custom_studio/, videos/user_local/, companions/, and profile/.</string>
+
+    <!-- V3.7.0 (VC 36) Queue 8: Cloudflare R2 Multi-Catalog & Online Security Phase 1/1C -->
+    <string name="q8_r2_catalog_status_synced">R2 Catalog synced: %1$d items across %2$d shards (Page %3$d/%4$d)</string>
+    <string name="q8_r2_catalog_status_cached_304">R2 Catalog is up to date (ETag 304 — 0 bytes transferred)</string>
+    <string name="q8_r2_catalog_sig_verified">Ed25519 catalog signature verified.</string>
+    <string name="q8_r2_catalog_sig_rejected">Catalog signature check failed — download blocked for safety.</string>
+    <string name="q8_r2_preview_cache_cap_note">R2 preview cache capped at 40 MB; protected vault zones stay untouched.</string>
+    <string name="q8_security_direct_mp4_blocked">Blocked unverified video download (7-gate MP4 security check).</string>
 </resources>
 <!-- EOF_VERIFIED: strings.xml -->

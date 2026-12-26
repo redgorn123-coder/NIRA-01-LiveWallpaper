@@ -144,7 +144,12 @@ data class Modular10SlotsConfig(
             WallpaperPrefs.KEY_FEEDBACK_LAST_STATUS,
             WallpaperPrefs.KEY_ONBOARDING_COMPLETED,
             WallpaperPrefs.KEY_ONBOARDING_STYLE,
-            WallpaperPrefs.KEY_REVIEW_LAST_PROMPT_MS
+            WallpaperPrefs.KEY_REVIEW_LAST_PROMPT_MS,
+            WallpaperPrefs.KEY_R2_INDEX_ETAG,
+            WallpaperPrefs.KEY_R2_SHARD_ETAGS_JSON,
+            WallpaperPrefs.KEY_R2_CATALOG_SIG_REQUIRED,
+            WallpaperPrefs.KEY_ACTIVE_R2_WALLPAPER_ID,
+            WallpaperPrefs.KEY_R2_PREVIEW_CACHE_CAP_MB
         )
 
         val READ_ONLY_COLLECTIONS: Set<String> = setOf(
