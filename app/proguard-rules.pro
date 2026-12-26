@@ -283,6 +283,10 @@
 -keep class com.nira.livewallpaper.review.** { *; }
 -keep class com.nira.livewallpaper.ranking.** { *; }
 
+# V3.7.0 (VC 36) Queue 8 Online Security Phase 1/1C & Cloudflare R2 Multi-Catalog Engine
+-keep class com.nira.livewallpaper.security.** { *; }
+-keep class com.nira.livewallpaper.r2.** { *; }
+
 # Media3 ExoPlayer Core + Transformer/Effect (0 FFmpeg, 0 .so, 16 KB Safe)
 -keep class androidx.media3.exoplayer.** { *; }
 -keep class androidx.media3.transformer.** { *; }

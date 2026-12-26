@@ -75,41 +75,85 @@ object SmartCacheCleaner {
         )
     }
 
-    fun getProtectedRelativeKeys(context: Context): Set<String> {
+    const val VAULT_ENTITLEMENTS_DIR = "entitlements"
+    const val VAULT_WALLPAPERS_DIR = "wallpapers"
+    const val MAX_R2_PREVIEW_CACHE_BYTES: Long = com.nira.livewallpaper.r2.R2CatalogClient.MAX_PREVIEW_CACHE_BYTES
+
+    fun buildProtectedKeysPureJvm(
+        activeThemeId: String = "",
+        activeThemeSetId: String = "",
+        activeR2WallpaperId: String = "",
+        selectedCharacterId: String = WallpaperPrefs.DEFAULT_CHARACTER_ID,
+        selectedStageId: String = "cyberlab_calm"
+    ): Set<String> {
         val protected = HashSet<String>()
-        val charId = WallpaperPrefs.getSelectedCharacterId(context)
-        protected.add("characters/$charId")
+        protected.add("characters/$selectedCharacterId")
         protected.add("characters/nira_01")
         protected.add("characters/${PatchAssetResolver.SHARED_MAPS_FOLDER}")
-
-        val stageId = WallpaperPrefs.stageAssetPathToId(WallpaperPrefs.getSelectedStageAsset(context))
-        protected.add("stages/$stageId")
+        protected.add("stages/$selectedStageId")
         protected.add("stages")
-
-        val activeThemeId = WallpaperPrefs.getActiveThemeId(context)
         if (activeThemeId.isNotBlank()) {
             protected.add("themes/$activeThemeId")
         }
-        val activeThemeSetId = WallpaperPrefs.getActiveThemeSetId(context)
         if (activeThemeSetId.isNotBlank()) {
             protected.add("themes/$activeThemeSetId")
         }
-        // Queue 7A Storage Protection: Unconditionally preserve user local video, custom studio & companion packs!
+        // Queue 7A/8 Unconditional Protected Zones (all 6 zones):
+        // 1) videos/user_local  2) custom_studio  3) companions  4) profile  5) entitlements  6) active R2 wallpaper
         protected.add("videos/user_local")
-        // Queue 4A Tier B Protection: User's Local-Only Photo Studio themes are NEVER evicted by LRU!
         protected.add(CustomStudioThemeStore.VAULT_SLOT_DIR)
-        // Queue 5B Protection: Mini Companion packs under nira_vault/companions/ are NEVER evicted by LRU!
         protected.add(com.nira.livewallpaper.companion.rig.CompanionVaultRepository.VAULT_COMPANIONS_DIR)
-        // Queue 7B Protection: Local Phase-0 Rank progress under nira_vault/profile/ is NEVER evicted by LRU!
         protected.add(com.nira.livewallpaper.ranking.LocalRankTracker.VAULT_PROFILE_DIR)
+        protected.add(VAULT_ENTITLEMENTS_DIR)
+        val cleanWallId = activeR2WallpaperId.trim()
+        if (com.nira.livewallpaper.security.AssetSecurityValidator.isValidVaultId(cleanWallId)) {
+            protected.add("$VAULT_WALLPAPERS_DIR/$cleanWallId")
+        }
+        protected.add("config")
+        return protected
+    }
+
+    fun getProtectedRelativeKeys(context: Context): Set<String> {
+        val charId = WallpaperPrefs.getSelectedCharacterId(context)
+        val stageId = WallpaperPrefs.stageAssetPathToId(WallpaperPrefs.getSelectedStageAsset(context))
+        val activeThemeId = WallpaperPrefs.getActiveThemeId(context)
+        val activeThemeSetId = WallpaperPrefs.getActiveThemeSetId(context)
+        val activeR2WallId = resolveActiveR2WallpaperId(context)
+
+        val protected = HashSet<String>(
+            buildProtectedKeysPureJvm(
+                activeThemeId = activeThemeId,
+                activeThemeSetId = activeThemeSetId,
+                activeR2WallpaperId = activeR2WallId,
+                selectedCharacterId = charId,
+                selectedStageId = stageId
+            )
+        )
         val accMap = WallpaperPrefs.getEquippedAccessoriesMap(context)
         for ((_, accId) in accMap) {
             if (accId.isNotBlank()) {
                 protected.add("accessories/$accId")
             }
         }
-        protected.add("config")
         return protected
+    }
+
+    private fun resolveActiveR2WallpaperId(context: Context): String {
+        val prefId = WallpaperPrefs.getActiveR2WallpaperId(context)
+        if (com.nira.livewallpaper.security.AssetSecurityValidator.isValidVaultId(prefId)) {
+            return prefId
+        }
+        val videoPath = WallpaperPrefs.getLocalVideoPath(context).replace('\\', '/')
+        val marker = "/nira_vault/$VAULT_WALLPAPERS_DIR/"
+        val idx = videoPath.indexOf(marker)
+        if (idx >= 0) {
+            val rest = videoPath.substring(idx + marker.length)
+            val candidate = rest.substringBefore('/').trim()
+            if (com.nira.livewallpaper.security.AssetSecurityValidator.isValidVaultId(candidate)) {
+                return candidate
+            }
+        }
+        return ""
     }
 
     fun measureDirBytes(dir: File?): Long {
@@ -128,15 +172,87 @@ object SmartCacheCleaner {
         return total
     }
 
+    fun enforcePreviewCacheCap(
+        cacheDir: File,
+        maxBytes: Long = MAX_R2_PREVIEW_CACHE_BYTES
+    ): com.nira.livewallpaper.r2.R2CatalogClient.PreviewCacheTrimReport {
+        val previewDir = File(cacheDir, com.nira.livewallpaper.r2.R2CatalogClient.PREVIEW_CACHE_DIR_NAME)
+        return com.nira.livewallpaper.r2.R2CatalogClient.enforcePreviewCacheCap(
+            previewDir = previewDir,
+            maxCacheBytes = maxBytes.coerceIn(1L, MAX_R2_PREVIEW_CACHE_BYTES)
+        )
+    }
+
+    private data class LruEvictionCandidate(
+        val relativeKey: String,
+        val dir: File,
+        val bytes: Long,
+        val lastMod: Long
+    )
+
+    /**
+     * Pure-JVM testable Tier-2 LRU vault eviction honoring all 6 unconditionally protected zones.
+     */
+    fun enforceVaultLruCapPureJvm(
+        vaultRoot: File,
+        capBytes: Long,
+        protectedKeys: Set<String>
+    ): Pair<Long, Int> {
+        if (!vaultRoot.exists() || !vaultRoot.isDirectory) return 0L to 0
+        var totalBytes = measureDirBytes(vaultRoot)
+        if (totalBytes <= capBytes) return 0L to 0
+
+        val candidates = ArrayList<LruEvictionCandidate>()
+        val slotDirs = vaultRoot.listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") }.orEmpty()
+        for (slotDir in slotDirs) {
+            if (slotDir.name in protectedKeys) continue
+            val itemDirs = slotDir.listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") }.orEmpty()
+            for (itemDir in itemDirs) {
+                val relKey = "${slotDir.name}/${itemDir.name}"
+                if (relKey in protectedKeys) continue
+                val bytes = measureDirBytes(itemDir)
+                if (bytes > 0L) {
+                    candidates.add(LruEvictionCandidate(relKey, itemDir, bytes, latestModifiedRecursive(itemDir)))
+                }
+            }
+        }
+        candidates.sortBy { it.lastMod }
+
+        var freed = 0L
+        var evicted = 0
+        for (cand in candidates) {
+            if (totalBytes <= capBytes) break
+            if (!com.nira.livewallpaper.security.AssetSecurityValidator.isSafeDestination(vaultRoot, cand.dir)) {
+                continue
+            }
+            if (cand.dir.deleteRecursively()) {
+                freed += cand.bytes
+                totalBytes = (totalBytes - cand.bytes).coerceAtLeast(0L)
+                evicted++
+            }
+        }
+        return freed to evicted
+    }
+
     private fun cleanTier1TempCaches(context: Context): Long {
         var freed = 0L
         val cacheDir = context.cacheDir
         if (cacheDir != null && cacheDir.exists() && cacheDir.isDirectory) {
+            val previewCapMb = WallpaperPrefs.getR2PreviewCacheCapMb(context).coerceIn(10, 40)
+            val previewCapBytes = previewCapMb.toLong() * 1024L * 1024L
             val children = cacheDir.listFiles() ?: emptyArray()
             for (child in children) {
                 // Preserve SDK internal telemetry working dirs
                 val lower = child.name.lowercase()
                 if (lower.contains("firebase") || lower.contains("crashlytics") || lower.contains("gms")) {
+                    continue
+                }
+                if (child.name == com.nira.livewallpaper.r2.R2CatalogClient.PREVIEW_CACHE_DIR_NAME) {
+                    val report = com.nira.livewallpaper.r2.R2CatalogClient.enforcePreviewCacheCap(
+                        previewDir = child,
+                        maxCacheBytes = previewCapBytes
+                    )
+                    freed += (report.bytesBefore - report.bytesAfter).coerceAtLeast(0L)
                     continue
                 }
                 val bytes = measureDirBytes(child)

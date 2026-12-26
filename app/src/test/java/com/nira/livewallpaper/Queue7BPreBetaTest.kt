@@ -343,12 +343,17 @@ class Queue7BPreBetaTest {
         assertTrue("app/build.gradle.kts must include com.google.android.play:review-ktx", appGradle.contains("com.google.android.play:review-ktx:"))
 
         val mainActSrc = resolveAppFile("src/main/java/com/nira/livewallpaper/MainActivity.kt").readText(Charsets.UTF_8)
-        assertTrue("APP_VERSION_DISPLAY must be V3.6.4 (VC 35)", mainActSrc.contains("V3.6.4 (VC 35)"))
+        val dispMatch = Regex("APP_VERSION_DISPLAY\\s*=\\s*\"V\\d+\\.\\d+\\.\\d+ \\(VC (\\d+)\\)\"").find(mainActSrc)
+        assertNotNull("APP_VERSION_DISPLAY must declare V3.x.y (VC >= 35)", dispMatch)
+        assertTrue("APP_VERSION_DISPLAY VC must be >= 35", dispMatch!!.groupValues[1].toInt() >= 35)
         assertTrue("Header subtitle must enforce maxLines = 1", mainActSrc.contains("maxLines = 1"))
         assertTrue("Header subtitle must enforce TextUtils.TruncateAt.END", mainActSrc.contains("TextUtils.TruncateAt.END"))
 
         val prefsSrc = resolveAppFile("src/main/java/com/nira/livewallpaper/WallpaperPrefs.kt").readText(Charsets.UTF_8)
-        assertTrue("DEFAULT_PATCH_VERSION must be Bundled V3.6.4", prefsSrc.contains("DEFAULT_PATCH_VERSION = \"Bundled V3.6.4\""))
+        assertTrue(
+            "DEFAULT_PATCH_VERSION must declare Bundled V3.x.y",
+            Regex("DEFAULT_PATCH_VERSION\\s*=\\s*\"Bundled V\\d+\\.\\d+\\.\\d+\"").containsMatchIn(prefsSrc)
+        )
         assertTrue("Migration must include Bundled V3.6.3", prefsSrc.contains("\"Bundled V3.6.3\""))
 
         val proguard = resolveAppFile("proguard-rules.pro").readText(Charsets.UTF_8)

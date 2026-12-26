@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": "2026.12.v370",
+  "r2BaseUrl": "https://cdn.example.com/nira-01/",
+  "signedUrlWorkerEndpoint": "https://r2-signer.example.workers.dev/sign",
+  "sigAlg": "ed25519",
+  "sigUrl": "catalog/index_v1.json.sig",
+  "signature": "",
+  "pageSize": 24,
+  "totalItems": 520,
+  "deliveryModes": [
+    "PUBLIC_CDN",
+    "PROTECTED_WORKER_SIGNED"
+  ],
+  "notes": "Zero-secret Cloudflare R2 ($0 Egress) Multi-Shard Production Catalog Index Template (V3.7.0 / VC 36). Replace placeholder URLs, SHA-256 digests, and publish detached Ed25519 signature at catalog/index_v1.json.sig before production rollout.",
+  "shards": {
+    "themes": {
+      "path": "catalog/themes_v1.json",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000101",
+      "itemCount": 160,
+      "sigUrl": "catalog/themes_v1.json.sig"
+    },
+    "wallpapers": {
+      "path": "catalog/wallpapers_v1.json",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000102",
+      "itemCount": 180,
+      "sigUrl": "catalog/wallpapers_v1.json.sig"
+    },
+    "icons": {
+      "path": "catalog/icons_v1.json",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000103",
+      "itemCount": 100,
+      "sigUrl": "catalog/icons_v1.json.sig"
+    },
+    "companions": {
+      "path": "catalog/companions_v1.json",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000104",
+      "itemCount": 80,
+      "sigUrl": "catalog/companions_v1.json.sig"
+    }
+  }
+}

@@ -26,8 +26,8 @@ android {
         applicationId = "com.nira.livewallpaper"
         minSdk = 26
         targetSdk = 36
-        versionCode = 35
-        versionName = "3.6.4"
+        versionCode = 36
+        versionName = "3.7.0"
         buildConfigField("String", "FEEDBACK_PROXY_URL", "\"\"")
 
         ndk {

@@ -825,5 +825,13 @@
     <string name="q7b_rank_stats_format">ใช้งานสะสม: %1$d วัน (ต่อเนื่อง %2$d วัน) • ธีมที่สร้าง: %3$d • แตะคอมพาเนียน: %4$d</string>
     <string name="q7b_rank_storage_note">คุ้มครองไว้ใน nira_vault/profile/ ไม่ถูกลบเมื่อล้างแคช</string>
     <string name="q7b_settings_storage_protect_note_v364">การล้างแคชจะเก็บรักษา custom_studio/, videos/user_local/, companions/ และ profile/ ไว้ 100%</string>
+
+    <!-- V3.7.0 (VC 36) Queue 8: Cloudflare R2 Multi-Catalog & Online Security Phase 1/1C -->
+    <string name="q8_r2_catalog_status_synced">ซิงก์แคตตาล็อก R2 แล้ว: %1$d รายการจาก %2$d หมวด (หน้า %3$d/%4$d)</string>
+    <string name="q8_r2_catalog_status_cached_304">แคตตาล็อก R2 เป็นเวอร์ชันล่าสุดแล้ว (ETag 304 ไม่เปลืองดาต้า)</string>
+    <string name="q8_r2_catalog_sig_verified">ยืนยันลายเซ็นดิจิทัล Ed25519 ของแคตตาล็อกแล้ว</string>
+    <string name="q8_r2_catalog_sig_rejected">ตรวจสอบลายเซ็นแคตตาล็อกไม่ผ่าน — บล็อกการดาวน์โหลดเพื่อความปลอดภัย</string>
+    <string name="q8_r2_preview_cache_cap_note">จำกัดแคชพรีวิว R2 ไม่เกิน 40 MB โดยคุ้มครองโซนข้อมูลสำคัญครบทั้งหมด</string>
+    <string name="q8_security_direct_mp4_blocked">บล็อกการดาวน์โหลดวิดีโอที่ไม่ผ่านด่านความปลอดภัย 7 ชั้น</string>
 </resources>
 <!-- EOF_VERIFIED: strings.xml -->
