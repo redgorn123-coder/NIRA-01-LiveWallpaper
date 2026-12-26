@@ -20,7 +20,7 @@ import com.nira.livewallpaper.R
  *     3. 6-Layer Mixer & Procedural GLSL (0 Samplers)
  *     + Reserved "Photo-to-Companion (Coming Soon)" Bento slot
  *     + Direct Live Stage & Customize Sheet shortcut
- * - Strictly 100% R.string.* (0 hardcoded Thai, 0 DIY) and Kotlin 2.2.10 K2 lint safe.
+ * - Strictly 100% R.string.* (0 hardcoded Thai, Custom-only terminology) and Kotlin 2.2.10 K2 lint safe.
  */
 object StudioHubBentoUiBinder {
 
@@ -46,7 +46,14 @@ object StudioHubBentoUiBinder {
         onOpenPhotoStudio: () -> Unit,
         onOpenVideoStudio: () -> Unit,
         onOpenMixerGlsl: () -> Unit,
-        onOpenLiveStageCustomize: () -> Unit
+        onOpenLiveStageCustomize: () -> Unit,
+        onRequestPhotoToCompanion: () -> Unit = {
+            Toast.makeText(
+                activity,
+                activity.getString(R.string.q7_studio_card_p2c_toast),
+                Toast.LENGTH_SHORT
+            ).show()
+        }
     ): UiHandles {
         val root = LinearLayout(activity)
         root.orientation = LinearLayout.VERTICAL
@@ -120,23 +127,17 @@ object StudioHubBentoUiBinder {
         splitRow.addView(mixerCard)
         root.addView(splitRow)
 
-        // Bento Card 4: Reserved "Photo-to-Companion (Coming Soon)" Slot
+        // Bento Card 4: Actionable "Photo-to-Companion (Coming Soon)" Vote / Feature Request Slot
         val p2cCard = buildBentoCard(
             activity = activity,
             title = activity.getString(R.string.q7_studio_card_p2c_title),
             badge = activity.getString(R.string.q7_studio_card_p2c_badge),
             desc = activity.getString(R.string.q7_studio_card_p2c_desc),
-            ctaLabel = activity.getString(R.string.q7_studio_card_p2c_badge),
-            accentArgb = DesignSystemV2Tokens.COLOR_TEXT_SECONDARY,
+            ctaLabel = activity.getString(R.string.q9a_studio_card_p2c_vote_cta),
+            accentArgb = DesignSystemV2Tokens.COLOR_ACCENT_CYAN,
             elevated = false,
             isComingSoon = true,
-            onClick = {
-                Toast.makeText(
-                    activity,
-                    activity.getString(R.string.q7_studio_card_p2c_toast),
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
+            onClick = onRequestPhotoToCompanion
         )
         root.addView(p2cCard)
 

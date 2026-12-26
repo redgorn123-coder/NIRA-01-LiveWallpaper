@@ -515,7 +515,8 @@ object ProfileSettingsV2UiBinder {
         onOpenWeather233Cities: () -> Unit,
         onResetCompanionPosition: () -> Unit,
         onSafeCacheCleared: (freedKb: Long, evictedCount: Int) -> Unit,
-        onReopenOnboardingGuide: () -> Unit = {}
+        onReopenOnboardingGuide: () -> Unit = {},
+        aboutSummaryProvider: (() -> String)? = null
     ): RefreshHandles {
         val root = LinearLayout(activity)
         root.orientation = LinearLayout.VERTICAL
@@ -841,6 +842,21 @@ object ProfileSettingsV2UiBinder {
         setupHelperCard.addView(reopenSetupBtn)
         root.addView(setupHelperCard)
 
+        // Group 5 (Queue 9A Quick Win 1): About & Diagnostics Version/Engine Summary
+        val aboutSummaryTv = TextView(activity)
+        aboutSummaryTv.setTextColor(DesignSystemV2Tokens.COLOR_ACCENT_CYAN)
+        aboutSummaryTv.textSize = 11f
+        aboutSummaryTv.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        if (aboutSummaryProvider != null) {
+            val aboutCard = DesignSystemV2Tokens.createInsetGroupedCard(
+                context = activity,
+                title = activity.getString(R.string.q9a_settings_about_title),
+                elevated = false
+            )
+            aboutCard.addView(aboutSummaryTv)
+            root.addView(aboutCard)
+        }
+
         val refreshAction: () -> Unit = {
             if (!activity.isFinishing && !activity.isDestroyed) {
                 isBinding = true
@@ -893,6 +909,9 @@ object ProfileSettingsV2UiBinder {
                         fxState
                     )
                     hideLockSwitch.isChecked = CompanionVaultRepository.isHideOnLockScreen(activity)
+                    if (aboutSummaryProvider != null) {
+                        aboutSummaryTv.text = aboutSummaryProvider()
+                    }
                 } finally {
                     isBinding = false
                 }

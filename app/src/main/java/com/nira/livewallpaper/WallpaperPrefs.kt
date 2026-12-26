@@ -173,6 +173,9 @@ object WallpaperPrefs {
     const val KEY_ACTIVE_R2_WALLPAPER_ID = "local_active_r2_wallpaper_id"
     const val KEY_R2_PREVIEW_CACHE_CAP_MB = "local_r2_preview_cache_cap_mb"
 
+    // V3.7.1 Queue 9A Local-Only Post-First-Apply OEM Nudge Flag (Never Synced to Firestore)
+    const val KEY_OEM_POST_APPLY_TIP_SHOWN = "local_oem_post_apply_tip_shown"
+
     const val WIDGET_GLASS_AMOLED = "amoled_solid"
     const val WIDGET_GLASS_FROST_65 = "frost_65"
     const val WIDGET_GLASS_CLEAR_30 = "clear_30"
@@ -194,7 +197,7 @@ object WallpaperPrefs {
     const val FALLBACK_CHARACTER_ID = "nira_01"
     const val DEFAULT_STAGE_ASSET = "stages/cyberlab_calm.png"
     const val DEFAULT_SHOW_CHARACTER = true
-    const val DEFAULT_PATCH_VERSION = "Bundled V3.7.0"
+    const val DEFAULT_PATCH_VERSION = "Bundled V3.7.1"
     const val DEFAULT_PATCH_MANIFEST_URL = "https://redgorn123-coder.github.io/NIRA-01-LiveWallpaper/patch_manifest.json"
 
     // Local-Only 3D Resolution Quality ("low" | "medium" | "high")
@@ -223,7 +226,7 @@ object WallpaperPrefs {
     const val DEFAULT_STYLE_PRESET = "cyber_lab_25d"
 
     /**
-     * One-time Zero-Uninstall migration when upgrading V3.1.0 (VC 10) -> V3.7.0 (VC 36):
+     * One-time Zero-Uninstall migration when upgrading V3.1.0 (VC 10) -> V3.7.1 (VC 37):
      * - Ensures Show Character = true (guards against hidden Layer 3 from V3.1.0 upgrade).
      * - Resets legacy V3.1.0 default 70% Gunmetal Dimmer to 0% in 2.5D Everyday mode
      *   (while preserving 88% AMOLED preset & 3D Lab settings).
@@ -240,7 +243,8 @@ object WallpaperPrefs {
                 prefs.edit().putBoolean(KEY_ONBOARDING_COMPLETED, true).apply()
             }
         }
-        if (curPatchVer.equals("Bundled V3.6.4", ignoreCase = true) ||
+        if (curPatchVer.equals("Bundled V3.7.0", ignoreCase = true) ||
+            curPatchVer.equals("Bundled V3.6.4", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.6.3", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.6.2", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.6.1", ignoreCase = true) ||
@@ -1916,6 +1920,20 @@ object WallpaperPrefs {
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             .edit()
             .putInt(KEY_R2_PREVIEW_CACHE_CAP_MB, capMb.coerceIn(10, 40))
+            .apply()
+    }
+
+    // --- V3.7.1 Queue 9A Local-Only Post-First-Apply OEM Helper Nudge Flag ---
+
+    fun isOemPostApplyTipShown(context: Context): Boolean {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_OEM_POST_APPLY_TIP_SHOWN, false)
+    }
+
+    fun setOemPostApplyTipShown(context: Context, shown: Boolean) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_OEM_POST_APPLY_TIP_SHOWN, shown)
             .apply()
     }
 

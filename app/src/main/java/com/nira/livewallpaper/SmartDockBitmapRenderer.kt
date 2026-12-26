@@ -18,10 +18,14 @@ import kotlin.math.sin
  * Strictly stays well beneath Android's 650 KB / 1 MB RemoteViews IPC Binder limit:
  *   - Halo Capsule 4x1 : 560x136 ARGB_8888 (~304 KB < 650 KB)
  *   - Orbit Ring 2x2   : 320x320 ARGB_8888 (~409 KB < 650 KB)
- *   - Cyber Deck 4x2   : 560x268 ARGB_8888 (~600 KB < 650 KB)
+ *   - Cyber Deck 4x2   : 420x201 ARGB_8888 (~338 KB < 380 KB, 0.75x scaled from 560x268 logical space)
  *   - App Icon Slot    : 72x72   ARGB_8888 (~20 KB each)
  */
 object SmartDockBitmapRenderer {
+
+    const val CYBER_DECK_BITMAP_WIDTH = 420
+    const val CYBER_DECK_BITMAP_HEIGHT = 201
+    const val CYBER_DECK_BYTES_PER_PIXEL = 4
 
     @Volatile private var activeIconStyle: String = IconPackVectorRenderer.STYLE_CYBER_GLASS
     @Volatile private var activeIconShape: String = IconPackVectorRenderer.SHAPE_SQUIRCLE
@@ -255,8 +259,9 @@ object SmartDockBitmapRenderer {
     ): Bitmap {
         val w = 560
         val h = 268
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val bmp = Bitmap.createBitmap(CYBER_DECK_BITMAP_WIDTH, CYBER_DECK_BITMAP_HEIGHT, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
+        c.scale(CYBER_DECK_BITMAP_WIDTH.toFloat() / w.toFloat(), CYBER_DECK_BITMAP_HEIGHT.toFloat() / h.toFloat())
 
         val outerRect = RectF(6f, 6f, w - 6f, h - 6f)
         val rad = 32f

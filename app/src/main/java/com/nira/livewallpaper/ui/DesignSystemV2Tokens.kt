@@ -20,7 +20,7 @@ import android.widget.TextView
  * - 3-Layer AMOLED palette: Base #000000 / Surface1 #121216 / Elevated #1C1C24.
  * - 8pt spacing grid (8 / 16 / 24 / 32 dp), Inset Grouped Cards, Floating Glass Bottom Bar,
  *   and Dual-State vector navigation icons (outline inactive vs filled + cyan accent active).
- * - Strictly 0 hardcoded Thai characters, 0 DIY, and Kotlin 2.2.10 K2 lint compliant.
+ * - Strictly 0 hardcoded Thai characters, Custom-only terminology, and Kotlin 2.2.10 K2 lint compliant.
  */
 object DesignSystemV2Tokens {
     // 3-Layer True-Black AMOLED Palette

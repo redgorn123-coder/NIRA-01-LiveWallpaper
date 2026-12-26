@@ -121,6 +121,67 @@ object ApplyHubUiBinder {
         topBar.addView(headerCol)
         root.addView(topBar)
 
+        // Queue 9A Quick Win 5: Explicit 3-Step 4-in-1 Stepper (1. Wallpaper -> 2. Widget -> 3. Icons)
+        val stepperRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(6) }
+        }
+        val step1Chip = TextView(activity).apply {
+            text = activity.getString(R.string.q9a_apply_hub_stepper_step1)
+            gravity = Gravity.CENTER
+            textSize = 10f
+            isSingleLine = true
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setPadding(dp(6), dp(5), dp(6), dp(5))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val stepArrow1 = TextView(activity).apply {
+            text = "→"
+            textSize = 11f
+            setTextColor(NiraUiTokens.COLOR_TEXT_CAPTION)
+            setPadding(dp(4), 0, dp(4), 0)
+        }
+        val step2Chip = TextView(activity).apply {
+            text = activity.getString(R.string.q9a_apply_hub_stepper_step2)
+            gravity = Gravity.CENTER
+            textSize = 10f
+            isSingleLine = true
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setPadding(dp(6), dp(5), dp(6), dp(5))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val stepArrow2 = TextView(activity).apply {
+            text = "→"
+            textSize = 11f
+            setTextColor(NiraUiTokens.COLOR_TEXT_CAPTION)
+            setPadding(dp(4), 0, dp(4), 0)
+        }
+        val step3Chip = TextView(activity).apply {
+            text = activity.getString(R.string.q9a_apply_hub_stepper_step3)
+            gravity = Gravity.CENTER
+            textSize = 10f
+            isSingleLine = true
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setPadding(dp(6), dp(5), dp(6), dp(5))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        stepperRow.addView(step1Chip)
+        stepperRow.addView(stepArrow1)
+        stepperRow.addView(step2Chip)
+        stepperRow.addView(stepArrow2)
+        stepperRow.addView(step3Chip)
+        root.addView(stepperRow)
+
+        root.addView(TextView(activity).apply {
+            text = activity.getString(R.string.q9a_apply_hub_4in1_note)
+            NiraUiTokens.applyCaptionStyle(this, sizeSp = 10f, color = NiraUiTokens.COLOR_TEXT_CAPTION)
+            setPadding(dp(2), 0, dp(2), dp(8))
+        })
+
         val scroll = ScrollView(activity).apply {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
             isFillViewport = true
@@ -272,11 +333,35 @@ object ApplyHubUiBinder {
         val preferThai = LocalePrefHelper.isThaiEffective(activity)
 
         // Named local functions declared BEFORE callers (Kotlin 2.2.10 K2 safe)
+        fun styleStepperChip(chip: TextView, baseLabel: String, done: Boolean, isNext: Boolean) {
+            chip.text = if (done) "✓ $baseLabel" else baseLabel
+            val bg = when {
+                done -> 0x330DF5AD
+                isNext -> 0x3300E5FF
+                else -> 0xFF0D1829.toInt()
+            }
+            val border = when {
+                done -> NiraUiTokens.COLOR_ACCENT_EMERALD
+                isNext -> primaryArgb
+                else -> NiraUiTokens.COLOR_BORDER_SUBTLE
+            }
+            val txtCol = when {
+                done -> NiraUiTokens.COLOR_ACCENT_EMERALD
+                isNext -> NiraUiTokens.COLOR_TEXT_TITLE
+                else -> NiraUiTokens.COLOR_TEXT_CAPTION
+            }
+            chip.setTextColor(txtCol)
+            chip.background = NiraUiTokens.makePill(activity, bg, border, 10)
+        }
+
         fun refreshChecklistUi() {
             val done1 = (stepsMask and STEP_BIT_WALLPAPER) != 0
             val done2 = (stepsMask and STEP_BIT_WIDGET) != 0
             val done3 = (stepsMask and STEP_BIT_ICONS) != 0
             val totalDone = (if (done1) 1 else 0) + (if (done2) 1 else 0) + (if (done3) 1 else 0)
+            styleStepperChip(step1Chip, activity.getString(R.string.q9a_apply_hub_stepper_step1), done1, !done1)
+            styleStepperChip(step2Chip, activity.getString(R.string.q9a_apply_hub_stepper_step2), done2, done1 && !done2)
+            styleStepperChip(step3Chip, activity.getString(R.string.q9a_apply_hub_stepper_step3), done3, done1 && done2 && !done3)
             progressBadge.text = activity.getString(
                 R.string.apply_hub_progress,
                 totalDone,

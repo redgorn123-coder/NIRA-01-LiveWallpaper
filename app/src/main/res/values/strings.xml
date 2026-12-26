@@ -833,5 +833,31 @@
     <string name="q8_r2_catalog_sig_rejected">Catalog signature check failed — download blocked for safety.</string>
     <string name="q8_r2_preview_cache_cap_note">R2 preview cache capped at 40 MB; protected vault zones stay untouched.</string>
     <string name="q8_security_direct_mp4_blocked">Blocked unverified video download (7-gate MP4 security check).</string>
+
+    <!-- V3.7.1 (VC 37) Queue 9A: Pre-Beta UX Polish & Quick Wins 1-5 -->
+    <string name="home_header_subtitle_25d">Interactive 2.5D Live Wallpaper</string>
+    <string name="home_header_subtitle_shader">AMOLED Live Background</string>
+    <string name="home_header_subtitle_video">Personal Live Video</string>
+    <string name="home_card_25d_sub">2.5D Character • Motion Tilt</string>
+    <string name="home_card_shader_sub">Live Background • Battery Saver</string>
+    <string name="home_card_video_sub_ready">Your Video • Optional Overlay</string>
+    <string name="q9a_settings_about_title">About &amp; Diagnostics</string>
+    <string name="q9a_settings_about_summary_format">Version %1$s • Engine: %2$s • Patch: %3$s</string>
+    <string name="q9a_fx_demo_charge_cd">Charge Demo</string>
+    <string name="q9a_fx_demo_rain_cd">Rain Demo</string>
+    <string name="q9a_fx_demo_companion_cd">Mini Companion</string>
+    <string name="q9a_fx_demo_charge_toast">Live preview: Charging Surge (4s)</string>
+    <string name="q9a_fx_demo_rain_on_toast">Live preview: Rain FX active</string>
+    <string name="q9a_fx_demo_rain_off_toast">Live preview: Rain FX stopped</string>
+    <string name="q9a_fx_demo_companion_on_toast">Mini Companion shown on live stage</string>
+    <string name="q9a_fx_demo_companion_off_toast">Mini Companion hidden</string>
+    <string name="q9a_fx_demo_video_fast_hint">Live FX demos run in 2.5D, Live Shader, or Video Overlay mode.</string>
+    <string name="q9a_oem_nudge_text_format">Keep wallpaper alive on %1$s</string>
+    <string name="q9a_oem_nudge_btn_guide">Setup Guide</string>
+    <string name="q9a_apply_hub_stepper_step1">1. Wallpaper</string>
+    <string name="q9a_apply_hub_stepper_step2">2. Widget</string>
+    <string name="q9a_apply_hub_stepper_step3">3. Icons</string>
+    <string name="q9a_apply_hub_4in1_note">Android applies Wallpaper, Widget, and Icons separately — complete Steps 1 -&gt; 2 -&gt; 3 below.</string>
+    <string name="q9a_studio_card_p2c_vote_cta">Vote / Request This Feature</string>
 </resources>
 <!-- EOF_VERIFIED: strings.xml -->

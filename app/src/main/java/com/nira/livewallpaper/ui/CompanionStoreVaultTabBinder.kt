@@ -32,7 +32,7 @@ import kotlin.math.roundToInt
  *     2. Size tune slider (20-45 mm, tagged `TAG_NO_SWIPE_INTERCEPT` so swipe never hijacks it)
  *     3. Test animation/pose on Live Stage
  *     4. Delete downloaded packs (strictly delete-protecting built-in `nira_chibi_01`)
- * - Strictly 0 hardcoded Thai characters, 0 DIY, and Kotlin 2.2.10 K2 lint compliant.
+ * - Strictly 0 hardcoded Thai characters, Custom-only terminology, and Kotlin 2.2.10 K2 lint compliant.
  */
 object CompanionStoreVaultTabBinder {
 

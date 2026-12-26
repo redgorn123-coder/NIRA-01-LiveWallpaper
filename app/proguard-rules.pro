@@ -287,6 +287,10 @@
 -keep class com.nira.livewallpaper.security.** { *; }
 -keep class com.nira.livewallpaper.r2.** { *; }
 
+# V3.7.1 (VC 37) Queue 9A Pre-Beta UX Polish (1-Tap Live FX Demo Strip)
+-keep class com.nira.livewallpaper.ui.QuickFxDemoStripBinder { *; }
+-keep class com.nira.livewallpaper.ui.QuickFxDemoStripBinder$* { *; }
+
 # Media3 ExoPlayer Core + Transformer/Effect (0 FFmpeg, 0 .so, 16 KB Safe)
 -keep class androidx.media3.exoplayer.** { *; }
 -keep class androidx.media3.transformer.** { *; }

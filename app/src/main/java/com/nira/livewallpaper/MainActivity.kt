@@ -55,6 +55,7 @@ import com.nira.livewallpaper.ui.CompanionStoreVaultTabBinder
 import com.nira.livewallpaper.ui.DesignSystemV2Tokens
 import com.nira.livewallpaper.ui.NavFiveCategoryController
 import com.nira.livewallpaper.ui.ProfileSettingsV2UiBinder
+import com.nira.livewallpaper.ui.QuickFxDemoStripBinder
 import com.nira.livewallpaper.ui.StudioHubBentoUiBinder
 import java.io.File
 import java.text.SimpleDateFormat
@@ -65,17 +66,18 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * NIRA 01 Live Wallpaper — V3.7.0 (VC 36 • Queue 8 Cloudflare R2 Multi-Catalog & Online Security Phase 1/1C).
+ * NIRA 01 Live Wallpaper — V3.7.1 (VC 37 • Queue 9A Pre-Beta Stability Hardening & First-Time User UX Polish).
  * Pure android.app.Activity + SurfaceView + Edge-to-Edge WindowInsets (API 26-36, Zero AppCompat Bloat).
  *
- * Preserves 100% of V3.1.2-V3.6.4 capabilities: Dual-Blackbox V2, Hybrid GL 3-Layer Rescue, Smart Dock 3 Forms,
+ * Preserves 100% of V3.1.2-V3.7.0 capabilities: Dual-Blackbox V2, Hybrid GL 3-Layer Rescue, Smart Dock 3 Forms,
  * 10-Theme Global Store, Photo/Video Studio & 6-Layer Mixer, Per-Character Aura/FX, Mini Companion 30 mm Cutout Rig,
- * Zero-PII In-App Feedback Box, 5-Category Floating Glass Bottom Bar, Onboarding 30s, OEM Setup Helper, and Local Rank.
+ * Zero-PII In-App Feedback Box, 5-Category Floating Glass Bottom Bar, Onboarding 30s, OEM Setup Helper, Local Rank,
+ * and Cloudflare R2 Multi-Catalog Security Phase 1/1C.
  */
 class MainActivity : Activity(), SurfaceHolder.Callback {
 
     companion object {
-        private const val APP_VERSION_DISPLAY = "V3.7.0 (VC 36)"
+        private const val APP_VERSION_DISPLAY = "V3.7.1 (VC 37)"
         private const val REQ_IMPORT_PATCH_ZIP = 2101
         private const val REQ_IMPORT_LOCAL_VIDEO = 2102
         private const val REQ_PICK_STUDIO_PHOTO = 2103
@@ -127,6 +129,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private var feedbackUiHandles: FeedbackUiBinder.UiHandles? = null
     private var themeStoreUiHandles: ThemeLaunchStoreUiBinder.UiHandles? = null
     private var bottomBarHandles: NavFiveCategoryController.BottomBarHandles? = null
+    private var quickFxStripHandles: QuickFxDemoStripBinder.StripHandles? = null
     private var storeIconsSubHandles: ProfileSettingsV2UiBinder.RefreshHandles? = null
     private var storeCompanionSubHandles: CompanionStoreVaultTabBinder.UiHandles? = null
     private var vaultCompanionSubHandles: CompanionStoreVaultTabBinder.UiHandles? = null
@@ -186,6 +189,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private var patchBusy = false
     private var cloudBusy = false
 
+    // Queue 9A Ephemeral Live FX Demo & Post-First-Apply OEM Nudge State
+    private var awaitingWallpaperPickerReturn = false
+    private var quickDemoChargeActive = false
+    private var quickDemoRainActive = false
+    private var quickDemoPrevWeatherFxEnabled = false
+    private var quickDemoPrevWeatherLiveEnabled = false
+    private var quickDemoPrevWeatherSnapshot: WeatherSnapshot? = null
+    private val quickDemoChargeResetRunnable = Runnable {
+        stopQuickChargeDemoIfActive(notifyUi = true)
+    }
+
     // UI Lifecycle, Debounced Sync & Re-Entrancy Guards (V3.3.2 Cold-Start + V3.3.3 Lease/Perf Hotfix)
     @Volatile private var isUiInitialized: Boolean = false
     private var isBindingControls: Boolean = false
@@ -216,9 +230,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var topBarContainer: LinearLayout
     private lateinit var safeModeBannerRow: LinearLayout
     private lateinit var safeModeBannerText: TextView
-    private lateinit var engineBadgeText: TextView
+    private lateinit var oemNudgeBannerRow: LinearLayout
+    private lateinit var oemNudgeBannerText: TextView
+    private lateinit var headerSubtitleText: TextView
     private lateinit var liveStageToggleBtn: Button
-    private lateinit var accountPillBtn: Button
     private lateinit var stageHintPill: TextView
     private lateinit var themeDockContainer: LinearLayout
     private lateinit var themeCarouselRow: LinearLayout
@@ -463,6 +478,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             previewStageRenderer?.reacquireHybridVideoIfNeeded()
         }
         playBillingManager?.onHostResume()
+        if (awaitingWallpaperPickerReturn) {
+            awaitingWallpaperPickerReturn = false
+            maybeShowPostFirstApplyOemNudge()
+        }
         if (isUiInitialized && !isFinishing && !isDestroyed) {
             refreshAllUi()
         }
@@ -471,6 +490,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     override fun onPause() {
         MediaCodecLeaseGuard.setMainActivityForeground(false)
         mainUiHandler.removeCallbacks(debouncedWallpaperReloadRunnable)
+        stopAllEphemeralFxDemos(notifyUi = false)
         // Release Preview MediaCodec lease IMMEDIATELY in onPause() before Home Screen Wallpaper becomes visible!
         setPreviewRenderRunning(false)
         previewStageRenderer?.flushFrameHistogramNow()
@@ -875,6 +895,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         }
         root.addView(stageHintPill)
 
+        quickFxStripHandles = QuickFxDemoStripBinder.buildLiveFxDemoStrip(
+            context = this,
+            onChargeDemoClick = { triggerQuickChargeDemo() },
+            onRainDemoClick = { toggleQuickRainDemo() },
+            onCompanionToggleClick = { toggleQuickCompanionDemo() }
+        )
+        quickFxStripHandles?.stripContainer?.let { stripView: LinearLayout ->
+            root.addView(stripView)
+        }
+
         themeDockContainer = buildTheme2TapDock()
         root.addView(themeDockContainer)
 
@@ -995,7 +1025,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         }
         stageHintPill.requestLayout()
 
-        val overlayTopPad = dp(if (safeModeBannerRow.visibility == View.VISIBLE) 118 else 68) + safeTopPx
+        quickFxStripHandles?.stripContainer?.let { stripView: LinearLayout ->
+            (stripView.layoutParams as FrameLayout.LayoutParams).apply {
+                rightMargin = dp(10) + safeRightPx
+            }
+            stripView.requestLayout()
+        }
+
+        val hasExtraBanner = safeModeBannerRow.visibility == View.VISIBLE ||
+            (::oemNudgeBannerRow.isInitialized && oemNudgeBannerRow.visibility == View.VISIBLE)
+        val overlayTopPad = dp(if (hasExtraBanner) 118 else 68) + safeTopPx
         val overlayScrolls = listOfNotNull(
             if (::storeOverlayScroll.isInitialized) storeOverlayScroll else null,
             widgetsOverlayScroll,
@@ -1145,86 +1184,48 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val brandCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginEnd = dp(4)
+                marginEnd = dp(8)
             }
         }
-        val titleRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        titleRow.addView(TextView(this).apply {
+        brandCol.addView(TextView(this).apply {
             text = "NIRA 01"
             setTextColor(0xFFF0F9FF.toInt())
-            textSize = 16f
+            textSize = 16.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
         })
-        engineBadgeText = TextView(this).apply {
-            text = "2.5D"
-            setTextColor(0xFF04101C.toInt())
-            textSize = 10f
-            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-            background = makeGlassDrawable(COLOR_CYBER, COLOR_CYBER, 8)
-            setPadding(dp(6), dp(1), dp(6), dp(1))
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { marginStart = dp(6) }
-        }
-        titleRow.addView(engineBadgeText)
-        brandCol.addView(titleRow)
-        brandCol.addView(TextView(this).apply {
-            text = "● Modular Live Wallpaper $APP_VERSION_DISPLAY"
+        headerSubtitleText = TextView(this).apply {
+            text = getString(R.string.home_header_subtitle_25d)
             setTextColor(COLOR_EMERALD)
-            textSize = 9.8f
+            textSize = 10.5f
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-        })
+        }
+        brandCol.addView(headerSubtitleText)
         bar.addView(brandCol)
 
+        // Shown ONLY on 5-Category overlays so users can jump back to full-screen Live Stage (hidden on Home)
         liveStageToggleBtn = Button(this).apply {
-            text = getString(R.string.q7_topbar_back_menu)
+            text = getString(R.string.q7_topbar_live_stage)
             isAllCaps = false
             textSize = 10.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-            setTextColor(DesignSystemV2Tokens.COLOR_TEXT_ON_ACCENT)
-            background = makeGlassDrawable(COLOR_CYBER, COLOR_CYBER, 16)
+            setTextColor(DesignSystemV2Tokens.COLOR_TEXT_PRIMARY)
+            background = makeGlassDrawable(DesignSystemV2Tokens.COLOR_SURFACE_ELEVATED, COLOR_CYBER, 16)
             minWidth = 0
             minimumWidth = 0
-            setPadding(dp(8), 0, dp(8), 0)
+            setPadding(dp(10), 0, dp(10), 0)
             isSingleLine = true
+            visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 dp(34)
-            ).apply { marginEnd = dp(4) }
-            setOnClickListener {
-                if (activeNavTab == NAV_THEMES) {
-                    selectNavTab(lastSelectedCategory)
-                } else {
-                    selectNavTab(NAV_THEMES)
-                }
-            }
+            ).apply { marginEnd = dp(6) }
+            setOnClickListener { selectNavTab(NAV_THEMES) }
         }
         bar.addView(liveStageToggleBtn)
-
-        accountPillBtn = Button(this).apply {
-            text = "Guest"
-            isAllCaps = false
-            textSize = 10.5f
-            setTextColor(0xFFD8EEFF.toInt())
-            background = makeGlassDrawable(0xAA0A1628.toInt(), COLOR_BORDER, 16)
-            minWidth = 0
-            minimumWidth = 0
-            setPadding(dp(8), 0, dp(8), 0)
-            maxWidth = dp(92)
-            isSingleLine = true
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                dp(34)
-            ).apply { marginEnd = dp(4) }
-            setOnClickListener { selectNavTab(NAV_VAULT) }
-        }
-        bar.addView(accountPillBtn)
 
         bar.addView(EyeIconButtonView(this).apply {
             contentDescription = getString(R.string.stage_hide_menu_cd)
@@ -1302,7 +1303,80 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         })
         wrapper.addView(safeModeBannerRow)
 
+        // Queue 9A Quick Win 4: Gentle Post-First-Apply OEM Helper Nudge Banner (shown once)
+        oemNudgeBannerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            background = makeGlassDrawable(0xE80A1E30.toInt(), COLOR_EMERALD, 12)
+            setPadding(dp(10), dp(6), dp(8), dp(6))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(6) }
+        }
+        oemNudgeBannerText = TextView(this).apply {
+            setTextColor(0xFFEAF7FF.toInt())
+            textSize = 10.5f
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(6)
+            }
+        }
+        oemNudgeBannerRow.addView(oemNudgeBannerText)
+        oemNudgeBannerRow.addView(Button(this).apply {
+            text = getString(R.string.q9a_oem_nudge_btn_guide)
+            isAllCaps = false
+            textSize = 10.5f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setTextColor(0xFF04101C.toInt())
+            background = makeGlassDrawable(COLOR_EMERALD, 0xFF66FFD0.toInt(), 9)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30)).apply {
+                marginEnd = dp(4)
+            }
+            setPadding(dp(8), 0, dp(8), 0)
+            setOnClickListener {
+                WallpaperPrefs.setOemPostApplyTipShown(this@MainActivity, true)
+                oemNudgeBannerRow.visibility = View.GONE
+                applySafeInsetsToAllViews()
+                OemDeviceSetupHelper.showOemSetupDialog(this@MainActivity)
+            }
+        })
+        oemNudgeBannerRow.addView(Button(this).apply {
+            text = "✕"
+            textSize = 11f
+            setTextColor(0xFFD6EEFF.toInt())
+            background = makeGlassDrawable(0xFF10243E.toInt(), COLOR_BORDER, 9)
+            layoutParams = LinearLayout.LayoutParams(dp(28), dp(30))
+            setPadding(0, 0, 0, 0)
+            setOnClickListener {
+                WallpaperPrefs.setOemPostApplyTipShown(this@MainActivity, true)
+                oemNudgeBannerRow.visibility = View.GONE
+                applySafeInsetsToAllViews()
+            }
+        })
+        wrapper.addView(oemNudgeBannerRow)
+
         return wrapper
+    }
+
+    private fun maybeShowPostFirstApplyOemNudge() {
+        if (!isUiInitialized || isFinishing || isDestroyed || !::oemNudgeBannerRow.isInitialized) return
+        if (WallpaperPrefs.isOemPostApplyTipShown(this)) return
+        val isActiveNow = try {
+            val wm = WallpaperManager.getInstance(this)
+            wm.wallpaperInfo?.packageName == packageName
+        } catch (_: Throwable) {
+            false
+        }
+        if (!isActiveNow) return
+        val bucket = OemDeviceSetupHelper.detectCurrentDeviceBucket()
+        val spec = OemDeviceSetupHelper.resolveGuidanceSpec(bucket)
+        val oemLabel = getString(spec.displayNameResId)
+        oemNudgeBannerText.text = getString(R.string.q9a_oem_nudge_text_format, oemLabel)
+        oemNudgeBannerRow.visibility = View.VISIBLE
+        applySafeInsetsToAllViews()
     }
 
     private fun refreshSafeModeBanner() {
@@ -1316,6 +1390,129 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             }
             val reason = EmergencyMedicV2.getPostRescueBannerReason(this).take(48)
             safeModeBannerText.text = getString(R.string.safe_mode_banner_medic, reason)
+        }
+    }
+
+    // --- Queue 9A Quick Win 3: Ephemeral 1-Tap Live FX Demo Strip Helpers ---
+    private fun refreshQuickFxDemoStripUi() {
+        val handles = quickFxStripHandles ?: return
+        val show = QuickFxDemoStripBinder.shouldShowStrip(
+            isLiveStageTab = (activeNavTab == NAV_THEMES),
+            uiHidden = uiHidden,
+            customizeSheetOpen = customizeSheetOpen
+        )
+        handles.stripContainer.visibility = if (show) View.VISIBLE else View.GONE
+        val compEnabled = com.nira.livewallpaper.companion.rig.CompanionVaultRepository.isEnabled(applicationContext)
+        handles.updateStates(
+            chargeActive = quickDemoChargeActive,
+            rainActive = quickDemoRainActive,
+            companionActive = compEnabled
+        )
+    }
+
+    private fun triggerQuickChargeDemo() {
+        if (previewEnginePath == PreviewEnginePath.DIRECT_VIDEO) {
+            Toast.makeText(this, getString(R.string.q9a_fx_demo_video_fast_hint), Toast.LENGTH_SHORT).show()
+            return
+        }
+        mainUiHandler.removeCallbacks(quickDemoChargeResetRunnable)
+        quickDemoChargeActive = true
+        previewStageRenderer?.updateBatteryState(96, true)
+        refreshQuickFxDemoStripUi()
+        Toast.makeText(this, getString(R.string.q9a_fx_demo_charge_toast), Toast.LENGTH_SHORT).show()
+        mainUiHandler.postDelayed(quickDemoChargeResetRunnable, QuickFxDemoStripBinder.CHARGE_DEMO_DURATION_MS)
+    }
+
+    private fun stopQuickChargeDemoIfActive(notifyUi: Boolean) {
+        mainUiHandler.removeCallbacks(quickDemoChargeResetRunnable)
+        if (!quickDemoChargeActive) return
+        quickDemoChargeActive = false
+        val pct = if (isSimulatingBattery) simBatteryPct else realBatteryPct
+        val chg = if (isSimulatingBattery) simCharging else realCharging
+        previewStageRenderer?.updateBatteryState(pct, chg)
+        if (notifyUi && isUiInitialized && !isFinishing && !isDestroyed) {
+            refreshQuickFxDemoStripUi()
+        }
+    }
+
+    private fun toggleQuickRainDemo() {
+        if (previewEnginePath == PreviewEnginePath.DIRECT_VIDEO) {
+            Toast.makeText(this, getString(R.string.q9a_fx_demo_video_fast_hint), Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (quickDemoRainActive) {
+            stopQuickRainDemoIfActive(notifyUi = true)
+            Toast.makeText(this, getString(R.string.q9a_fx_demo_rain_off_toast), Toast.LENGTH_SHORT).show()
+        } else {
+            quickDemoPrevWeatherFxEnabled = WallpaperPrefs.isWeatherFxEnabled(this)
+            quickDemoPrevWeatherLiveEnabled = WallpaperPrefs.isWeatherLiveApiEnabled(this)
+            quickDemoPrevWeatherSnapshot = WeatherStateStore.getCachedSnapshot(this)
+            WallpaperPrefs.setWeatherFxEnabled(this, true)
+            WallpaperPrefs.setWeatherLiveApiEnabled(this, false)
+            WeatherStateStore.applySimulationPreset(this, SimulatedWeatherDataSource.PRESET_RAIN)
+            quickDemoRainActive = true
+            previewStageRenderer?.requestPatchHotReload()
+            refreshQuickFxDemoStripUi()
+            Toast.makeText(this, getString(R.string.q9a_fx_demo_rain_on_toast), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun stopQuickRainDemoIfActive(notifyUi: Boolean) {
+        if (!quickDemoRainActive) return
+        quickDemoRainActive = false
+        WallpaperPrefs.setWeatherFxEnabled(this, quickDemoPrevWeatherFxEnabled)
+        WallpaperPrefs.setWeatherLiveApiEnabled(this, quickDemoPrevWeatherLiveEnabled)
+        val prevSnap = quickDemoPrevWeatherSnapshot
+        if (prevSnap != null) {
+            WeatherStateStore.saveSnapshot(this, prevSnap)
+        }
+        quickDemoPrevWeatherSnapshot = null
+        previewStageRenderer?.requestPatchHotReload()
+        if (notifyUi && isUiInitialized && !isFinishing && !isDestroyed) {
+            refreshQuickFxDemoStripUi()
+        }
+    }
+
+    private fun stopAllEphemeralFxDemos(notifyUi: Boolean) {
+        stopQuickChargeDemoIfActive(notifyUi = notifyUi)
+        stopQuickRainDemoIfActive(notifyUi = notifyUi)
+    }
+
+    private fun toggleQuickCompanionDemo() {
+        if (previewEnginePath == PreviewEnginePath.DIRECT_VIDEO) {
+            Toast.makeText(this, getString(R.string.q9a_fx_demo_video_fast_hint), Toast.LENGTH_SHORT).show()
+            return
+        }
+        val nextEnabled = !com.nira.livewallpaper.companion.rig.CompanionVaultRepository.isEnabled(applicationContext)
+        com.nira.livewallpaper.companion.rig.CompanionVaultRepository.setEnabled(applicationContext, nextEnabled)
+        previewStageRenderer?.setCompanionEnabledLive(nextEnabled)
+        if (nextEnabled) {
+            previewStageRenderer?.resetCompanionPositionLive()
+            LocalRankTracker.recordCompanionInteraction(applicationContext)
+        }
+        notifyWallpaperLocalReload(immediate = false)
+        companionVaultUiHandles?.refresh()
+        vaultCompanionSubHandles?.refresh()
+        refreshQuickFxDemoStripUi()
+        Toast.makeText(
+            this,
+            getString(if (nextEnabled) R.string.q9a_fx_demo_companion_on_toast else R.string.q9a_fx_demo_companion_off_toast),
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    private fun resolveFriendlyEngineDiagTag(): String {
+        val selectedChar = CharacterRegistry.getCharacter(this, WallpaperPrefs.getSelectedCharacterId(this))
+        val isDirect = shouldPreviewUseDirectFastPath()
+        val isHybridVid = isHybrid3LayerActive()
+        val is3dActive = FilamentCharacterRenderer.IS_AVAILABLE_IN_BUILD &&
+            WallpaperPrefs.is3dExperimentalEnabled(this) &&
+            selectedChar.isFilament3D
+        return when {
+            isDirect -> "VIDEO FAST"
+            isHybridVid -> "HYBRID GL"
+            is3dActive -> "3D LAB"
+            else -> "2.5D"
         }
     }
 
@@ -1376,7 +1573,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             textSize = 14.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             setTextColor(0xFF04101C.toInt())
-            background = makeGlassDrawable(COLOR_CYBER, 0xFF7CEEFF.toInt(), 14)
+            background = makeGlassDrawable(COLOR_ROYAL, 0xFFFFE699.toInt(), 14)
             layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(8) }
             setOnClickListener { applySelectedThemeAndOpenPicker() }
         }
@@ -2045,6 +2242,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             onOpenLiveStageCustomize = {
                 selectNavTab(NAV_THEMES)
                 openCustomizeSheet()
+            },
+            onRequestPhotoToCompanion = {
+                FeedbackUiBinder.showFeedbackDialog(
+                    activity = this,
+                    isHybrid3Layer = isHybrid3LayerActive(),
+                    initialCategory = FeedbackCategory.FEATURE_IDEA,
+                    onStateUpdated = { feedbackUiHandles?.refresh() }
+                )
             }
         )
         scroll.addView(body)
@@ -2359,7 +2564,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     Toast.LENGTH_SHORT
                 ).show()
             },
-            onReopenOnboardingGuide = { openOnboardingSetupGuide() }
+            onReopenOnboardingGuide = { openOnboardingSetupGuide() },
+            aboutSummaryProvider = {
+                getString(
+                    R.string.q9a_settings_about_summary_format,
+                    APP_VERSION_DISPLAY,
+                    resolveFriendlyEngineDiagTag(),
+                    WallpaperPrefs.getActivePatchVersion(this@MainActivity)
+                )
+            }
         )
 
         // Smart Auto-Clean Policy Card
@@ -3190,6 +3403,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         }
         themeDockContainer.visibility = if (tabIdx == NAV_THEMES && !uiHidden) View.VISIBLE else View.GONE
         stageHintPill.visibility = if (tabIdx == NAV_THEMES && !uiHidden) View.VISIBLE else View.GONE
+        if (tabIdx != NAV_THEMES) {
+            stopAllEphemeralFxDemos(notifyUi = false)
+        }
+        refreshQuickFxDemoStripUi()
 
         setPreviewRenderRunning(tabIdx == NAV_THEMES)
         refreshNavBarStyles()
@@ -3229,17 +3446,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             isLiveStageMode = isLiveStage
         )
         if (::liveStageToggleBtn.isInitialized) {
-            liveStageToggleBtn.text = getString(
-                if (isLiveStage) R.string.q7_topbar_back_menu else R.string.q7_topbar_live_stage
-            )
-            liveStageToggleBtn.setTextColor(
-                if (isLiveStage) DesignSystemV2Tokens.COLOR_TEXT_ON_ACCENT else DesignSystemV2Tokens.COLOR_TEXT_PRIMARY
-            )
-            liveStageToggleBtn.background = makeGlassDrawable(
-                if (isLiveStage) COLOR_CYBER else DesignSystemV2Tokens.COLOR_SURFACE_ELEVATED,
-                COLOR_CYBER,
-                16
-            )
+            liveStageToggleBtn.visibility = if (isLiveStage) View.GONE else View.VISIBLE
+            if (!isLiveStage) {
+                liveStageToggleBtn.text = getString(R.string.q7_topbar_live_stage)
+                liveStageToggleBtn.setTextColor(DesignSystemV2Tokens.COLOR_TEXT_PRIMARY)
+                liveStageToggleBtn.background = makeGlassDrawable(
+                    DesignSystemV2Tokens.COLOR_SURFACE_ELEVATED,
+                    COLOR_CYBER,
+                    16
+                )
+            }
         }
     }
 
@@ -3319,6 +3535,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             stageHintPill.visibility = if (activeNavTab == NAV_THEMES) View.VISIBLE else View.GONE
             restoreUiPillBtn.visibility = View.GONE
         }
+        refreshQuickFxDemoStripUi()
     }
 
     private fun openCustomizeSheet() {
@@ -3330,6 +3547,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         customizeScrim.visibility = View.VISIBLE
         customizeSheetPanel.visibility = View.VISIBLE
         stageHintPill.visibility = View.GONE
+        refreshQuickFxDemoStripUi()
     }
 
     private fun closeCustomizeSheet() {
@@ -3339,6 +3557,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         if (!uiHidden && activeNavTab == NAV_THEMES) {
             stageHintPill.visibility = View.VISIBLE
         }
+        refreshQuickFxDemoStripUi()
     }
 
     private fun toggleCustomizeSnap() {
@@ -3660,16 +3879,24 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             PatchAssetResolver.resolveLocalFile(this, WallpaperPrefs.getLocalVideoPath(this)) != null
         val isDirectPath = shouldPreviewUseDirectFastPath()
         val cards = listOf(
-            Triple(0, "NIRA 2.5D", "Stage-Locked • 60 Ticks"),
-            Triple(1, "Live Shader", "Obsidian Recess • AO"),
+            Triple(0, "NIRA 2.5D", getString(R.string.home_card_25d_sub)),
+            Triple(1, "Live Shader", getString(R.string.home_card_shader_sub)),
             Triple(
                 2,
                 getString(R.string.carousel_user_video_title),
-                if (hasVideo) (if (isDirectPath) "Video Fast Path" else "Hybrid GL 3-Layer") else getString(R.string.carousel_user_video_import_hint)
+                if (hasVideo) getString(R.string.home_card_video_sub_ready) else getString(R.string.carousel_user_video_import_hint)
             )
         )
+        if (::headerSubtitleText.isInitialized) {
+            headerSubtitleText.text = when (activeCarouselIndex) {
+                1 -> getString(R.string.home_header_subtitle_shader)
+                2 -> getString(R.string.home_header_subtitle_video)
+                else -> getString(R.string.home_header_subtitle_25d)
+            }
+        }
         val accent = activeAccentColor()
-        btnUseThemeNow.background = makeGlassDrawable(accent, accent, 14)
+        btnUseThemeNow.background = makeGlassDrawable(COLOR_ROYAL, 0xFFFFE699.toInt(), 14)
+        btnUseThemeNow.setTextColor(0xFF04101C.toInt())
 
         for ((idx, title, sub) in cards) {
             val active = idx == activeCarouselIndex
@@ -3710,6 +3937,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         } else {
             getString(R.string.video_status_empty)
         }
+        refreshQuickFxDemoStripUi()
     }
 
     private fun refreshStylePresets() {
@@ -3971,39 +4199,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     }
 
     private fun refreshCharacterCards() {
-        if (!isUiInitialized || !::standardSkinsContainer.isInitialized || !::extraCharListContainer.isInitialized ||
-            !::engineBadgeText.isInitialized
-        ) return
+        if (!isUiInitialized || !::standardSkinsContainer.isInitialized || !::extraCharListContainer.isInitialized) return
         standardSkinsContainer.removeAllViews()
         extraCharListContainer.removeAllViews()
 
         val selectedId = WallpaperPrefs.getSelectedCharacterId(this)
-        val selectedChar = CharacterRegistry.getCharacter(this, selectedId)
-        val isDirect = shouldPreviewUseDirectFastPath()
-        val isHybridVid = isHybrid3LayerActive()
-        val is3dActive = FilamentCharacterRenderer.IS_AVAILABLE_IN_BUILD &&
-            WallpaperPrefs.is3dExperimentalEnabled(this) &&
-            selectedChar.isFilament3D
-
-        when {
-            isDirect -> {
-                engineBadgeText.text = "VIDEO FAST"
-                engineBadgeText.background = makeGlassDrawable(COLOR_EMERALD, COLOR_EMERALD, 8)
-            }
-            isHybridVid -> {
-                engineBadgeText.text = "HYBRID GL"
-                engineBadgeText.background = makeGlassDrawable(COLOR_ROYAL, COLOR_ROYAL, 8)
-            }
-            is3dActive -> {
-                engineBadgeText.text = "3D LAB"
-                engineBadgeText.background = makeGlassDrawable(COLOR_ROYAL, COLOR_ROYAL, 8)
-            }
-            else -> {
-                engineBadgeText.text = "2.5D"
-                engineBadgeText.background = makeGlassDrawable(COLOR_CYBER, COLOR_CYBER, 8)
-            }
-        }
-
         val skins = CharacterRegistry.listStandardSkins(this)
         skins.forEachIndexed { idx: Int, skin: CharacterManifest ->
             val isSelected = skin.id.equals(selectedId, ignoreCase = true)
@@ -4098,7 +4298,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
 
     private fun refreshLobbyStatus() {
         if (!isUiInitialized || !::firebaseAuthProvider.isInitialized || !::vaultVersionBadgeText.isInitialized ||
-            !::accountPillBtn.isInitialized || !::accountStatusText.isInitialized || !::accountSubText.isInitialized ||
+            !::accountStatusText.isInitialized || !::accountSubText.isInitialized ||
             !::slotsSummaryText.isInitialized || !::btnGoogleSignIn.isInitialized || !::onlineActionsRow.isInitialized ||
             !::btnDeleteAccount.isInitialized
         ) return
@@ -4107,7 +4307,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val patchVer = WallpaperPrefs.getActivePatchVersion(this)
         val buildTag = "${BuildConfig.ENGINE_FLAVOR}/${BuildConfig.BUILD_TYPE}".uppercase(Locale.US)
         vaultVersionBadgeText.text = "$APP_VERSION_DISPLAY • $buildTag • SIG:$signingShaShort • $patchVer"
-        accountPillBtn.text = if (sess.mode == AuthMode.ONLINE) sess.displayName.take(12) else "Guest"
 
         val idLabel = if (sess.mode == AuthMode.ONLINE) "UID:${sess.uidShort}" else sess.localGuestId
         accountStatusText.text = "${sess.displayName} [$idLabel]"
@@ -4759,7 +4958,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             simCharging = realCharging
             simSeekBar.progress = realBatteryPct
             setSwitchCheckedSilently(simChargeSwitch, realCharging)
-            previewStageRenderer?.updateBatteryState(realBatteryPct, realCharging)
+            if (!quickDemoChargeActive) {
+                previewStageRenderer?.updateBatteryState(realBatteryPct, realCharging)
+            }
             updateSimulatorReadout()
         }
     }
@@ -4780,6 +4981,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     }
 
     private fun openLiveWallpaperPicker() {
+        awaitingWallpaperPickerReturn = true
         try {
             val intent = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
                 putExtra(
@@ -4792,6 +4994,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             try {
                 startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))
             } catch (_: Exception) {
+                awaitingWallpaperPickerReturn = false
                 Toast.makeText(this, getString(R.string.toast_no_wallpaper_picker), Toast.LENGTH_SHORT).show()
             }
         }

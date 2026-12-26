@@ -149,7 +149,8 @@ data class Modular10SlotsConfig(
             WallpaperPrefs.KEY_R2_SHARD_ETAGS_JSON,
             WallpaperPrefs.KEY_R2_CATALOG_SIG_REQUIRED,
             WallpaperPrefs.KEY_ACTIVE_R2_WALLPAPER_ID,
-            WallpaperPrefs.KEY_R2_PREVIEW_CACHE_CAP_MB
+            WallpaperPrefs.KEY_R2_PREVIEW_CACHE_CAP_MB,
+            WallpaperPrefs.KEY_OEM_POST_APPLY_TIP_SHOWN
         )
 
         val READ_ONLY_COLLECTIONS: Set<String> = setOf(
