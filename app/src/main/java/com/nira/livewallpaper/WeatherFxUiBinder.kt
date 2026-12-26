@@ -927,7 +927,6 @@ object WeatherFxUiBinder {
                             setOnClickListener {
                                 WallpaperPrefs.setNightStartMinute(activity, sMin)
                                 WallpaperPrefs.setNightEndMinute(activity, eMin)
-                                WallpaperPrefs.setAutoNightAmoledEnabled(activity, true)
                                 onStateChanged(false)
                             }
                         })

@@ -419,16 +419,23 @@ class Queue9B1VisualVarietyTest {
         val q9b1Keys = enMap.keys.filter { it.startsWith("q9b1_") }
         assertTrue("Expected at least 50 Queue 9B-1 string resources (found ${q9b1Keys.size})", q9b1Keys.size >= 50)
 
-        // 6. Version Alignment (V3.7.2 / VC 38 + Bundled V3.7.2 with Bundled V3.7.1 migration)
+        // 6. Version Alignment (forward-compatible >= V3.7.2 / VC 38 + Bundled V3.7.1 migration preserved)
         val gradleSrc = resolveAppFile("build.gradle.kts").readText(Charsets.UTF_8)
-        assertTrue("app/build.gradle.kts must set versionCode = 38", gradleSrc.contains("versionCode = 38"))
-        assertTrue("app/build.gradle.kts must set versionName = \"3.7.2\"", gradleSrc.contains("versionName = \"3.7.2\""))
+        val vcMatch = Regex("versionCode\\s*=\\s*(\\d+)").find(gradleSrc)
+        assertNotNull("app/build.gradle.kts must declare versionCode", vcMatch)
+        assertTrue("app/build.gradle.kts versionCode must be >= 38", vcMatch!!.groupValues[1].toInt() >= 38)
+        assertTrue("app/build.gradle.kts must declare valid SemVer versionName", Regex("versionName\\s*=\\s*\"\\d+\\.\\d+\\.\\d+\"").containsMatchIn(gradleSrc))
 
         val mainActSrc = resolveAppFile("src/main/java/com/nira/livewallpaper/MainActivity.kt").readText(Charsets.UTF_8)
-        assertTrue("MainActivity must set APP_VERSION_DISPLAY = \"V3.7.2 (VC 38)\"", mainActSrc.contains("APP_VERSION_DISPLAY = \"V3.7.2 (VC 38)\""))
+        val dispMatch = Regex("APP_VERSION_DISPLAY\\s*=\\s*\"V\\d+\\.\\d+\\.\\d+ \\(VC (\\d+)\\)\"").find(mainActSrc)
+        assertNotNull("MainActivity must declare APP_VERSION_DISPLAY", dispMatch)
+        assertTrue("MainActivity APP_VERSION_DISPLAY VC must be >= 38", dispMatch!!.groupValues[1].toInt() >= 38)
 
         val prefsSrc = resolveAppFile("src/main/java/com/nira/livewallpaper/WallpaperPrefs.kt").readText(Charsets.UTF_8)
-        assertTrue("WallpaperPrefs must set DEFAULT_PATCH_VERSION = \"Bundled V3.7.2\"", prefsSrc.contains("DEFAULT_PATCH_VERSION = \"Bundled V3.7.2\""))
+        assertTrue(
+            "WallpaperPrefs must declare DEFAULT_PATCH_VERSION Bundled V3.x.y",
+            Regex("DEFAULT_PATCH_VERSION\\s*=\\s*\"Bundled V\\d+\\.\\d+\\.\\d+\"").containsMatchIn(prefsSrc)
+        )
         assertTrue("WallpaperPrefs must migrate Bundled V3.7.1", prefsSrc.contains("\"Bundled V3.7.1\""))
 
         // 7. Zero bundled .mp4 under app/src/main/assets/

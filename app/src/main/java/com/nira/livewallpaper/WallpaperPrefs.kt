@@ -215,7 +215,7 @@ object WallpaperPrefs {
     const val FALLBACK_CHARACTER_ID = "nira_01"
     const val DEFAULT_STAGE_ASSET = "stages/cyberlab_calm.png"
     const val DEFAULT_SHOW_CHARACTER = true
-    const val DEFAULT_PATCH_VERSION = "Bundled V3.7.2"
+    const val DEFAULT_PATCH_VERSION = "Bundled V3.7.3"
     const val DEFAULT_PATCH_MANIFEST_URL = "https://redgorn123-coder.github.io/NIRA-01-LiveWallpaper/patch_manifest.json"
 
     // Local-Only 3D Resolution Quality ("low" | "medium" | "high")
@@ -244,7 +244,7 @@ object WallpaperPrefs {
     const val DEFAULT_STYLE_PRESET = "cyber_lab_25d"
 
     /**
-     * One-time Zero-Uninstall migration when upgrading V3.1.0 (VC 10) -> V3.7.2 (VC 38):
+     * One-time Zero-Uninstall migration when upgrading V3.1.0 (VC 10) -> V3.7.3 (VC 39):
      * - Ensures Show Character = true (guards against hidden Layer 3 from V3.1.0 upgrade).
      * - Resets legacy V3.1.0 default 70% Gunmetal Dimmer to 0% in 2.5D Everyday mode
      *   (while preserving 88% AMOLED preset & 3D Lab settings).
@@ -261,7 +261,8 @@ object WallpaperPrefs {
                 prefs.edit().putBoolean(KEY_ONBOARDING_COMPLETED, true).apply()
             }
         }
-        if (curPatchVer.equals("Bundled V3.7.1", ignoreCase = true) ||
+        if (curPatchVer.equals("Bundled V3.7.2", ignoreCase = true) ||
+            curPatchVer.equals("Bundled V3.7.1", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.7.0", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.6.4", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.6.3", ignoreCase = true) ||
@@ -1609,6 +1610,63 @@ object WallpaperPrefs {
             .edit()
             .putString(KEY_ACTIVE_CUSTOM_STUDIO_ID, safe)
             .apply()
+    }
+
+    /**
+     * Pure-JVM single-source-of-truth Custom Studio ID resolver across Preview, Picker, and Home (V3.7.3).
+     * Prevents stale `activeCustomStudioId` / `activeThemeSetId` from overriding `user_local_video` or starter themes.
+     */
+    fun resolveEffectiveCustomStudioId(
+        overrideActiveThemeId: String?,
+        prefActiveThemeId: String,
+        prefCustomStudioId: String,
+        prefActiveThemeSetId: String
+    ): String {
+        if (overrideActiveThemeId != null) {
+            val cleanOverride = overrideActiveThemeId.trim()
+            return if (CustomStudioThemeStore.isCustomStudioThemeId(cleanOverride)) cleanOverride else ""
+        }
+        val cleanActiveTheme = prefActiveThemeId.trim()
+        if (CustomStudioThemeStore.isCustomStudioThemeId(cleanActiveTheme)) {
+            return cleanActiveTheme
+        }
+        if (cleanActiveTheme.isNotEmpty()) {
+            return ""
+        }
+        val cleanCustom = prefCustomStudioId.trim()
+        if (CustomStudioThemeStore.isCustomStudioThemeId(cleanCustom)) return cleanCustom
+        val cleanSet = prefActiveThemeSetId.trim()
+        return if (CustomStudioThemeStore.isCustomStudioThemeId(cleanSet)) cleanSet else ""
+    }
+
+    /**
+     * Pure-JVM single-source-of-truth active relative video path resolver shared by Preview, Picker, and Home (V3.7.3).
+     */
+    fun resolveActiveVideoRelPath(
+        themeMode: String,
+        effectiveCustomStudioId: String,
+        customStudioHasVideo: Boolean,
+        localVideoRelPath: String
+    ): String {
+        if (CustomStudioThemeStore.isCustomStudioThemeId(effectiveCustomStudioId) && customStudioHasVideo) {
+            return "custom_studio/$effectiveCustomStudioId/${CustomStudioThemeStore.FILE_VIDEO_BG}"
+        }
+        if (themeMode == THEME_USER_VIDEO) {
+            return localVideoRelPath.trim()
+        }
+        return ""
+    }
+
+    /**
+     * Clears stale Custom Studio pointers whenever a non-custom theme (e.g. user_local_video or 2.5D) becomes active.
+     */
+    fun clearActiveCustomStudioIfNonCustomTheme(context: Context, activeThemeId: String) {
+        if (CustomStudioThemeStore.isCustomStudioThemeId(activeThemeId)) return
+        setActiveCustomStudioId(context, "")
+        val curSet = getActiveThemeSetId(context)
+        if (CustomStudioThemeStore.isCustomStudioThemeId(curSet)) {
+            setActiveThemeSetId(context, ThemeLaunchCatalogV357.ID_CYBER_AI_SET_01)
+        }
     }
 
     fun isStudioCutoutEnabled(context: Context): Boolean {

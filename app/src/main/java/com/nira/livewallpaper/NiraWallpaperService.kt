@@ -72,6 +72,22 @@ class NiraWallpaperService : WallpaperService() {
         private var receiversRegistered = false
         private var engineVisible = false
 
+        private val leaseReclaimRunnable = Runnable {
+            if (!engineAlive || !engineVisible) return@Runnable
+            // Live Home Engine reclaims MediaCodec immediately once MainActivity Preview or Picker releases!
+            if (!isPreview && MediaCodecLeaseGuard.isMainActivityForeground()) {
+                return@Runnable
+            }
+            videoFallbackTriggered = false
+            MediaCodecLeaseGuard.tryRecoverMemoryPressureIfHealthy(applicationContext, forceNow = false)
+            if (activePath != ActiveEnginePath.GL_STAGE_OR_HYBRID) {
+                reconcileEnginePath(forceRestart = false)
+            } else {
+                stageRenderer?.setForceFallbackMode(false)
+                stageRenderer?.reacquireHybridVideoIfNeeded()
+            }
+        }
+
         private val leaseReleasedListener: (String, String) -> Unit = { releasedOwner: String, _: String ->
             val isRelevantRelease = (releasedOwner != engineLeaseTag) && (
                 MediaCodecLeaseGuard.isPreviewOwnerTag(releasedOwner) ||
@@ -80,17 +96,8 @@ class NiraWallpaperService : WallpaperService() {
                     releasedOwner == "WallpaperService"
                 )
             if (engineAlive && engineVisible && isRelevantRelease) {
-                mainHandler.post {
-                    if (!engineAlive || !engineVisible) return@post
-                    // Live Home Engine reclaims MediaCodec immediately once MainActivity Preview or Picker releases!
-                    if (!isPreview && MediaCodecLeaseGuard.isMainActivityForeground()) {
-                        return@post
-                    }
-                    videoFallbackTriggered = false
-                    MediaCodecLeaseGuard.tryRecoverMemoryPressureIfHealthy(applicationContext, forceNow = false)
-                    reconcileEnginePath(forceRestart = false)
-                    stageRenderer?.reacquireHybridVideoIfNeeded()
-                }
+                mainHandler.removeCallbacks(leaseReclaimRunnable)
+                mainHandler.post(leaseReclaimRunnable)
             }
         }
         private var batteryPercent = 72
@@ -283,6 +290,7 @@ class NiraWallpaperService : WallpaperService() {
             super.onVisibilityChanged(visible)
             engineVisible = visible
             if (visible) {
+                mainHandler.removeCallbacks(leaseReclaimRunnable)
                 UiBreadcrumbTracker.record(UiBreadcrumbTracker.UiAction.ENGINE_VISIBLE)
                 val maxHz = LtpoFrameRateController.detectMaxSupportedRefreshRateHz(applicationContext)
                 stageRenderer?.setDisplayMaxRefreshRate(maxHz)
@@ -291,8 +299,16 @@ class NiraWallpaperService : WallpaperService() {
                 MediaCodecLeaseGuard.tryRecoverMemoryPressureIfHealthy(applicationContext, forceNow = false)
                 readInitialStickyBattery()
                 pollBatteryPropertyCapacity()
+                val needPatchReload = pendingReloadOnVisible
                 pendingReloadOnVisible = false
-                reconcileEnginePath(forceRestart = false)
+                if (activePath != ActiveEnginePath.GL_STAGE_OR_HYBRID) {
+                    reconcileEnginePath(forceRestart = false)
+                } else {
+                    stageRenderer?.setForceFallbackMode(videoFallbackTriggered)
+                    if (needPatchReload) {
+                        stageRenderer?.requestPatchHotReload()
+                    }
+                }
                 val isFastVideo = isVideoFastPassthroughDesired()
                 if (isFastVideo) {
                     audioDeviceTrigger?.stop()
@@ -305,14 +321,13 @@ class NiraWallpaperService : WallpaperService() {
                 }
                 maybeNotifyMaterialYouColors(force = false)
                 stageRenderer?.setVisible(true)
-                stageRenderer?.reacquireHybridVideoIfNeeded()
             } else {
                 // Strict Zero-CPU / Zero-FPS / Zero-Sensor / Zero-AudioCallback cutoff on screen off + Piggyback Auto-Clean!
+                mainHandler.removeCallbacks(leaseReclaimRunnable)
                 UiBreadcrumbTracker.record(UiBreadcrumbTracker.UiAction.ENGINE_HIDDEN)
                 audioDeviceTrigger?.stop()
                 gyroController?.stop()
                 stageRenderer?.setVisible(false)
-                stageRenderer?.flushFrameHistogramNow()
                 // Picker preview immediately yields its MediaCodec lease on hide so Home resumes seamlessly!
                 if (isPreview) {
                     stageRenderer?.releaseHybridVideoForPause()
@@ -463,8 +478,25 @@ class NiraWallpaperService : WallpaperService() {
 
         private fun resolveDesiredVideoFile(): File? {
             if (videoFallbackTriggered || MediaCodecLeaseGuard.isCircuitTripped()) return null
-            if (WallpaperPrefs.getActiveThemeMode(applicationContext) != WallpaperPrefs.THEME_USER_VIDEO) return null
-            val rel = WallpaperPrefs.getLocalVideoPath(applicationContext)
+            val mode = WallpaperPrefs.getActiveThemeMode(applicationContext)
+            val customId = WallpaperPrefs.resolveEffectiveCustomStudioId(
+                overrideActiveThemeId = null,
+                prefActiveThemeId = WallpaperPrefs.getActiveThemeId(applicationContext),
+                prefCustomStudioId = WallpaperPrefs.getActiveCustomStudioId(applicationContext),
+                prefActiveThemeSetId = WallpaperPrefs.getActiveThemeSetId(applicationContext)
+            )
+            val customVideo = if (CustomStudioThemeStore.isCustomStudioThemeId(customId)) {
+                CustomStudioThemeStore.resolveVideoBgFile(applicationContext, customId)
+            } else {
+                null
+            }
+            if (customVideo != null) return customVideo
+            val rel = WallpaperPrefs.resolveActiveVideoRelPath(
+                themeMode = mode,
+                effectiveCustomStudioId = customId,
+                customStudioHasVideo = false,
+                localVideoRelPath = WallpaperPrefs.getLocalVideoPath(applicationContext)
+            )
             if (rel.isEmpty()) return null
             return PatchAssetResolver.resolveLocalFile(applicationContext, rel)
         }
