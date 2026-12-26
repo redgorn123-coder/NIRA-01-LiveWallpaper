@@ -291,6 +291,9 @@
 -keep class com.nira.livewallpaper.ui.QuickFxDemoStripBinder { *; }
 -keep class com.nira.livewallpaper.ui.QuickFxDemoStripBinder$* { *; }
 
+# V3.7.2 (VC 38) Queue 9B-1 Visual Variety Pack Part 1/2 (Color Moods, Depth Clock Fonts, Visual Variety Core)
+-keep class com.nira.livewallpaper.theme.** { *; }
+
 # Media3 ExoPlayer Core + Transformer/Effect (0 FFmpeg, 0 .so, 16 KB Safe)
 -keep class androidx.media3.exoplayer.** { *; }
 -keep class androidx.media3.transformer.** { *; }

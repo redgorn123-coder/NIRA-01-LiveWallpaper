@@ -180,10 +180,19 @@ class GyroParallaxController(private val context: Context) : SensorEventListener
         // No-op (Zero-GC)
     }
 
-    /** Zero-GC smooth interpolation into caller-supplied float[2] buffer. */
-    fun sampleSmooth(dtSec: Float, enabled: Boolean, strength: Float, outXy: FloatArray) {
-        val targetX = if (enabled && registered) rawNormX * strength else 0f
-        val targetY = if (enabled && registered) rawNormY * strength else 0f
+    /** Zero-GC smooth interpolation into caller-supplied float[2] buffer (supports invertGyro & Reduce Motion). */
+    fun sampleSmooth(
+        dtSec: Float,
+        enabled: Boolean,
+        strength: Float,
+        outXy: FloatArray,
+        invertGyro: Boolean = false,
+        reduceMotion: Boolean = false
+    ) {
+        val active = enabled && registered && !reduceMotion && strength > 0.001f
+        val sign = if (invertGyro) -1f else 1f
+        val targetX = if (active) rawNormX * strength * sign else 0f
+        val targetY = if (active) rawNormY * strength * sign else 0f
         val lerp = (dtSec * 8.0f).coerceIn(0f, 1f)
         smoothX += (targetX - smoothX) * lerp
         smoothY += (targetY - smoothY) * lerp
@@ -194,6 +203,19 @@ class GyroParallaxController(private val context: Context) : SensorEventListener
     fun isRecentlyMoved(nowMs: Long, idleWindowMs: Long): Boolean {
         if (!registered) return false
         return (nowMs - lastSignificantMoveMs) < idleWindowMs
+    }
+
+    fun isReduceMotionActiveNow(): Boolean {
+        return try {
+            val scale = android.provider.Settings.Global.getFloat(
+                context.contentResolver,
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                1.0f
+            )
+            com.nira.livewallpaper.theme.VisualVarietyCore.isReduceMotionScale(scale)
+        } catch (_: Throwable) {
+            false
+        }
     }
 }
 // EOF_VERIFIED: GyroParallaxController.kt

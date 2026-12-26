@@ -54,9 +54,11 @@ import com.nira.livewallpaper.settings.OemDeviceSetupHelper
 import com.nira.livewallpaper.ui.CompanionStoreVaultTabBinder
 import com.nira.livewallpaper.ui.DesignSystemV2Tokens
 import com.nira.livewallpaper.ui.NavFiveCategoryController
+import com.nira.livewallpaper.ui.NiraHapticHelper
 import com.nira.livewallpaper.ui.ProfileSettingsV2UiBinder
 import com.nira.livewallpaper.ui.QuickFxDemoStripBinder
 import com.nira.livewallpaper.ui.StudioHubBentoUiBinder
+import com.nira.livewallpaper.ui.VisualVarietyUiBinder
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -66,18 +68,18 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * NIRA 01 Live Wallpaper — V3.7.1 (VC 37 • Queue 9A Pre-Beta Stability Hardening & First-Time User UX Polish).
+ * NIRA 01 Live Wallpaper — V3.7.2 (VC 38 • Queue 9B-1 Visual Variety Pack Part 1/2).
  * Pure android.app.Activity + SurfaceView + Edge-to-Edge WindowInsets (API 26-36, Zero AppCompat Bloat).
  *
- * Preserves 100% of V3.1.2-V3.7.0 capabilities: Dual-Blackbox V2, Hybrid GL 3-Layer Rescue, Smart Dock 3 Forms,
- * 10-Theme Global Store, Photo/Video Studio & 6-Layer Mixer, Per-Character Aura/FX, Mini Companion 30 mm Cutout Rig,
+ * Preserves 100% of V3.1.2-V3.7.1 capabilities: Dual-Blackbox V2, Hybrid GL 3-Layer Rescue, Smart Dock 3 Forms,
+ * 10-Theme Global Store, Photo/Video Studio & 6-Layer Mixer, Per-Character 8-Style Aura/FX, Mini Companion 30 mm Cutout Rig,
  * Zero-PII In-App Feedback Box, 5-Category Floating Glass Bottom Bar, Onboarding 30s, OEM Setup Helper, Local Rank,
- * and Cloudflare R2 Multi-Catalog Security Phase 1/1C.
+ * 12 Color Moods (Dual-Tone One-Sync), 5 Depth Clock Fonts + OLED Shift, Trigger-Only Living Video, and Haptic Feedback.
  */
 class MainActivity : Activity(), SurfaceHolder.Callback {
 
     companion object {
-        private const val APP_VERSION_DISPLAY = "V3.7.1 (VC 37)"
+        private const val APP_VERSION_DISPLAY = "V3.7.2 (VC 38)"
         private const val REQ_IMPORT_PATCH_ZIP = 2101
         private const val REQ_IMPORT_LOCAL_VIDEO = 2102
         private const val REQ_PICK_STUDIO_PHOTO = 2103
@@ -125,6 +127,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private var selectStoreSubTabAction: ((Int) -> Unit)? = null
     private var customizeSheetUiHandles: CustomizeSheetUiBinder.UiHandles? = null
     private var charAuraFxUiHandles: CharacterAuraFxUiBinder.UiHandles? = null
+    private var visualVarietyUiHandles: VisualVarietyUiBinder.VarietyHandles? = null
     private var companionVaultUiHandles: CompanionVaultUiBinder.UiHandles? = null
     private var feedbackUiHandles: FeedbackUiBinder.UiHandles? = null
     private var themeStoreUiHandles: ThemeLaunchStoreUiBinder.UiHandles? = null
@@ -1121,10 +1124,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 if (previewCompanionClaimed) {
                     if (previewCompanionDragging) {
                         previewStageRenderer?.onCompanionDragRelease(previewCompanionVelX, previewCompanionVelY)
+                        NiraHapticHelper.triggerGestureEnd(previewSurfaceView)
                         LocalRankTracker.recordCompanionInteraction(applicationContext)
                         profileRankCardHandles?.refresh()
                     } else if (!stageDragging && elapsed < 280L) {
                         previewStageRenderer?.onCompanionTap(event.x, event.y)
+                        NiraHapticHelper.triggerClockTick(previewSurfaceView)
                         LocalRankTracker.recordCompanionInteraction(applicationContext)
                         profileRankCardHandles?.refresh()
                     }
@@ -1142,6 +1147,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 } else if (!stageDragging && elapsed < 280L) {
                     if (previewEnginePath == PreviewEnginePath.GL_STAGE) {
                         previewStageRenderer?.onTap(event.x.toInt(), event.y.toInt())
+                        NiraHapticHelper.triggerClockTick(previewSurfaceView)
                         refreshDiagnostics()
                     }
                 }
@@ -3282,15 +3288,34 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         )
         companionVaultUiHandles = companionHandles
 
+        // Queue 9B-1 (V3.7.2 / VC 38): Pure Additive Visual Variety Cards (Tabs 0, 1, 3; Home screen 100% untouched)
+        val varietyHandles = VisualVarietyUiBinder.buildVisualVarietyCards(
+            activity = this,
+            onVisualChanged = { immediate: Boolean ->
+                previewStageRenderer?.requestPatchHotReload()
+                notifyWallpaperLocalReload(immediate = immediate)
+                refreshAllUi()
+            }
+        )
+        visualVarietyUiHandles = varietyHandles
+
         // V3.4.4 Organize all Customize Sheet cards into 4 clean categories + Depth Clock Layer 1.5 controls
         customizeSheetUiHandles = CustomizeSheetUiBinder.attach4TabCustomizeWorkspace(
             activity = this,
             tabBarHost = customizeTabBarHost,
             scrollBody = body,
-            visualTabCards = listOf(mixerCard, auraFxHandles.cardView, companionHandles.cardView, colorCard, styleCard, lab3dCard),
-            weatherTimeTabCards = listOfNotNull(v340WeatherCard, v340NightTileCard),
+            visualTabCards = listOf(
+                mixerCard,
+                varietyHandles.colorMoodCard,
+                auraFxHandles.cardView,
+                companionHandles.cardView,
+                colorCard,
+                styleCard,
+                lab3dCard
+            ),
+            weatherTimeTabCards = listOfNotNull(varietyHandles.clockFontCard, v340WeatherCard, v340NightTileCard),
             lockTabCards = listOfNotNull(v340DualSceneCard, batCard),
-            powerSystemTabCards = listOf(perfCard),
+            powerSystemTabCards = listOf(varietyHandles.motionHapticCard, perfCard),
             onDepthClockChanged = { immediate: Boolean ->
                 previewStageRenderer?.requestPatchHotReload()
                 notifyWallpaperLocalReload(immediate = immediate)
@@ -3588,6 +3613,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         weatherFxUiHandles?.refresh()
         customizeSheetUiHandles?.refresh()
         charAuraFxUiHandles?.refresh()
+        visualVarietyUiHandles?.refresh()
         companionVaultUiHandles?.refresh()
         profileRankCardHandles?.refresh()
         billingStoreUiHandles?.refresh(playBillingManager?.getCurrentSnapshot())

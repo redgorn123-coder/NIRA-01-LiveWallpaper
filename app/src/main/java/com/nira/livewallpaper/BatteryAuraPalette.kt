@@ -72,55 +72,48 @@ object BatteryAuraPalette {
 
     fun isLowBattery(percent: Int): Boolean = percent.coerceIn(0, 100) <= 20
 
+    @Volatile
+    var activeBatteryPaletteId: String = com.nira.livewallpaper.theme.ColorMoodCatalog.BATTERY_PALETTE_CLASSIC_CYBER_CYAN
+
+    fun setActivePaletteId(paletteId: String?) {
+        activeBatteryPaletteId = com.nira.livewallpaper.theme.ColorMoodCatalog.normalizeBatteryPaletteId(paletteId)
+    }
+
     /**
-     * V3.3.0 Battery Color Drive Resolver (shared identically by Wallpaper & Smart Dock 3 Forms):
-     * - Charging: Cyber Cyan (#00E6FF)
-     * - "theme" mode: active Theme accent color
-     * - "battery" mode: <= 20% Ruby Alert (#F2242E), 21-59% Amber Gold (#FFC729), 60-100% Emerald -> Cyan
+     * V3.3.0 -> V3.7.2 Battery Color Drive Resolver (shared identically by Wallpaper, Smart Dock 3 Forms & Icon Pack):
+     * Supports 3 palettes: CLASSIC_CYBER_CYAN, STEALTH_MONOCHROME (crimson only <20%), and NEON_PLASMA.
      */
     fun resolveEffectiveRgb(
         colorDriveMode: String,
         percent: Int,
         isCharging: Boolean,
         themeAccentArgb: Int,
-        outRgb: FloatArray
+        outRgb: FloatArray,
+        paletteId: String = activeBatteryPaletteId
     ) {
-        if (isCharging) {
-            outRgb[0] = 0.00f
-            outRgb[1] = 0.902f
-            outRgb[2] = 1.00f
-            return
-        }
-        if (colorDriveMode.equals(WallpaperPrefs.COLOR_DRIVE_THEME, ignoreCase = true)) {
+        if (colorDriveMode.equals(WallpaperPrefs.COLOR_DRIVE_THEME, ignoreCase = true) && !isCharging) {
             outRgb[0] = Color.red(themeAccentArgb) / 255f
             outRgb[1] = Color.green(themeAccentArgb) / 255f
             outRgb[2] = Color.blue(themeAccentArgb) / 255f
             return
         }
-        val p = percent.coerceIn(0, 100)
-        when {
-            p <= 20 -> {
-                outRgb[0] = 0.949f
-                outRgb[1] = 0.141f
-                outRgb[2] = 0.180f
-            }
-            p < 60 -> {
-                outRgb[0] = 1.00f
-                outRgb[1] = 0.780f
-                outRgb[2] = 0.161f
-            }
-            else -> evaluateRgb(p, outRgb)
-        }
+        com.nira.livewallpaper.theme.ColorMoodCatalog.evaluateBatteryPaletteRgbZeroGc(
+            paletteId = paletteId,
+            percent = percent,
+            isCharging = isCharging,
+            outRgb = outRgb
+        )
     }
 
     fun resolveEffectiveArgb(
         colorDriveMode: String,
         percent: Int,
         isCharging: Boolean,
-        themeAccentArgb: Int
+        themeAccentArgb: Int,
+        paletteId: String = activeBatteryPaletteId
     ): Int {
         val rgb = FloatArray(3)
-        resolveEffectiveRgb(colorDriveMode, percent, isCharging, themeAccentArgb, rgb)
+        resolveEffectiveRgb(colorDriveMode, percent, isCharging, themeAccentArgb, rgb, paletteId)
         return toArgb(rgb[0], rgb[1], rgb[2], 255)
     }
 }
