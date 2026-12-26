@@ -28,7 +28,7 @@ import android.widget.Toast
  * - AMOLED dark design system (#000000 / #121216 / #1C1C24) with Electric Cyan (#4CE0FF) accent.
  * - Clearly decoupled from Dual-Blackbox V2 crash/bug reporting.
  * - Optional 1..5 star internal satisfaction rating is strictly internal analytics only (Zero Review Gating).
- * - 100% R.string.* bilingual EN/TH localization (0 hardcoded Thai strings, 0 DIY).
+ * - 100% R.string.* bilingual EN/TH localization (0 hardcoded Thai strings, Custom-only terminology).
  * - Lifecycle-safe async callbacks (!activity.isFinishing && !activity.isDestroyed).
  */
 object FeedbackUiBinder {
@@ -198,12 +198,13 @@ object FeedbackUiBinder {
     fun showFeedbackDialog(
         activity: Activity,
         isHybrid3Layer: Boolean,
+        initialCategory: FeedbackCategory = FeedbackCategory.THEME_CHARACTER_REQUEST,
         onStateUpdated: () -> Unit = {}
     ) {
         if (activity.isFinishing || activity.isDestroyed) return
 
         val contextMeta = FeedbackSubmitClient.captureZeroPiiContext(activity, isHybrid3Layer)
-        var selectedCategory = FeedbackCategory.THEME_CHARACTER_REQUEST
+        var selectedCategory = initialCategory
         var selectedRating = 0
         var isSubmitting = false
 

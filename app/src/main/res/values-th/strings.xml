@@ -833,5 +833,31 @@
     <string name="q8_r2_catalog_sig_rejected">ตรวจสอบลายเซ็นแคตตาล็อกไม่ผ่าน — บล็อกการดาวน์โหลดเพื่อความปลอดภัย</string>
     <string name="q8_r2_preview_cache_cap_note">จำกัดแคชพรีวิว R2 ไม่เกิน 40 MB โดยคุ้มครองโซนข้อมูลสำคัญครบทั้งหมด</string>
     <string name="q8_security_direct_mp4_blocked">บล็อกการดาวน์โหลดวิดีโอที่ไม่ผ่านด่านความปลอดภัย 7 ชั้น</string>
+
+    <!-- V3.7.1 (VC 37) Queue 9A: Pre-Beta UX Polish & Quick Wins 1-5 -->
+    <string name="home_header_subtitle_25d">วอลเปเปอร์สด 2.5D โต้ตอบได้</string>
+    <string name="home_header_subtitle_shader">พื้นหลังเคลื่อนไหวประหยัดจอ AMOLED</string>
+    <string name="home_header_subtitle_video">วิดีโอพื้นหลังส่วนตัว</string>
+    <string name="home_card_25d_sub">ตัวละคร 2.5D • เอียงตามเครื่อง</string>
+    <string name="home_card_shader_sub">พื้นหลังเคลื่อนไหว • ประหยัดแบต</string>
+    <string name="home_card_video_sub_ready">วิดีโอของคุณ • ซ้อนเอฟเฟกต์ได้</string>
+    <string name="q9a_settings_about_title">เกี่ยวกับแอปและการวินิจฉัย</string>
+    <string name="q9a_settings_about_summary_format">เวอร์ชัน %1$s • เอนจิน: %2$s • แพตช์: %3$s</string>
+    <string name="q9a_fx_demo_charge_cd">ลองเอฟเฟกต์ชาร์จ</string>
+    <string name="q9a_fx_demo_rain_cd">ลองเอฟเฟกต์ฝน</string>
+    <string name="q9a_fx_demo_companion_cd">เปิด/ปิดมินิคอมพาเนียน</string>
+    <string name="q9a_fx_demo_charge_toast">พรีวิวสด: เอฟเฟกต์ชาร์จไฟ (4 วินาที)</string>
+    <string name="q9a_fx_demo_rain_on_toast">พรีวิวสด: เปิดเอฟเฟกต์ฝนแล้ว</string>
+    <string name="q9a_fx_demo_rain_off_toast">พรีวิวสด: ปิดเอฟเฟกต์ฝนแล้ว</string>
+    <string name="q9a_fx_demo_companion_on_toast">แสดงมินิคอมพาเนียนบนหน้าพรีวิวแล้ว</string>
+    <string name="q9a_fx_demo_companion_off_toast">ซ่อนมินิคอมพาเนียนแล้ว</string>
+    <string name="q9a_fx_demo_video_fast_hint">พรีวิวเอฟเฟกต์สดใช้ได้ในโหมด 2.5D, พื้นหลังเคลื่อนไหว หรือวิดีโอซ้อนเอฟเฟกต์</string>
+    <string name="q9a_oem_nudge_text_format">ตั้งค่าป้องกันวอลเปเปอร์ดับบน %1$s</string>
+    <string name="q9a_oem_nudge_btn_guide">ดูวิธีตั้งค่า</string>
+    <string name="q9a_apply_hub_stepper_step1">1. วอลเปเปอร์</string>
+    <string name="q9a_apply_hub_stepper_step2">2. วิดเจ็ต</string>
+    <string name="q9a_apply_hub_stepper_step3">3. ไอคอน</string>
+    <string name="q9a_apply_hub_4in1_note">Android ตั้งค่าวอลเปเปอร์ วิดเจ็ต และไอคอนแยกกัน — ทำตามขั้นที่ 1 -&gt; 2 -&gt; 3 ด้านล่างได้เลย</string>
+    <string name="q9a_studio_card_p2c_vote_cta">โหวต / ขอฟีเจอร์นี้</string>
 </resources>
 <!-- EOF_VERIFIED: strings.xml -->

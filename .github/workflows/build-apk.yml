@@ -1,4 +1,4 @@
-name: Build NIRA 01 Live Wallpaper APK & AAB (V2.6 Direct Source, Secret Gate & PR Gate)
+name: Build NIRA 01 Live Wallpaper APK & AAB (V2.7 Direct Source, Secret Gate, Manifest Audit & Unit Tests)
 
 on:
   push:
@@ -103,6 +103,57 @@ jobs:
           print(f"Secret & Sensitive File Gate PASSED ({scanned_files} files scanned; 0 violations, 0 secrets logged).")
           PYEOF
 
+      - name: AndroidManifest & Network Security Audit (Fail-Fast Gate)
+        run: |
+          set -e
+          python3 - <<'PYEOF'
+          import xml.etree.ElementTree as ET
+
+          NS = "{http://schemas.android.com/apk/res/android}"
+          tree = ET.parse("app/src/main/AndroidManifest.xml")
+          root = tree.getroot()
+          app = root.find("application")
+          assert app is not None, "Missing <application> element"
+
+          expected_app_attrs = {
+              f"{NS}usesCleartextTraffic": "false",
+              f"{NS}networkSecurityConfig": "@xml/network_security_config",
+              f"{NS}dataExtractionRules": "@xml/data_extraction_rules",
+              f"{NS}fullBackupContent": "@xml/backup_rules",
+          }
+          for attr, expected in expected_app_attrs.items():
+              actual = app.attrib.get(attr)
+              assert actual == expected, f"Manifest attr {attr}={actual!r} != {expected!r}"
+
+          banned_perms = (
+              "QUERY_ALL_PACKAGES", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION",
+              "ACCESS_BACKGROUND_LOCATION", "SYSTEM_ALERT_WINDOW", "BIND_ACCESSIBILITY_SERVICE",
+              "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", "READ_MEDIA_IMAGES",
+              "READ_MEDIA_VIDEO", "READ_EXTERNAL_STORAGE",
+          )
+          for perm_el in root.findall("uses-permission"):
+              pname = perm_el.attrib.get(f"{NS}name", "")
+              for bad in banned_perms:
+                  assert bad not in pname, f"Banned permission detected in AndroidManifest.xml: {pname}"
+
+          expected_exported = {
+              ".MainActivity", ".NiraWallpaperService", ".NiraQuickTileService",
+              ".HaloCapsuleDockProvider", ".OrbitRingPodProvider", ".CyberCommandDeckProvider",
+          }
+          actual_exported = set()
+          for tag in ("activity", "service", "receiver", "provider"):
+              for comp in app.findall(tag):
+                  if comp.attrib.get(f"{NS}exported") == "true":
+                      actual_exported.add(comp.attrib.get(f"{NS}name", ""))
+          assert actual_exported == expected_exported, f"Exported allowlist mismatch: actual={sorted(actual_exported)} expected={sorted(expected_exported)}"
+
+          with open("app/src/main/res/xml/network_security_config.xml", "r", encoding="utf-8") as f:
+              nsc = f.read()
+          assert 'cleartextTrafficPermitted="false"' in nsc, "network_security_config must block cleartext traffic"
+          assert 'src="user"' not in nsc.split("<debug-overrides>")[0], "Release base-config must never trust user CAs"
+          print(f"Manifest & Network Security Audit PASSED (exported allowlist={len(actual_exported)}, 0 banned perms, cleartext=false, release=system CA only).")
+          PYEOF
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -169,6 +220,9 @@ jobs:
             echo "::error::Missing GitHub Secret NIRA_GOOGLE_SERVICES_JSON_BASE64! Please configure it under Settings -> Secrets and variables -> Actions."
             exit 1
           fi
+
+      - name: Run Pure-JVM Unit Test Suite (everyday25dDebug — All Gates)
+        run: gradle testEveryday25dDebugUnitTest --no-daemon --stacktrace
 
       - name: Validate & Decode Fixed Signing Keystore from GitHub Secrets
         id: keystore
@@ -315,4 +369,4 @@ jobs:
           name: NIRA_01_LiveWallpaper_AAB
           path: release_output/NIRA_01_LiveWallpaper.aab
           retention-days: 30
-# EOF_VERIFIED: build-apk_V2.6.yml
+# EOF_VERIFIED: build-apk.yml

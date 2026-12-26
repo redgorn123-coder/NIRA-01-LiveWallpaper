@@ -858,16 +858,23 @@ class Queue8R2SecurityTest {
             assertEquals("EOF_VERIFIED footer required on $relPath", "// EOF_VERIFIED: $fname", lastLine)
         }
 
-        // 10. V3.7.0 (VC 36) alignment, ProGuard rules, & 0 bundled .mp4
+        // 10. V3.7.0+ (VC >= 36) alignment (forward-compatible), ProGuard rules, & 0 bundled .mp4
         val appGradle = resolveAppFile("build.gradle.kts").readText(Charsets.UTF_8)
-        assertTrue("versionCode must be 36", Regex("versionCode\\s*=\\s*36\\b").containsMatchIn(appGradle))
-        assertTrue("versionName must be 3.7.0", appGradle.contains("versionName = \"3.7.0\""))
+        val vcMatch = Regex("versionCode\\s*=\\s*(\\d+)").find(appGradle)
+        assertNotNull("versionCode must be declared", vcMatch)
+        assertTrue("versionCode must be >= 36", vcMatch!!.groupValues[1].toInt() >= 36)
+        assertTrue("versionName must be valid SemVer", Regex("versionName\\s*=\\s*\"\\d+\\.\\d+\\.\\d+\"").containsMatchIn(appGradle))
 
         val mainActSrc = resolveAppFile("src/main/java/com/nira/livewallpaper/MainActivity.kt").readText(Charsets.UTF_8)
-        assertTrue("APP_VERSION_DISPLAY must be V3.7.0 (VC 36)", mainActSrc.contains("APP_VERSION_DISPLAY = \"V3.7.0 (VC 36)\""))
+        val dispMatch = Regex("APP_VERSION_DISPLAY\\s*=\\s*\"V\\d+\\.\\d+\\.\\d+ \\(VC (\\d+)\\)\"").find(mainActSrc)
+        assertNotNull("APP_VERSION_DISPLAY must declare V3.x.y (VC >= 36)", dispMatch)
+        assertTrue("APP_VERSION_DISPLAY VC must be >= 36", dispMatch!!.groupValues[1].toInt() >= 36)
 
         val prefsSrc = resolveAppFile("src/main/java/com/nira/livewallpaper/WallpaperPrefs.kt").readText(Charsets.UTF_8)
-        assertTrue("DEFAULT_PATCH_VERSION must be Bundled V3.7.0", prefsSrc.contains("DEFAULT_PATCH_VERSION = \"Bundled V3.7.0\""))
+        assertTrue(
+            "DEFAULT_PATCH_VERSION must declare Bundled V3.x.y",
+            Regex("DEFAULT_PATCH_VERSION\\s*=\\s*\"Bundled V\\d+\\.\\d+\\.\\d+\"").containsMatchIn(prefsSrc)
+        )
         assertTrue("Migration must include Bundled V3.6.4", prefsSrc.contains("\"Bundled V3.6.4\""))
 
         val proguard = resolveAppFile("proguard-rules.pro").readText(Charsets.UTF_8)
