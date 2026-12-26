@@ -132,7 +132,7 @@ object VisualVarietyUiBinder {
             val tv = TextView(activity)
             tv.text = activity.getString(textRes)
             NiraUiTokens.applyCaptionStyle(tv, sizeSp = 11f, color = NiraUiTokens.COLOR_TEXT_TITLE)
-            tv.setPadding(0, dp(NiraUiTokens.SP_6), 0, dp(NiraUiTokens.SP_4))
+            tv.setPadding(0, dp(NiraUiTokens.SP_8), 0, dp(NiraUiTokens.SP_4))
             return tv
         }
 
@@ -141,7 +141,7 @@ object VisualVarietyUiBinder {
             row.orientation = LinearLayout.HORIZONTAL
             row.gravity = Gravity.CENTER_VERTICAL
             val rowLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            rowLp.bottomMargin = dp(NiraUiTokens.SP_6)
+            rowLp.bottomMargin = dp(NiraUiTokens.SP_8)
             row.layoutParams = rowLp
 
             val lbl = TextView(activity)
@@ -190,7 +190,7 @@ object VisualVarietyUiBinder {
             val moodSub = TextView(activity)
             moodSub.text = activity.getString(R.string.q9b1_mood_card_sub)
             NiraUiTokens.applyCaptionStyle(moodSub, sizeSp = 10.5f)
-            moodSub.setPadding(0, 0, 0, dp(NiraUiTokens.SP_6))
+            moodSub.setPadding(0, 0, 0, dp(NiraUiTokens.SP_8))
             colorMoodCard.addView(moodSub)
 
             moodGridHost = LinearLayout(activity)
@@ -201,7 +201,7 @@ object VisualVarietyUiBinder {
             batteryPaletteRow = LinearLayout(activity)
             batteryPaletteRow.orientation = LinearLayout.HORIZONTAL
             val bpLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            bpLp.bottomMargin = dp(NiraUiTokens.SP_6)
+            bpLp.bottomMargin = dp(NiraUiTokens.SP_8)
             batteryPaletteRow.layoutParams = bpLp
             colorMoodCard.addView(batteryPaletteRow)
 
@@ -213,7 +213,7 @@ object VisualVarietyUiBinder {
             scrimLabel = TextView(activity)
             NiraUiTokens.applyCaptionStyle(scrimLabel, sizeSp = 10.5f, color = 0xFFB9E5FF.toInt())
             scrimLabel.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-            scrimLabel.setPadding(0, dp(NiraUiTokens.SP_6), 0, 0)
+            scrimLabel.setPadding(0, dp(NiraUiTokens.SP_8), 0, 0)
             colorMoodCard.addView(scrimLabel)
 
             scrimSeek = SeekBar(activity)
@@ -278,7 +278,7 @@ object VisualVarietyUiBinder {
             // --- Card 3 (Tab 3 Power & System): Gyro Depth Presets, Invert, Reduce Motion, Trigger-Only Video, Haptics ---
             motionHapticCard = NiraUiTokens.makeFrostCardContainer(
                 context = activity,
-                glyph = NiraGlyphView.GlyphType.POWER_BOLT,
+                glyph = NiraGlyphView.GlyphType.POWER_SYSTEM,
                 title = activity.getString(R.string.q9b1_motion_card_title),
                 accentArgb = NiraUiTokens.COLOR_ACCENT_EMERALD
             )
@@ -304,7 +304,7 @@ object VisualVarietyUiBinder {
             reduceMotionNotice = TextView(activity)
             reduceMotionNotice.text = activity.getString(R.string.q9b1_reduce_motion_note)
             NiraUiTokens.applyCaptionStyle(reduceMotionNotice, sizeSp = 10f, color = 0xFFFFD166.toInt())
-            reduceMotionNotice.setPadding(0, 0, 0, dp(NiraUiTokens.SP_6))
+            reduceMotionNotice.setPadding(0, 0, 0, dp(NiraUiTokens.SP_8))
             motionHapticCard.addView(reduceMotionNotice)
 
             val trigPair = makeSwitchRow(
@@ -321,7 +321,7 @@ object VisualVarietyUiBinder {
             val trigDesc = TextView(activity)
             trigDesc.text = activity.getString(R.string.q9b1_trigger_video_desc)
             NiraUiTokens.applyCaptionStyle(trigDesc, sizeSp = 10f)
-            trigDesc.setPadding(0, 0, 0, dp(NiraUiTokens.SP_6))
+            trigDesc.setPadding(0, 0, 0, dp(NiraUiTokens.SP_8))
             motionHapticCard.addView(trigDesc)
 
             val hapticPair = makeSwitchRow(
