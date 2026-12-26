@@ -600,6 +600,28 @@ object ProfileSettingsV2UiBinder {
         }
         displayCard.addView(amoledPair.first)
 
+        val triggerVideoPair = createSettingsSwitchRow(activity, activity.getString(R.string.q9b1_trigger_video_switch))
+        val triggerVideoSwitch = triggerVideoPair.second
+        triggerVideoSwitch.setOnCheckedChangeListener { switchView, checked: Boolean ->
+            if (isBinding) return@setOnCheckedChangeListener
+            NiraHapticHelper.triggerClockTick(switchView)
+            WallpaperPrefs.setTriggerOnlyVideoEnabled(activity, checked)
+            onSettingsChangedReload()
+        }
+        displayCard.addView(triggerVideoPair.first)
+
+        val hapticPair = createSettingsSwitchRow(activity, activity.getString(R.string.q9b1_haptic_switch))
+        val hapticSwitch = hapticPair.second
+        hapticSwitch.setOnCheckedChangeListener { switchView, checked: Boolean ->
+            if (isBinding) return@setOnCheckedChangeListener
+            WallpaperPrefs.setHapticFeedbackEnabled(activity, checked)
+            if (checked) {
+                NiraHapticHelper.triggerClockTick(switchView)
+            }
+            onSettingsChangedReload()
+        }
+        displayCard.addView(hapticPair.first)
+
         val openCustomizeBtn = Button(activity)
         openCustomizeBtn.text = activity.getString(R.string.q7_settings_open_customize)
         openCustomizeBtn.isAllCaps = false
@@ -878,6 +900,8 @@ object ProfileSettingsV2UiBinder {
                     }
                     blurSwitch.isChecked = WallpaperPrefs.isHomeBlurEnabled(activity)
                     amoledSwitch.isChecked = WallpaperPrefs.getUiDesignPreset(activity) == NiraUiTokens.DESIGN_PRESET_OBSIDIAN_AMOLED
+                    triggerVideoSwitch.isChecked = WallpaperPrefs.isTriggerOnlyVideoEnabled(activity)
+                    hapticSwitch.isChecked = WallpaperPrefs.isHapticFeedbackEnabled(activity)
 
                     val activeLang = LocalePrefHelper.getSelectedLanguage(activity)
                     for ((langKey, btn) in langButtons) {

@@ -150,7 +150,23 @@ data class Modular10SlotsConfig(
             WallpaperPrefs.KEY_R2_CATALOG_SIG_REQUIRED,
             WallpaperPrefs.KEY_ACTIVE_R2_WALLPAPER_ID,
             WallpaperPrefs.KEY_R2_PREVIEW_CACHE_CAP_MB,
-            WallpaperPrefs.KEY_OEM_POST_APPLY_TIP_SHOWN
+            WallpaperPrefs.KEY_OEM_POST_APPLY_TIP_SHOWN,
+            WallpaperPrefs.KEY_COLOR_MOOD_PRESET_ID,
+            WallpaperPrefs.KEY_CUSTOM_ACCENT_PRIMARY_HEX,
+            WallpaperPrefs.KEY_CUSTOM_ACCENT_SECONDARY_HEX,
+            WallpaperPrefs.KEY_BATTERY_PALETTE_ID,
+            WallpaperPrefs.KEY_READABILITY_SCRIM_ALPHA,
+            WallpaperPrefs.KEY_COLOR_GRADE_MODE,
+            WallpaperPrefs.KEY_TAP_FX_STYLE,
+            WallpaperPrefs.KEY_CHARGE_FX_STYLE,
+            WallpaperPrefs.KEY_FX_DENSITY_LEVEL,
+            WallpaperPrefs.KEY_GYRO_DEPTH_PRESET,
+            WallpaperPrefs.KEY_GYRO_INVERT,
+            WallpaperPrefs.KEY_DEPTH_CLOCK_FONT_STYLE,
+            WallpaperPrefs.KEY_DEPTH_CLOCK_24H,
+            WallpaperPrefs.KEY_DEPTH_CLOCK_SHOW_DATE,
+            WallpaperPrefs.KEY_TRIGGER_ONLY_VIDEO_ENABLED,
+            WallpaperPrefs.KEY_HAPTIC_FEEDBACK_ENABLED
         )
 
         val READ_ONLY_COLLECTIONS: Set<String> = setOf(

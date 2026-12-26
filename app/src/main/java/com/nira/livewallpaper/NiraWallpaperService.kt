@@ -139,6 +139,10 @@ class NiraWallpaperService : WallpaperService() {
                 // V3.4.0 Dual-Scene 1-Frame EGL Hot-Swap: Lock Scene -> Home Scene immediately on unlock!
                 if (activePath == ActiveEnginePath.GL_STAGE_OR_HYBRID) {
                     stageRenderer?.setKeyguardLockedLive(false)
+                    // Queue 9B-1 Trigger-Only Living Video: play 1 smooth cycle on unlock
+                    if (WallpaperPrefs.isTriggerOnlyVideoEnabled(applicationContext)) {
+                        stageRenderer?.triggerLivingVideoCycle("UNLOCK")
+                    }
                 }
                 if (!WallpaperPrefs.isUnlockGreetingEnabled(applicationContext)) return
                 val now = SystemClock.uptimeMillis()
@@ -295,7 +299,9 @@ class NiraWallpaperService : WallpaperService() {
                     gyroController?.stop()
                 } else {
                     audioDeviceTrigger?.start(WallpaperPrefs.isAudioTriggerEnabled(applicationContext))
-                    gyroController?.start(WallpaperPrefs.isGyroParallaxEnabled(applicationContext))
+                    val wantGyro = WallpaperPrefs.isGyroParallaxEnabled(applicationContext) &&
+                        (gyroController?.isReduceMotionActiveNow() != true)
+                    gyroController?.start(wantGyro)
                 }
                 maybeNotifyMaterialYouColors(force = false)
                 stageRenderer?.setVisible(true)
@@ -484,7 +490,8 @@ class NiraWallpaperService : WallpaperService() {
                 stageRenderer?.setForceFallbackMode(videoFallbackTriggered)
                 stageRenderer?.requestPatchHotReload()
                 if (engineVisible) {
-                    if (isFastVideo) {
+                    val reduceMotion = gyroController?.isReduceMotionActiveNow() == true
+                    if (isFastVideo || reduceMotion) {
                         gyroController?.stop()
                     } else {
                         gyroController?.start(WallpaperPrefs.isGyroParallaxEnabled(applicationContext))
@@ -506,7 +513,8 @@ class NiraWallpaperService : WallpaperService() {
             stageRenderer?.updateBatteryState(batteryPercent, batteryCharging)
             stageRenderer?.start(holder, surfW, surfH, charId)
             stageRenderer?.setVisible(engineVisible)
-            if (engineVisible && !isFastVideo) {
+            val reduceMotionActive = gyroController?.isReduceMotionActiveNow() == true
+            if (engineVisible && !isFastVideo && !reduceMotionActive) {
                 gyroController?.start(WallpaperPrefs.isGyroParallaxEnabled(applicationContext))
             } else {
                 gyroController?.stop()
@@ -612,6 +620,12 @@ class NiraWallpaperService : WallpaperService() {
             if (!engineAlive) return
             val action = intent.action
             if (action == Intent.ACTION_POWER_CONNECTED || action == Intent.ACTION_POWER_DISCONNECTED) {
+                if (action == Intent.ACTION_POWER_CONNECTED &&
+                    activePath == ActiveEnginePath.GL_STAGE_OR_HYBRID &&
+                    WallpaperPrefs.isTriggerOnlyVideoEnabled(applicationContext)
+                ) {
+                    stageRenderer?.triggerLivingVideoCycle("CHARGER_CONNECT")
+                }
                 readInitialStickyBattery()
                 pollBatteryPropertyCapacity()
                 return

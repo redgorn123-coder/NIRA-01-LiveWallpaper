@@ -107,14 +107,37 @@ object ThemeCatalog {
     }
 
     fun getActiveTheme(context: Context): ThemeBundleManifest {
+        BatteryAuraPalette.setActivePaletteId(WallpaperPrefs.getBatteryPaletteId(context))
         val id = WallpaperPrefs.getActiveThemeId(context)
-        if (CustomStudioThemeStore.isCustomStudioThemeId(id)) {
+        val baseTheme = if (CustomStudioThemeStore.isCustomStudioThemeId(id)) {
             val rec = CustomStudioThemeStore.loadCustomPack(context, id)
-            if (rec != null) return CustomStudioThemeStore.toThemeBundleManifest(rec)
+            if (rec != null) {
+                CustomStudioThemeStore.toThemeBundleManifest(rec)
+            } else {
+                val all = listAllThemes(context)
+                all.firstOrNull { item: ThemeBundleManifest -> item.themeId.equals(id, ignoreCase = true) }
+                    ?: all.first()
+            }
+        } else {
+            val all = listAllThemes(context)
+            all.firstOrNull { item: ThemeBundleManifest -> item.themeId.equals(id, ignoreCase = true) }
+                ?: all.first()
         }
-        val all = listAllThemes(context)
-        return all.firstOrNull { item: ThemeBundleManifest -> item.themeId.equals(id, ignoreCase = true) }
-            ?: all.first()
+        val synced = com.nira.livewallpaper.theme.ColorMoodCatalog.resolveDualToneSync(
+            moodPresetId = WallpaperPrefs.getColorMoodPresetId(context),
+            customPrimaryHex = WallpaperPrefs.getCustomAccentPrimaryHex(context),
+            customSecondaryHex = WallpaperPrefs.getCustomAccentSecondaryHex(context),
+            fallbackPrimaryHex = baseTheme.accentHex,
+            fallbackSecondaryHex = baseTheme.secondaryHex
+        )
+        return if (synced.isOverrideActive) {
+            baseTheme.copy(
+                accentHex = synced.primaryHex,
+                secondaryHex = synced.secondaryHex
+            )
+        } else {
+            baseTheme
+        }
     }
 
     fun isThemeUnlocked(theme: ThemeBundleManifest, entitlements: UserEntitlements): Boolean {

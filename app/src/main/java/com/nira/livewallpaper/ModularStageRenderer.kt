@@ -42,6 +42,9 @@ import com.nira.livewallpaper.companion.rig.CompanionRigAnimator
 import com.nira.livewallpaper.companion.rig.CompanionRigRenderer
 import com.nira.livewallpaper.companion.rig.CompanionVaultRepository
 import com.nira.livewallpaper.companion.rig.RigAtlasLoader
+import com.nira.livewallpaper.theme.ColorMoodCatalog
+import com.nira.livewallpaper.theme.DepthClockTypographyRenderer
+import com.nira.livewallpaper.theme.VisualVarietyCore
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
@@ -343,12 +346,30 @@ class ModularStageRenderer(
 
     // V3.4.4 ActivityMotionBus & Layer 1.5 Depth-Effect Real-Time Clock (1 Sampler in dedicated pass <= 8)
     private val motionBus: ActivityMotionBus = ActivityMotionBus(context.applicationContext)
-    private var depthClockRenderer: DepthClockRenderer? = null
+    private var depthClockRenderer: DepthClockTypographyRenderer? = null
     private var texDepthClock = 0
     private var localDepthClockEnabled: Boolean = true
     private var localDepthClockStyle: String = DepthClockRenderer.STYLE_FROST_GLASS
     private var localDepthClockScale: Float = 1.0f
     private var localUseFahrenheit: Boolean = false
+
+    // V3.7.2 Queue 9B-1 Visual Variety Part 1/2 Zero-GC State (0 extra samplers, 0 per-frame allocations)
+    private var localBatteryPaletteId: String = ColorMoodCatalog.BATTERY_PALETTE_CLASSIC_CYBER_CYAN
+    private var localReadabilityScrim: Float = ColorMoodCatalog.DEFAULT_READABILITY_SCRIM
+    private var localColorGradeIndex: Int = 0
+    private var localTapFxIndex: Int = 0
+    private var localChargeFxIndex: Int = 0
+    private var localFxDensityLevel: String = VisualVarietyCore.FX_LEVEL_NORMAL
+    private var localGyroInvert: Boolean = false
+    private var localReduceMotionActive: Boolean = false
+    private var localDepthClockFontStyle: String = VisualVarietyCore.CLOCK_FONT_TECH_MONO
+    private var localDepthClock24Hour: Boolean = true
+    private var localDepthClockShowDate: Boolean = true
+    private var localTriggerOnlyVideoEnabled: Boolean = false
+    private val localThemeSecondaryRgb = floatArrayOf(0.051f, 0.961f, 0.678f)
+    private val oledShiftPxBuf = FloatArray(2)
+    private var visibleElapsedAccumMs: Long = 0L
+    private val triggerVideoFsm = VisualVarietyCore.TriggerOnlyVideoStateMachine()
 
     // V3.6.1 Queue 5B Mini Companion 30 mm Cutout Rig (1 Batched Draw Call, GL_TEXTURE0, 0 MB when OFF)
     private val companionPhysics: CompanionPhysicsController = CompanionPhysicsController()
@@ -668,7 +689,14 @@ class ModularStageRenderer(
                 publishRuntimeDiag(force = true)
                 syncRenderLoopForVisibilityOnGlThread()
             } else {
-                setHybridVideoPlaybackActive(false)
+                if (localTriggerOnlyVideoEnabled) {
+                    triggerVideoFsm.onHidden()
+                    if (useHybridVideoOes || hybridVideoPlayer != null) {
+                        releaseHybridVideoResources(skipMainPlayerRelease = false)
+                    }
+                } else {
+                    setHybridVideoPlaybackActive(false)
+                }
                 val summary = frameHistogram.consumeSummaryAndReset(hybridOwnerTag)
                 if (summary != null) {
                     BlackboxV2Store.recordFrameHistogram(context, summary)
@@ -1018,6 +1046,13 @@ class ModularStageRenderer(
     private fun ensureVideoLeaseActiveIfNeededOnGlThread() {
         if (!isInitialized || !isVisible) return
         if (localThemeMode != WallpaperPrefs.THEME_USER_VIDEO || forcePosterOrShaderFallback) return
+        if (localTriggerOnlyVideoEnabled && !triggerVideoFsm.shouldHoldDecoderLease()) {
+            // Trigger-Only Living Video is IDLE_SETTLED: keep MediaCodec released for strictly 0% idle decode!
+            if (useHybridVideoOes || hybridVideoPlayer != null) {
+                releaseHybridVideoResources(skipMainPlayerRelease = false)
+            }
+            return
+        }
         val ownsLease = (MediaCodecLeaseGuard.getActiveOwner() == hybridOwnerTag) &&
             (hybridVideoPlayer != null) &&
             useHybridVideoOes
@@ -1025,8 +1060,18 @@ class ModularStageRenderer(
             setHybridVideoPlaybackActive(true)
             return
         }
-        val videoRel = WallpaperPrefs.getLocalVideoPath(context)
-        val videoFile = if (videoRel.isNotEmpty()) PatchAssetResolver.resolveLocalFile(context, videoRel) else null
+        val customVideoFile = if (isCustomStudioVideoActive()) {
+            CustomStudioThemeStore.resolveVideoBgFile(context, localCustomStudioId)
+        } else {
+            null
+        }
+        val videoRel = if (customVideoFile != null) {
+            "custom_studio/$localCustomStudioId/${CustomStudioThemeStore.FILE_VIDEO_BG}"
+        } else {
+            WallpaperPrefs.getLocalVideoPath(context)
+        }
+        val videoFile = customVideoFile
+            ?: if (videoRel.isNotEmpty()) PatchAssetResolver.resolveLocalFile(context, videoRel) else null
         MediaCodecLeaseGuard.tryRecoverMemoryPressureIfHealthy(context, forceNow = false)
         if (videoFile != null && progStageVideoOes != 0 && !MediaCodecLeaseGuard.shouldBlockHybridGl()) {
             forcePosterOrShaderFallback = false
@@ -1034,6 +1079,25 @@ class ModularStageRenderer(
             releaseHybridVideoResources(skipMainPlayerRelease = false)
             initHybridVideoPlayer(Uri.fromFile(videoFile), videoFile)
             loadedVideoPathKey = videoRel
+        }
+    }
+
+    /**
+     * Queue 9B-1 Trigger-Only Living Video: wakes MediaCodec for 1 smooth playback cycle on
+     * unlock (ACTION_USER_PRESENT) or charger connect (ACTION_POWER_CONNECTED), then settles
+     * gracefully back to poster/pre-blur with 0% idle decode burn.
+     */
+    fun triggerLivingVideoCycle(reason: String) {
+        glHandler?.post {
+            if (!isInitialized || !localTriggerOnlyVideoEnabled) return@post
+            if (localThemeMode != WallpaperPrefs.THEME_USER_VIDEO && !isCustomStudioVideoActive()) return@post
+            if (triggerVideoFsm.onTrigger(reason, SystemClock.uptimeMillis())) {
+                triggerActiveBurstInternal()
+                if (isVisible) {
+                    ensureVideoLeaseActiveIfNeededOnGlThread()
+                    syncRenderLoopForVisibilityOnGlThread()
+                }
+            }
         }
     }
 
@@ -1283,18 +1347,38 @@ class ModularStageRenderer(
         localAmoledDim = WallpaperPrefs.isAmoledDimEnabled(context)
         localStylePreset = WallpaperPrefs.getLocalStylePreset(context)
         localColorDriveMode = WallpaperPrefs.getColorDriveMode(context)
+        localBatteryPaletteId = WallpaperPrefs.getBatteryPaletteId(context)
+        BatteryAuraPalette.setActivePaletteId(localBatteryPaletteId)
+        val activeThemeResolved = ThemeCatalog.getActiveTheme(context)
         localThemeAccentArgb = if (overrides != null) {
             if (CustomStudioThemeStore.isCustomStudioThemeId(overrides.activeThemeId)) {
                 customRecord?.manifest?.sharedTokens?.primaryArgb
-                    ?: ThemeCatalog.getActiveTheme(context).accentArgb
+                    ?: activeThemeResolved.accentArgb
             } else {
                 ThemeCatalog.listAllThemes(context)
                     .firstOrNull { item: ThemeBundleManifest -> item.themeId.equals(overrides.activeThemeId, ignoreCase = true) }
                     ?.accentArgb
-                    ?: ThemeCatalog.getActiveTheme(context).accentArgb
+                    ?: activeThemeResolved.accentArgb
             }
         } else {
-            ThemeCatalog.getActiveTheme(context).accentArgb
+            activeThemeResolved.accentArgb
+        }
+        ColorMoodCatalog.unpackRgb24ZeroGc(activeThemeResolved.secondaryArgb and 0x00FFFFFF, localThemeSecondaryRgb)
+        localReadabilityScrim = WallpaperPrefs.getReadabilityScrimAlpha(context)
+        localColorGradeIndex = ColorMoodCatalog.colorGradeToShaderIndex(WallpaperPrefs.getColorGradeMode(context))
+        localTapFxIndex = VisualVarietyCore.tapFxToShaderIndex(WallpaperPrefs.getTapFxStyle(context))
+        localChargeFxIndex = VisualVarietyCore.chargeFxToShaderIndex(WallpaperPrefs.getChargeFxStyle(context))
+        localFxDensityLevel = WallpaperPrefs.getFxDensityLevel(context)
+        localGyroInvert = WallpaperPrefs.isGyroInverted(context)
+        localReduceMotionActive = gyroController?.isReduceMotionActiveNow() ?: false
+        localDepthClockFontStyle = WallpaperPrefs.getDepthClockFontStyle(context)
+        localDepthClock24Hour = WallpaperPrefs.isDepthClock24Hour(context)
+        localDepthClockShowDate = WallpaperPrefs.isDepthClockShowDate(context)
+        val prevTriggerOnly = localTriggerOnlyVideoEnabled
+        localTriggerOnlyVideoEnabled = WallpaperPrefs.isTriggerOnlyVideoEnabled(context)
+        triggerVideoFsm.configure(enabled = localTriggerOnlyVideoEnabled, startSettled = false)
+        if (localTriggerOnlyVideoEnabled && !prevTriggerOnly) {
+            triggerVideoFsm.onTrigger("ENABLED", SystemClock.uptimeMillis())
         }
         localWeatherFxEnabled = activeCustomMixer?.weatherFxEnabled ?: WallpaperPrefs.isWeatherFxEnabled(context)
         localQuickEcoActive = WallpaperPrefs.isQuickEcoModeActive(context)
@@ -1375,7 +1459,9 @@ class ModularStageRenderer(
     }
 
     private fun evaluateEffectiveAuraRgb(percent: Int, outRgb: FloatArray) {
-        if (localStylePreset == "royal_gold_25d" && localColorDriveMode == WallpaperPrefs.COLOR_DRIVE_THEME && !targetCharging) {
+        val hasMoodOverride = WallpaperPrefs.getColorMoodPresetId(context) != ColorMoodCatalog.MOOD_THEME_DEFAULT ||
+            WallpaperPrefs.getCustomAccentPrimaryHex(context).isNotEmpty()
+        if (!hasMoodOverride && localStylePreset == "royal_gold_25d" && localColorDriveMode == WallpaperPrefs.COLOR_DRIVE_THEME && !targetCharging) {
             val t = percent.coerceIn(0, 100) / 100f
             outRgb[0] = 0.961f * (0.76f + 0.24f * t)
             outRgb[1] = 0.722f * (0.66f + 0.34f * t)
@@ -1388,7 +1474,8 @@ class ModularStageRenderer(
                     percent = percent,
                     isCharging = false,
                     themeAccentArgb = localThemeAccentArgb,
-                    outRgb = outRgb
+                    outRgb = outRgb,
+                    paletteId = localBatteryPaletteId
                 )
             } else {
                 val weatherArgb = activeWeatherSnapshot.resolveWeatherAccentArgb()
@@ -1397,7 +1484,8 @@ class ModularStageRenderer(
                     percent = percent,
                     isCharging = false,
                     themeAccentArgb = weatherArgb,
-                    outRgb = outRgb
+                    outRgb = outRgb,
+                    paletteId = localBatteryPaletteId
                 )
             }
         } else {
@@ -1406,7 +1494,8 @@ class ModularStageRenderer(
                 percent = percent,
                 isCharging = targetCharging,
                 themeAccentArgb = localThemeAccentArgb,
-                outRgb = outRgb
+                outRgb = outRgb,
+                paletteId = localBatteryPaletteId
             )
         }
         // Apply Auto Night AMOLED 40% aura dimming & Dual-Scene aura scale
@@ -1635,7 +1724,7 @@ class ModularStageRenderer(
         hr.updateIfNeeded(targetBatteryPercent, targetCharging, "")
         texHud = uploadPremultipliedTexture(hr.bitmap, generateMipmap = false)
 
-        val dcr = DepthClockRenderer()
+        val dcr = DepthClockTypographyRenderer()
         depthClockRenderer = dcr
         val ms = motionBus.updateFrame(
             dtSec = 0.016f,
@@ -1646,7 +1735,16 @@ class ModularStageRenderer(
             weatherFxEnabled = localWeatherFxEnabled,
             nightActive = activeNightState.isNightActive
         )
-        dcr.updateIfNeeded(ms.clockFormatted, ms.dateShortFormatted, localDepthClockStyle, "")
+        dcr.updateIfNeeded(
+            hour24 = ms.hour24,
+            minute = ms.minute,
+            is24Hour = localDepthClock24Hour,
+            dateShort = ms.dateShortFormatted,
+            showDate = localDepthClockShowDate,
+            frameStyle = localDepthClockStyle,
+            fontStyle = localDepthClockFontStyle,
+            compactInfo = ""
+        )
         texDepthClock = uploadPremultipliedTexture(dcr.bitmap, generateMipmap = false)
 
         // Queue 5B Mini Companion: configure viewport; skip GL atlas allocation completely when OFF (0 MB GPU RAM)
@@ -1877,8 +1975,11 @@ class ModularStageRenderer(
                 preFlight.verdict == EmergencyMedicV2.PreFlightVerdict.FALLBACK_SAFE_STAGE ||
                 (preFlight.verdict == EmergencyMedicV2.PreFlightVerdict.DOWNSCALE_EPHEMERAL &&
                     (preFlight.recommendedShedMask and EmergencyMedicV2.SHED_VIDEO_OES) != 0)
-            if (!forcePosterOrShaderFallback && !blockedByGuard && videoFile != null && progStageVideoOes != 0) {
+            val triggerDeferred = localTriggerOnlyVideoEnabled && !triggerVideoFsm.shouldHoldDecoderLease()
+            if (!forcePosterOrShaderFallback && !blockedByGuard && !triggerDeferred && videoFile != null && progStageVideoOes != 0) {
                 initHybridVideoPlayer(Uri.fromFile(videoFile), videoFile)
+            } else if (triggerDeferred) {
+                filamentStatusTag = "TriggerVideoSettled(0%Decode)"
             } else if (videoFile != null && (forcePosterOrShaderFallback || progStageVideoOes == 0 || blockedByGuard)) {
                 hybridBypassedToFallback = true
                 val why = when {
@@ -2016,13 +2117,35 @@ class ModularStageRenderer(
                         .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
                         .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                         .build()
-                    player.repeatMode = Player.REPEAT_MODE_ONE
+                    player.repeatMode = if (localTriggerOnlyVideoEnabled) {
+                        Player.REPEAT_MODE_OFF
+                    } else {
+                        Player.REPEAT_MODE_ONE
+                    }
                     player.volume = 0f
                     val targetSpeed = StudioLayerMixerSpec.clampPlaybackSpeed(activeCustomVideoSpeed)
                     if (abs(targetSpeed - 1.0f) > 0.01f) {
                         player.setPlaybackSpeed(targetSpeed)
                     }
                     player.addListener(object : Player.Listener {
+                        override fun onPlaybackStateChanged(playbackState: Int) {
+                            if (playbackState == Player.STATE_ENDED &&
+                                localTriggerOnlyVideoEnabled &&
+                                hybridSessionCounter.get() == sessionToken
+                            ) {
+                                glHandler?.post {
+                                    if (hybridSessionCounter.get() == sessionToken && triggerVideoFsm.onVideoCycleEnded()) {
+                                        // Release MediaCodec lease cleanly so idle decode power is strictly 0%
+                                        releaseHybridVideoResources(skipMainPlayerRelease = false)
+                                        filamentStatusTag = "TriggerVideoSettled(0%Decode)"
+                                        if (isVisible && isInitialized) {
+                                            syncRenderLoopForVisibilityOnGlThread()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         override fun onVideoSizeChanged(videoSize: VideoSize) {
                             if (videoSize.width > 0 && videoSize.height > 0) {
                                 val fmtFps = player.videoFormat?.frameRate ?: -1f
@@ -2511,9 +2634,20 @@ class ModularStageRenderer(
         frameHistogram.recordFrameTimestampMs(nowMs)
         lastRenderUptimeMs = nowMs
         val nowNanos = System.nanoTime()
-        val dt = ((nowMs - lastFrameMs).coerceIn(1L, 100L)) / 1000f
+        val deltaMs = (nowMs - lastFrameMs).coerceIn(1L, 100L)
+        val dt = deltaMs / 1000f
         lastFrameMs = nowMs
         elapsedSec += dt
+        visibleElapsedAccumMs += deltaMs
+        VisualVarietyCore.computeOledMicroShiftPx(visibleElapsedAccumMs, oledShiftPxBuf)
+
+        // Queue 9B-1 Trigger-Only Living Video FSM step (releases MediaCodec cleanly on safety timeout)
+        if (localTriggerOnlyVideoEnabled && triggerVideoFsm.step(dt, nowMs)) {
+            if (useHybridVideoOes || hybridVideoPlayer != null) {
+                releaseHybridVideoResources(skipMainPlayerRelease = false)
+                filamentStatusTag = "TriggerVideoSettled(0%Decode)"
+            }
+        }
 
         // Event-Driven 60s Night Mode re-check strictly while screen is visible (0% screen-off wakeup)
         if (nowMs - lastNightEvalMs >= 60_000L) {
@@ -2564,7 +2698,11 @@ class ModularStageRenderer(
             }
         }
 
-        val canDrawOesVideo = useHybridVideoOes && hybridVideoFirstFrameReady.get() && progStageVideoOes != 0 && videoOesTexId != 0
+        val canDrawOesVideo = useHybridVideoOes &&
+            hybridVideoFirstFrameReady.get() &&
+            progStageVideoOes != 0 &&
+            videoOesTexId != 0 &&
+            !(localTriggerOnlyVideoEnabled && triggerVideoFsm.shouldDrawPosterStage())
         val aspect = surfaceWidth.toFloat() / surfaceHeight.toFloat().coerceAtLeast(1f)
         val stage = activeStage
         val cfg = tuning
@@ -2646,13 +2784,24 @@ class ModularStageRenderer(
         }
 
         val gc = gyroController
-        if (gc != null && localGyroEnabled && gc.isRegistered()) {
-            gc.sampleSmooth(dt, true, localGyroStrength, gyroSampleBuf)
+        if (localReduceMotionActive) {
+            effectiveGyroBuf[0] = 0f
+            effectiveGyroBuf[1] = 0f
+        } else if (gc != null && localGyroEnabled && gc.isRegistered()) {
+            gc.sampleSmooth(
+                dtSec = dt,
+                enabled = true,
+                strength = localGyroStrength,
+                outXy = gyroSampleBuf,
+                invertGyro = localGyroInvert,
+                reduceMotion = false
+            )
             val homeContrib = if (localParallaxEnabled) homeOffsetNormX * 0.24f else 0f
             effectiveGyroBuf[0] = (gyroSampleBuf[0] + homeContrib).coerceIn(-1f, 1f)
             effectiveGyroBuf[1] = gyroSampleBuf[1]
         } else {
-            effectiveGyroBuf[0] = if (localParallaxEnabled) (homeOffsetNormX * 0.65f * localGyroStrength).coerceIn(-1f, 1f) else 0f
+            val gyroSign = if (localGyroInvert) -1f else 1f
+            effectiveGyroBuf[0] = if (localParallaxEnabled) (homeOffsetNormX * 0.65f * localGyroStrength * gyroSign).coerceIn(-1f, 1f) else 0f
             effectiveGyroBuf[1] = 0f
         }
 
@@ -2686,7 +2835,7 @@ class ModularStageRenderer(
         smoothRgb[1] += (targetRgb[1] - smoothRgb[1]) * colorAlpha
         smoothRgb[2] += (targetRgb[2] - smoothRgb[2]) * colorAlpha
 
-        // Queue 5 Zero-GC Per-Character Aura RGB smoothing (FOLLOW_THEME / BATTERY / WEATHER / SIGNATURE)
+        // Queue 5 -> Queue 9B-1 Zero-GC Per-Character Aura RGB smoothing (with 3-palette battery support)
         CharacterAuraFxSpec.resolveEffectiveRgbZeroGc(
             spec = activeCharAuraSpec,
             batteryPercent = targetBatteryPercent,
@@ -2696,7 +2845,8 @@ class ModularStageRenderer(
             weatherStale = WeatherStateStore.isLiveCacheStale(context, activeWeatherSnapshot),
             nightAuraScale = activeNightState.auraScale,
             dualSceneAuraBoost = activeDualScene.auraBoost,
-            outRgb = charAuraTargetRgb
+            outRgb = charAuraTargetRgb,
+            batteryPaletteId = localBatteryPaletteId
         )
         charAuraSmoothRgb[0] += (charAuraTargetRgb[0] - charAuraSmoothRgb[0]) * colorAlpha
         charAuraSmoothRgb[1] += (charAuraTargetRgb[1] - charAuraSmoothRgb[1]) * colorAlpha
@@ -2730,7 +2880,7 @@ class ModularStageRenderer(
 
         val maxShiftX = ((1.0f - frameStageUvScaleX) * 0.5f).coerceAtLeast(0.0f)
         val maxShiftY = ((1.0f - frameStageUvScaleY) * 0.5f).coerceAtLeast(0.0f)
-        val rawShiftX = effectiveGyroBuf[0] * 0.009f + (if (localParallaxEnabled) homeOffsetNormX * 0.012f else 0.0f)
+        val rawShiftX = effectiveGyroBuf[0] * 0.009f + (if (localParallaxEnabled && !localReduceMotionActive) homeOffsetNormX * 0.012f else 0.0f)
         val rawShiftY = -effectiveGyroBuf[1] * 0.007f
         frameStageShiftX = rawShiftX.coerceIn(-maxShiftX, maxShiftX)
         frameStageShiftY = rawShiftY.coerceIn(-maxShiftY, maxShiftY)
@@ -2911,6 +3061,8 @@ class ModularStageRenderer(
         val effAmoled = if (localAmoledDim || activeNightState.isNightActive || activeDualScene.forceAmoled) 1.0f else 0.0f
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uAmoledDim"), effAmoled)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uNightDim"), effNightDim)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uReadabilityScrim"), localReadabilityScrim)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uColorGradeMode"), localColorGradeIndex.toFloat())
         drawBoundQuad(progStudioProceduralBg)
     }
 
@@ -2974,6 +3126,8 @@ class ModularStageRenderer(
         GLES20.glUniform3f(GLES20.glGetUniformLocation(progStageVideoOes, "uFilterTint"), fR, fG, fB)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uFilterStrength"), if (isCustomStudioVideoActive()) videoFilter.strength else 0.0f)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uLoopSeamFade"), 0.0f)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uReadabilityScrim"), localReadabilityScrim)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uColorGradeMode"), localColorGradeIndex.toFloat())
 
         // Strictly isolated on GL_TEXTURE7 (Units 0..6 unbound before OES draw -> <= 8 total units)
         for (unitIdx in 0 until VIDEO_OES_TEX_UNIT_INDEX) {
@@ -3021,8 +3175,10 @@ class ModularStageRenderer(
         val ambStrength = if (activeNightState.isNightActive) 0.08f else phase.tintStrength
         GLES20.glUniform3f(GLES20.glGetUniformLocation(progStage, "uAmbientTint"), phase.tintR, phase.tintG, phase.tintB)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uAmbientStrength"), if (pedestalFxEnabled) ambStrength else 0.0f)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uReadabilityScrim"), localReadabilityScrim)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uColorGradeMode"), localColorGradeIndex.toFloat())
 
-        val hasBlurTex = texStageBlurred != 0 && (pedestalFxEnabled || isCustomStudioPackActive() || isCustomStudioPhotoActive())
+        val hasBlurTex = texStageBlurred != 0 && (pedestalFxEnabled || isCustomStudioPackActive() || isCustomStudioPhotoActive() || localTriggerOnlyVideoEnabled)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uHomeBlurProgress"), if (hasBlurTex) homeBlurProgress else 0.0f)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uHomeDimAlpha"), activeThemeSet.homeScreen.dimOverlayAlpha)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
@@ -3049,10 +3205,11 @@ class ModularStageRenderer(
         val pedScaleY = if (stage.isStageUv) frameStageUvScaleY else 1.0f
         val pedShiftX = if (stage.isStageUv) frameStageShiftX else 0.0f
         val pedShiftY = if (stage.isStageUv) frameStageShiftY else 0.0f
+        val effFx = VisualVarietyCore.resolveEffectiveFxParams(localFxDensityLevel, thermalThrottled)
 
         GLES20.glUniform4f(GLES20.glGetUniformLocation(progPedestal, "uRect"), -1f, -1f, 1f, 1f)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestal, "uTime"), elapsedSec)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestal, "uPhase"), phaseAcc)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestal, "uTime"), elapsedSec * effFx.speedScale)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestal, "uPhase"), phaseAcc * effFx.speedScale)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestal, "uAspect"), aspect)
         GLES20.glUniform2f(GLES20.glGetUniformLocation(progPedestal, "uStageUvScale"), pedScaleX, pedScaleY)
         GLES20.glUniform2f(GLES20.glGetUniformLocation(progPedestal, "uStageShift"), pedShiftX, pedShiftY)
@@ -3066,10 +3223,11 @@ class ModularStageRenderer(
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestal, "uLowBatPulse"), lowBatPulse)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestal, "uFloorGlowCap"), stage.floorGlowCap)
         val surgeGain = motionBus.state.energyPulseGain * activeCustomPedestalIntensity
+        val pillarChargeMult = if (localChargeFxIndex == 1 && chargeBlend > 0.1f) 2.2f else 1.0f
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestal, "uRingGain"), stage.ringGain * surgeGain)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestal, "uPillarStrength"), cfg.pillarStrength * surgeGain)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestal, "uPillarStrength"), cfg.pillarStrength * surgeGain * pillarChargeMult)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestal, "uSparkSize"), cfg.sparkSize)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestal, "uSparkIntensity"), cfg.sparkIntensity * surgeGain)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestal, "uSparkIntensity"), cfg.sparkIntensity * surgeGain * effFx.densityScale)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestal, "uTapAge"), tapAge)
         drawBoundQuad(progPedestal)
     }
@@ -3165,13 +3323,14 @@ class ModularStageRenderer(
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharacter, "uOuterRimOnly"), if (activeCharacter.outerRimOnly || !bodyIsTrueAlpha) 1.0f else 0.0f)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharacter, "uRimStrength"), effectiveRimStrength)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharacter, "uRimWidthPx"), activeCharacter.rimWidthPx)
+        val motionDamp = if (localReduceMotionActive) 0.25f else 1.0f
         GLES20.glUniform1f(
             GLES20.glGetUniformLocation(progCharacter, "uHairSwayAmp"),
-            activeCharacter.hairSwayAmp * windMult * activeRig9PartEvaluator.effectiveHairSwayMult
+            activeCharacter.hairSwayAmp * windMult * activeRig9PartEvaluator.effectiveHairSwayMult * motionDamp
         )
         GLES20.glUniform1f(
             GLES20.glGetUniformLocation(progCharacter, "uClothSwayAmp"),
-            activeCharacter.clothSwayAmp * windMult * activeRig9PartEvaluator.effectiveClothSwayMult
+            activeCharacter.clothSwayAmp * windMult * activeRig9PartEvaluator.effectiveClothSwayMult * motionDamp
         )
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharacter, "uChargeBlend"), chargeBlend)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharacter, "uChargeGlowBoost"), activeCharacter.chargeGlowBoost)
@@ -3200,6 +3359,8 @@ class ModularStageRenderer(
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharacter, "uChargeScanProgress"), chargeScanProgress)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharacter, "uNightDim"), effNightDim)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharacter, "uSilhouetteFactor"), activeDualScene.silhouetteFactor)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharacter, "uTapFxStyle"), localTapFxIndex.toFloat())
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharacter, "uChargeFxStyle"), localChargeFxIndex.toFloat())
 
         // Strictly 7 Texture Units (Units 0..6 <= 8 GLES 2.0 minimum)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
@@ -3250,10 +3411,11 @@ class ModularStageRenderer(
         val pedScaleY = if (stage.isStageUv) frameStageUvScaleY else 1.0f
         val pedShiftX = if (stage.isStageUv) frameStageShiftX else 0.0f
         val pedShiftY = if (stage.isStageUv) frameStageShiftY else 0.0f
+        val effFx = VisualVarietyCore.resolveEffectiveFxParams(localFxDensityLevel, thermalThrottled)
 
         GLES20.glUniform4f(GLES20.glGetUniformLocation(progPedestalFront, "uRect"), -1f, -1f, 1f, 1f)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestalFront, "uTime"), elapsedSec)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestalFront, "uPhase"), phaseAcc)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestalFront, "uTime"), elapsedSec * effFx.speedScale)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestalFront, "uPhase"), phaseAcc * effFx.speedScale)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestalFront, "uAspect"), aspect)
         GLES20.glUniform2f(GLES20.glGetUniformLocation(progPedestalFront, "uStageUvScale"), pedScaleX, pedScaleY)
         GLES20.glUniform2f(GLES20.glGetUniformLocation(progPedestalFront, "uStageShift"), pedShiftX, pedShiftY)
@@ -3267,7 +3429,7 @@ class ModularStageRenderer(
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestalFront, "uLowBatPulse"), lowBatPulse)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestalFront, "uRingGain"), stage.ringGain * activeCustomPedestalIntensity)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestalFront, "uSparkSize"), cfg.sparkSize)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestalFront, "uSparkIntensity"), cfg.sparkIntensity * activeCustomPedestalIntensity)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestalFront, "uSparkIntensity"), cfg.sparkIntensity * activeCustomPedestalIntensity * effFx.densityScale)
         GLES20.glUniform2f(GLES20.glGetUniformLocation(progPedestalFront, "uTapPos"), tapPosX, tapPosY)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestalFront, "uTapAge"), tapAge)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progPedestalFront, "uShowCharacter"), if (effectiveShowChar) 1.0f else 0.0f)
@@ -3275,10 +3437,8 @@ class ModularStageRenderer(
     }
 
     /**
-     * Queue 5 (V3.6.0 / VC 31) Per-Character Procedural Aura & FX Pass (STRICTLY 0 Texture Samplers, Zero-GC).
-     * Anchored directly to the character's foot/body position so characters + their signature aura
-     * render cleanly over any background (2.5D Stage, User Video, Custom Photo, Procedural GLSL)
-     * without forcing CyberLab's fixed stage_uv pedestal angle onto unrelated backgrounds.
+     * Queue 5 -> Queue 9B-1 Per-Character Procedural Aura & FX Pass (8 styles, STRICTLY 0 Texture Samplers, Zero-GC).
+     * Auto-throttles FX speed & particle density down to LOW when ThermalStatus >= MODERATE.
      */
     private fun drawLayer2Or35CharacterAuraFx(
         isFrontPass: Boolean,
@@ -3293,6 +3453,7 @@ class ModularStageRenderer(
         val styleIdx = spec.shaderStyleIndex()
         if (styleIdx < 0) return
 
+        val effFx = VisualVarietyCore.resolveEffectiveFxParams(localFxDensityLevel, thermalThrottled)
         val effAnchorX = (anchorX + spec.anchorOffsetX).coerceIn(0.05f, 0.95f)
         val effAnchorY = (anchorY + spec.anchorOffsetY).coerceIn(0.25f, 0.96f)
         val tapWave = ((1.0f - tapAge).coerceIn(0.0f, 1.0f) * spec.tapPulseGain).coerceIn(0.0f, 1.5f)
@@ -3321,12 +3482,22 @@ class ModularStageRenderer(
             charAuraSmoothRgb[1],
             charAuraSmoothRgb[2]
         )
+        GLES20.glUniform3f(
+            GLES20.glGetUniformLocation(progCharAuraFx, "uAuraSecondaryColor"),
+            localThemeSecondaryRgb[0],
+            localThemeSecondaryRgb[1],
+            localThemeSecondaryRgb[2]
+        )
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharAuraFx, "uFxIntensity"), effIntensity)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharAuraFx, "uSparkDensity"), spec.sparkDensity)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharAuraFx, "uSparkDensity"), (spec.sparkDensity * effFx.densityScale).coerceIn(0f, 1.5f))
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharAuraFx, "uChargeBlend"), chargeFactor)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharAuraFx, "uTapWave"), tapWave)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharAuraFx, "uUnlockWave"), unlockWave)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharAuraFx, "uLowBatPulse"), lowBatPulse)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharAuraFx, "uTapFxStyle"), localTapFxIndex.toFloat())
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharAuraFx, "uChargeFxStyle"), localChargeFxIndex.toFloat())
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharAuraFx, "uFxSpeedScale"), effFx.speedScale)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progCharAuraFx, "uFxMaxSparks"), effFx.maxActiveSparks.toFloat())
         drawBoundQuad(progCharAuraFx)
     }
 
@@ -3364,9 +3535,8 @@ class ModularStageRenderer(
     }
 
     /**
-     * V3.4.4 Layer 1.5 Depth-Effect Real-Time Clock Pass (reuses 1-sampler HOLO_HUD_FRAG).
-     * Positioned behind NIRA's upper silhouette (Y ~ 23.5% screen height) so hair/head/shoulders
-     * naturally overlap the lower edge of the numerals. Redraws ONLY on minute change!
+     * V3.4.4 -> V3.7.2 Layer 1.5 Depth-Effect Real-Time Clock Pass (5 Font Styles, 12h/24h, Show Date,
+     * Zero-GC OLED Burn-In Micro-Shift +/- 1..2 px; reuses 1-sampler HOLO_HUD_FRAG, leaves DepthClockRenderer locked).
      */
     private fun drawLayer15DepthClock(aspect: Float, motionState: ActivityMotionState) {
         val dcr = depthClockRenderer ?: return
@@ -3379,9 +3549,13 @@ class ModularStageRenderer(
             motionState.dayTimePhase.shortCode
         }
         val dirty = dcr.updateIfNeeded(
-            clockHHmm = motionState.clockFormatted,
+            hour24 = motionState.hour24,
+            minute = motionState.minute,
+            is24Hour = localDepthClock24Hour,
             dateShort = motionState.dateShortFormatted,
-            style = localDepthClockStyle,
+            showDate = localDepthClockShowDate,
+            frameStyle = localDepthClockStyle,
+            fontStyle = localDepthClockFontStyle,
             compactInfo = compactWeather
         )
         if (dirty) {
@@ -3394,14 +3568,16 @@ class ModularStageRenderer(
         GLES20.glUseProgram(progHud)
 
         val clockWidthNorm = (0.86f * localDepthClockScale).coerceIn(0.56f, 0.96f)
-        val clockTexAspect = DepthClockRenderer.TEX_WIDTH.toFloat() / DepthClockRenderer.TEX_HEIGHT.toFloat()
+        val clockTexAspect = DepthClockTypographyRenderer.TEX_WIDTH.toFloat() / DepthClockTypographyRenderer.TEX_HEIGHT.toFloat()
         val clockHeightNorm = (clockWidthNorm * aspect) / clockTexAspect
         val centerY = localDepthClockYPct.coerceIn(0.10f, 0.28f) + 0.07f - effectiveGyroBuf[1] * 0.008f
         val centerX = 0.50f + effectiveGyroBuf[0] * 0.010f
-        val ndcLeft = (centerX - clockWidthNorm * 0.5f) * 2f - 1f
-        val ndcRight = (centerX + clockWidthNorm * 0.5f) * 2f - 1f
-        val ndcTop = 1f - (centerY - clockHeightNorm * 0.5f) * 2f
-        val ndcBottom = 1f - (centerY + clockHeightNorm * 0.5f) * 2f
+        val oledDxNdc = (oledShiftPxBuf[0] * 2f) / surfaceWidth.coerceAtLeast(1).toFloat()
+        val oledDyNdc = -(oledShiftPxBuf[1] * 2f) / surfaceHeight.coerceAtLeast(1).toFloat()
+        val ndcLeft = (centerX - clockWidthNorm * 0.5f) * 2f - 1f + oledDxNdc
+        val ndcRight = (centerX + clockWidthNorm * 0.5f) * 2f - 1f + oledDxNdc
+        val ndcTop = 1f - (centerY - clockHeightNorm * 0.5f) * 2f + oledDyNdc
+        val ndcBottom = 1f - (centerY + clockHeightNorm * 0.5f) * 2f + oledDyNdc
 
         val phase = motionState.dayTimePhase
         val clkR = (smoothRgb[0] * 0.55f + phase.tintR * 0.45f).coerceIn(0.0f, 1.0f)
@@ -3455,10 +3631,12 @@ class ModularStageRenderer(
             val hudTopNorm = hudCenterY - hudHeightNorm * 0.5f
             val hudBottomNorm = hudCenterY + hudHeightNorm * 0.5f
 
-            val ndcLeft = (0.5f - hudWidthNorm * 0.5f) * 2f - 1f
-            val ndcRight = (0.5f + hudWidthNorm * 0.5f) * 2f - 1f
-            val ndcBottom = 1f - hudBottomNorm * 2f
-            val ndcTop = 1f - hudTopNorm * 2f
+            val oledDxNdc = (oledShiftPxBuf[0] * 2f) / surfaceWidth.coerceAtLeast(1).toFloat()
+            val oledDyNdc = -(oledShiftPxBuf[1] * 2f) / surfaceHeight.coerceAtLeast(1).toFloat()
+            val ndcLeft = (0.5f - hudWidthNorm * 0.5f) * 2f - 1f + oledDxNdc
+            val ndcRight = (0.5f + hudWidthNorm * 0.5f) * 2f - 1f + oledDxNdc
+            val ndcBottom = 1f - hudBottomNorm * 2f + oledDyNdc
+            val ndcTop = 1f - hudTopNorm * 2f + oledDyNdc
 
             GLES20.glUniform4f(GLES20.glGetUniformLocation(progHud, "uRect"), ndcLeft, ndcBottom, ndcRight, ndcTop)
             GLES20.glUniform3f(GLES20.glGetUniformLocation(progHud, "uAuraColor"), smoothRgb[0], smoothRgb[1], smoothRgb[2])

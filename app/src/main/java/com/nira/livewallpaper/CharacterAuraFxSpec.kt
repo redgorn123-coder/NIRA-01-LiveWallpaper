@@ -83,16 +83,37 @@ data class CharacterAuraFxSpec(
     companion object {
         const val SCHEMA_VERSION = 1
 
-        // Aura Styles (rendered via 0-sampler procedural GLSL)
+        // Aura Styles (8 procedural styles + NONE, rendered via 0-sampler procedural GLSL)
         const val STYLE_TRIPLE_RING_CYBER = "TRIPLE_RING_CYBER"
         const val STYLE_ORBIT_HALO = "ORBIT_HALO"
         const val STYLE_PULSE_HEX = "PULSE_HEX"
+        const val STYLE_HEX_MATRIX = "HEX_MATRIX"
+        const val STYLE_AURORA_VEIL = "AURORA_VEIL"
+        const val STYLE_PLASMA_ARC = "PLASMA_ARC"
+        const val STYLE_COSMIC_ORBIT = "COSMIC_ORBIT"
+        const val STYLE_CHRONO_RING = "CHRONO_RING"
         const val STYLE_NONE = "NONE"
+
+        val PROCEDURAL_AURA_STYLES: List<String> = listOf(
+            STYLE_TRIPLE_RING_CYBER,
+            STYLE_ORBIT_HALO,
+            STYLE_PULSE_HEX,
+            STYLE_HEX_MATRIX,
+            STYLE_AURORA_VEIL,
+            STYLE_PLASMA_ARC,
+            STYLE_COSMIC_ORBIT,
+            STYLE_CHRONO_RING
+        )
 
         val ALL_STYLES: List<String> = listOf(
             STYLE_TRIPLE_RING_CYBER,
             STYLE_ORBIT_HALO,
             STYLE_PULSE_HEX,
+            STYLE_HEX_MATRIX,
+            STYLE_AURORA_VEIL,
+            STYLE_PLASMA_ARC,
+            STYLE_COSMIC_ORBIT,
+            STYLE_CHRONO_RING,
             STYLE_NONE
         )
 
@@ -155,6 +176,11 @@ data class CharacterAuraFxSpec(
                 STYLE_TRIPLE_RING_CYBER -> STYLE_TRIPLE_RING_CYBER
                 STYLE_ORBIT_HALO -> STYLE_ORBIT_HALO
                 STYLE_PULSE_HEX -> STYLE_PULSE_HEX
+                STYLE_HEX_MATRIX -> STYLE_HEX_MATRIX
+                STYLE_AURORA_VEIL -> STYLE_AURORA_VEIL
+                STYLE_PLASMA_ARC -> STYLE_PLASMA_ARC
+                STYLE_COSMIC_ORBIT -> STYLE_COSMIC_ORBIT
+                STYLE_CHRONO_RING -> STYLE_CHRONO_RING
                 STYLE_NONE -> STYLE_NONE
                 else -> STYLE_TRIPLE_RING_CYBER
             }
@@ -175,6 +201,11 @@ data class CharacterAuraFxSpec(
                 STYLE_TRIPLE_RING_CYBER -> 0
                 STYLE_ORBIT_HALO -> 1
                 STYLE_PULSE_HEX -> 2
+                STYLE_HEX_MATRIX -> 3
+                STYLE_AURORA_VEIL -> 4
+                STYLE_PLASMA_ARC -> 5
+                STYLE_COSMIC_ORBIT -> 6
+                STYLE_CHRONO_RING -> 7
                 else -> -1
             }
         }
@@ -345,28 +376,45 @@ data class CharacterAuraFxSpec(
             weatherStale: Boolean,
             nightAuraScale: Float,
             dualSceneAuraBoost: Float,
-            outRgb: FloatArray
+            outRgb: FloatArray,
+            batteryPaletteId: String = com.nira.livewallpaper.theme.ColorMoodCatalog.BATTERY_PALETTE_CLASSIC_CYBER_CYAN
         ) {
             when (normalizeColorMode(spec.colorMode)) {
                 COLOR_FOLLOW_THEME -> {
                     if (isCharging) {
-                        outRgb[0] = 0.00f
-                        outRgb[1] = 0.902f
-                        outRgb[2] = 1.00f
+                        com.nira.livewallpaper.theme.ColorMoodCatalog.evaluateBatteryPaletteRgbZeroGc(
+                            batteryPaletteId,
+                            batteryPercent,
+                            true,
+                            outRgb
+                        )
                     } else {
                         unpackRgb24(themeAccentRgb24, outRgb)
                     }
                 }
                 COLOR_FOLLOW_BATTERY -> {
-                    evaluateBatteryRgbPureJvm(batteryPercent, isCharging, outRgb)
+                    com.nira.livewallpaper.theme.ColorMoodCatalog.evaluateBatteryPaletteRgbZeroGc(
+                        batteryPaletteId,
+                        batteryPercent,
+                        isCharging,
+                        outRgb
+                    )
                 }
                 COLOR_FOLLOW_WEATHER -> {
                     if (isCharging) {
-                        outRgb[0] = 0.00f
-                        outRgb[1] = 0.902f
-                        outRgb[2] = 1.00f
+                        com.nira.livewallpaper.theme.ColorMoodCatalog.evaluateBatteryPaletteRgbZeroGc(
+                            batteryPaletteId,
+                            batteryPercent,
+                            true,
+                            outRgb
+                        )
                     } else if (weatherStale) {
-                        evaluateBatteryRgbPureJvm(batteryPercent, false, outRgb)
+                        com.nira.livewallpaper.theme.ColorMoodCatalog.evaluateBatteryPaletteRgbZeroGc(
+                            batteryPaletteId,
+                            batteryPercent,
+                            false,
+                            outRgb
+                        )
                     } else {
                         unpackRgb24(weatherAccentRgb24, outRgb)
                     }
@@ -392,40 +440,6 @@ data class CharacterAuraFxSpec(
             outRgb[0] = ((rgb24 ushr 16) and 0xFF) / 255f
             outRgb[1] = ((rgb24 ushr 8) and 0xFF) / 255f
             outRgb[2] = (rgb24 and 0xFF) / 255f
-        }
-
-        private fun evaluateBatteryRgbPureJvm(percent: Int, isCharging: Boolean, outRgb: FloatArray) {
-            if (isCharging) {
-                outRgb[0] = 0.00f
-                outRgb[1] = 0.902f
-                outRgb[2] = 1.00f
-                return
-            }
-            val p = percent.coerceIn(0, 100)
-            when {
-                p <= 20 -> {
-                    outRgb[0] = 0.949f
-                    outRgb[1] = 0.141f
-                    outRgb[2] = 0.180f
-                }
-                p < 60 -> {
-                    outRgb[0] = 1.00f
-                    outRgb[1] = 0.780f
-                    outRgb[2] = 0.161f
-                }
-                p < 85 -> {
-                    val t = ((p - 60) / 25f).coerceIn(0f, 1f)
-                    outRgb[0] = 0.06f + (0.05f - 0.06f) * t
-                    outRgb[1] = 0.88f + (0.96f - 0.88f) * t
-                    outRgb[2] = 0.48f + (0.68f - 0.48f) * t
-                }
-                else -> {
-                    val t = ((p - 85) / 15f).coerceIn(0f, 1f)
-                    outRgb[0] = 0.05f * (1f - t)
-                    outRgb[1] = 0.96f + (0.90f - 0.96f) * t
-                    outRgb[2] = 0.68f + (1.00f - 0.68f) * t
-                }
-            }
         }
     }
 }

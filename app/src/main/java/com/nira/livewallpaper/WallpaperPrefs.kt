@@ -176,6 +176,24 @@ object WallpaperPrefs {
     // V3.7.1 Queue 9A Local-Only Post-First-Apply OEM Nudge Flag (Never Synced to Firestore)
     const val KEY_OEM_POST_APPLY_TIP_SHOWN = "local_oem_post_apply_tip_shown"
 
+    // V3.7.2 Queue 9B-1 Local-Only Visual Variety Pack Part 1/2 Keys (Never Synced to Firestore)
+    const val KEY_COLOR_MOOD_PRESET_ID = "local_color_mood_preset_id"
+    const val KEY_CUSTOM_ACCENT_PRIMARY_HEX = "local_custom_accent_primary_hex"
+    const val KEY_CUSTOM_ACCENT_SECONDARY_HEX = "local_custom_accent_secondary_hex"
+    const val KEY_BATTERY_PALETTE_ID = "local_battery_palette_id"
+    const val KEY_READABILITY_SCRIM_ALPHA = "local_readability_scrim_alpha"
+    const val KEY_COLOR_GRADE_MODE = "local_color_grade_mode"
+    const val KEY_TAP_FX_STYLE = "local_tap_fx_style"
+    const val KEY_CHARGE_FX_STYLE = "local_charge_fx_style"
+    const val KEY_FX_DENSITY_LEVEL = "local_fx_density_level"
+    const val KEY_GYRO_DEPTH_PRESET = "local_gyro_depth_preset"
+    const val KEY_GYRO_INVERT = "local_gyro_invert"
+    const val KEY_DEPTH_CLOCK_FONT_STYLE = "local_depth_clock_font_style"
+    const val KEY_DEPTH_CLOCK_24H = "local_depth_clock_24h"
+    const val KEY_DEPTH_CLOCK_SHOW_DATE = "local_depth_clock_show_date"
+    const val KEY_TRIGGER_ONLY_VIDEO_ENABLED = "local_trigger_only_video_enabled"
+    const val KEY_HAPTIC_FEEDBACK_ENABLED = "local_haptic_feedback_enabled"
+
     const val WIDGET_GLASS_AMOLED = "amoled_solid"
     const val WIDGET_GLASS_FROST_65 = "frost_65"
     const val WIDGET_GLASS_CLEAR_30 = "clear_30"
@@ -197,7 +215,7 @@ object WallpaperPrefs {
     const val FALLBACK_CHARACTER_ID = "nira_01"
     const val DEFAULT_STAGE_ASSET = "stages/cyberlab_calm.png"
     const val DEFAULT_SHOW_CHARACTER = true
-    const val DEFAULT_PATCH_VERSION = "Bundled V3.7.1"
+    const val DEFAULT_PATCH_VERSION = "Bundled V3.7.2"
     const val DEFAULT_PATCH_MANIFEST_URL = "https://redgorn123-coder.github.io/NIRA-01-LiveWallpaper/patch_manifest.json"
 
     // Local-Only 3D Resolution Quality ("low" | "medium" | "high")
@@ -226,7 +244,7 @@ object WallpaperPrefs {
     const val DEFAULT_STYLE_PRESET = "cyber_lab_25d"
 
     /**
-     * One-time Zero-Uninstall migration when upgrading V3.1.0 (VC 10) -> V3.7.1 (VC 37):
+     * One-time Zero-Uninstall migration when upgrading V3.1.0 (VC 10) -> V3.7.2 (VC 38):
      * - Ensures Show Character = true (guards against hidden Layer 3 from V3.1.0 upgrade).
      * - Resets legacy V3.1.0 default 70% Gunmetal Dimmer to 0% in 2.5D Everyday mode
      *   (while preserving 88% AMOLED preset & 3D Lab settings).
@@ -243,7 +261,8 @@ object WallpaperPrefs {
                 prefs.edit().putBoolean(KEY_ONBOARDING_COMPLETED, true).apply()
             }
         }
-        if (curPatchVer.equals("Bundled V3.7.0", ignoreCase = true) ||
+        if (curPatchVer.equals("Bundled V3.7.1", ignoreCase = true) ||
+            curPatchVer.equals("Bundled V3.7.0", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.6.4", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.6.3", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.6.2", ignoreCase = true) ||
@@ -1934,6 +1953,250 @@ object WallpaperPrefs {
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_OEM_POST_APPLY_TIP_SHOWN, shown)
+            .apply()
+    }
+
+    // --- V3.7.2 Queue 9B-1 Local-Only Visual Variety Pack Part 1/2 Prefs (Never Synced to Firestore) ---
+
+    fun getColorMoodPresetId(context: Context): String {
+        val raw = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_COLOR_MOOD_PRESET_ID, com.nira.livewallpaper.theme.ColorMoodCatalog.MOOD_THEME_DEFAULT)
+        return com.nira.livewallpaper.theme.ColorMoodCatalog.normalizeMoodId(raw)
+    }
+
+    fun setColorMoodPresetId(context: Context, presetId: String) {
+        val norm = com.nira.livewallpaper.theme.ColorMoodCatalog.normalizeMoodId(presetId)
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_COLOR_MOOD_PRESET_ID, norm)
+            .putString(KEY_CUSTOM_ACCENT_PRIMARY_HEX, "")
+            .putString(KEY_CUSTOM_ACCENT_SECONDARY_HEX, "")
+            .apply()
+    }
+
+    fun getCustomAccentPrimaryHex(context: Context): String {
+        val raw = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_CUSTOM_ACCENT_PRIMARY_HEX, "")
+        return com.nira.livewallpaper.theme.ColorMoodCatalog.normalizeHexOrEmpty(raw)
+    }
+
+    fun getCustomAccentSecondaryHex(context: Context): String {
+        val raw = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_CUSTOM_ACCENT_SECONDARY_HEX, "")
+        return com.nira.livewallpaper.theme.ColorMoodCatalog.normalizeHexOrEmpty(raw)
+    }
+
+    fun setCustomDualToneAccentHex(context: Context, primaryHex: String, secondaryHex: String) {
+        val cleanP = com.nira.livewallpaper.theme.ColorMoodCatalog.normalizeHexOrEmpty(primaryHex)
+        val cleanS = com.nira.livewallpaper.theme.ColorMoodCatalog.normalizeHexOrEmpty(secondaryHex)
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_CUSTOM_ACCENT_PRIMARY_HEX, cleanP)
+            .putString(KEY_CUSTOM_ACCENT_SECONDARY_HEX, cleanS)
+            .apply()
+    }
+
+    /**
+     * Dual-Tone Accent One-Sync: applies a Color Mood Preset cleanly across Wallpaper Aura/HUD,
+     * Depth Clock, Smart Dock border accent, and Icon Pack accent via existing Local-Only prefs
+     * (preserves cyber_ai_set_01 defaults when MOOD_THEME_DEFAULT is chosen; 0 login required).
+     */
+    fun applyColorMoodPresetOneSync(context: Context, presetId: String) {
+        val norm = com.nira.livewallpaper.theme.ColorMoodCatalog.normalizeMoodId(presetId)
+        val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        val editor = prefs.edit()
+            .putString(KEY_COLOR_MOOD_PRESET_ID, norm)
+            .putString(KEY_CUSTOM_ACCENT_PRIMARY_HEX, "")
+            .putString(KEY_CUSTOM_ACCENT_SECONDARY_HEX, "")
+        if (norm != com.nira.livewallpaper.theme.ColorMoodCatalog.MOOD_THEME_DEFAULT) {
+            editor.putString(KEY_COLOR_DRIVE_MODE, COLOR_DRIVE_THEME)
+            editor.putString(KEY_WIDGET_ACCENT_MODE, COLOR_DRIVE_THEME)
+            editor.putString(KEY_ICON_PACK_ACCENT_MODE, IconPackVectorRenderer.ACCENT_THEME)
+        }
+        editor.apply()
+    }
+
+    fun getBatteryPaletteId(context: Context): String {
+        val raw = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_BATTERY_PALETTE_ID, com.nira.livewallpaper.theme.ColorMoodCatalog.BATTERY_PALETTE_CLASSIC_CYBER_CYAN)
+        return com.nira.livewallpaper.theme.ColorMoodCatalog.normalizeBatteryPaletteId(raw)
+    }
+
+    fun setBatteryPaletteId(context: Context, paletteId: String) {
+        val norm = com.nira.livewallpaper.theme.ColorMoodCatalog.normalizeBatteryPaletteId(paletteId)
+        BatteryAuraPalette.setActivePaletteId(norm)
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_BATTERY_PALETTE_ID, norm)
+            .apply()
+    }
+
+    fun getReadabilityScrimAlpha(context: Context): Float {
+        val raw = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getFloat(KEY_READABILITY_SCRIM_ALPHA, com.nira.livewallpaper.theme.ColorMoodCatalog.DEFAULT_READABILITY_SCRIM)
+        return com.nira.livewallpaper.theme.ColorMoodCatalog.clampReadabilityScrim(raw)
+    }
+
+    fun setReadabilityScrimAlpha(context: Context, scrimAlpha: Float) {
+        val safe = com.nira.livewallpaper.theme.ColorMoodCatalog.clampReadabilityScrim(scrimAlpha)
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putFloat(KEY_READABILITY_SCRIM_ALPHA, safe)
+            .apply()
+    }
+
+    fun getColorGradeMode(context: Context): String {
+        val raw = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_COLOR_GRADE_MODE, com.nira.livewallpaper.theme.ColorMoodCatalog.GRADE_NONE)
+        return com.nira.livewallpaper.theme.ColorMoodCatalog.normalizeColorGrade(raw)
+    }
+
+    fun setColorGradeMode(context: Context, mode: String) {
+        val norm = com.nira.livewallpaper.theme.ColorMoodCatalog.normalizeColorGrade(mode)
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_COLOR_GRADE_MODE, norm)
+            .apply()
+    }
+
+    fun getTapFxStyle(context: Context): String {
+        val raw = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_TAP_FX_STYLE, com.nira.livewallpaper.theme.VisualVarietyCore.TAP_FX_CYBER_RIPPLE)
+        return com.nira.livewallpaper.theme.VisualVarietyCore.normalizeTapFxStyle(raw)
+    }
+
+    fun setTapFxStyle(context: Context, style: String) {
+        val norm = com.nira.livewallpaper.theme.VisualVarietyCore.normalizeTapFxStyle(style)
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_TAP_FX_STYLE, norm)
+            .apply()
+    }
+
+    fun getChargeFxStyle(context: Context): String {
+        val raw = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_CHARGE_FX_STYLE, com.nira.livewallpaper.theme.VisualVarietyCore.CHARGE_FX_SCAN_UP)
+        return com.nira.livewallpaper.theme.VisualVarietyCore.normalizeChargeFxStyle(raw)
+    }
+
+    fun setChargeFxStyle(context: Context, style: String) {
+        val norm = com.nira.livewallpaper.theme.VisualVarietyCore.normalizeChargeFxStyle(style)
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_CHARGE_FX_STYLE, norm)
+            .apply()
+    }
+
+    fun getFxDensityLevel(context: Context): String {
+        val raw = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_FX_DENSITY_LEVEL, com.nira.livewallpaper.theme.VisualVarietyCore.FX_LEVEL_NORMAL)
+        return com.nira.livewallpaper.theme.VisualVarietyCore.normalizeFxLevel(raw)
+    }
+
+    fun setFxDensityLevel(context: Context, level: String) {
+        val norm = com.nira.livewallpaper.theme.VisualVarietyCore.normalizeFxLevel(level)
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_FX_DENSITY_LEVEL, norm)
+            .apply()
+    }
+
+    fun getGyroDepthPreset(context: Context): String {
+        val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        if (!prefs.contains(KEY_GYRO_DEPTH_PRESET)) {
+            if (!isGyroParallaxEnabled(context)) {
+                return com.nira.livewallpaper.theme.VisualVarietyCore.GYRO_PRESET_OFF
+            }
+            return com.nira.livewallpaper.theme.VisualVarietyCore.strengthToGyroPreset(getGyroStrength(context))
+        }
+        return com.nira.livewallpaper.theme.VisualVarietyCore.normalizeGyroPreset(
+            prefs.getString(KEY_GYRO_DEPTH_PRESET, com.nira.livewallpaper.theme.VisualVarietyCore.GYRO_PRESET_NORMAL)
+        )
+    }
+
+    fun setGyroDepthPreset(context: Context, preset: String) {
+        val norm = com.nira.livewallpaper.theme.VisualVarietyCore.normalizeGyroPreset(preset)
+        val strength = com.nira.livewallpaper.theme.VisualVarietyCore.gyroPresetToStrength(norm)
+        val enabled = (norm != com.nira.livewallpaper.theme.VisualVarietyCore.GYRO_PRESET_OFF)
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_GYRO_DEPTH_PRESET, norm)
+            .putBoolean(KEY_GYRO_PARALLAX_ENABLED, enabled)
+            .putFloat(KEY_GYRO_STRENGTH, strength)
+            .apply()
+    }
+
+    fun isGyroInverted(context: Context): Boolean {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_GYRO_INVERT, false)
+    }
+
+    fun setGyroInverted(context: Context, inverted: Boolean) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_GYRO_INVERT, inverted)
+            .apply()
+    }
+
+    fun getDepthClockFontStyle(context: Context): String {
+        val raw = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_DEPTH_CLOCK_FONT_STYLE, com.nira.livewallpaper.theme.VisualVarietyCore.CLOCK_FONT_TECH_MONO)
+        return com.nira.livewallpaper.theme.VisualVarietyCore.normalizeClockFontStyle(raw)
+    }
+
+    fun setDepthClockFontStyle(context: Context, fontStyle: String) {
+        val norm = com.nira.livewallpaper.theme.VisualVarietyCore.normalizeClockFontStyle(fontStyle)
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_DEPTH_CLOCK_FONT_STYLE, norm)
+            .apply()
+    }
+
+    fun isDepthClock24Hour(context: Context): Boolean {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_DEPTH_CLOCK_24H, true)
+    }
+
+    fun setDepthClock24Hour(context: Context, is24h: Boolean) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_DEPTH_CLOCK_24H, is24h)
+            .apply()
+    }
+
+    fun isDepthClockShowDate(context: Context): Boolean {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_DEPTH_CLOCK_SHOW_DATE, true)
+    }
+
+    fun setDepthClockShowDate(context: Context, showDate: Boolean) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_DEPTH_CLOCK_SHOW_DATE, showDate)
+            .apply()
+    }
+
+    fun isTriggerOnlyVideoEnabled(context: Context): Boolean {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_TRIGGER_ONLY_VIDEO_ENABLED, false)
+    }
+
+    fun setTriggerOnlyVideoEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_TRIGGER_ONLY_VIDEO_ENABLED, enabled)
+            .apply()
+    }
+
+    fun isHapticFeedbackEnabled(context: Context): Boolean {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_HAPTIC_FEEDBACK_ENABLED, true)
+    }
+
+    fun setHapticFeedbackEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_HAPTIC_FEEDBACK_ENABLED, enabled)
             .apply()
     }
 
