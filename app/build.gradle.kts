@@ -26,8 +26,8 @@ android {
         applicationId = "com.nira.livewallpaper"
         minSdk = 26
         targetSdk = 36
-        versionCode = 34
-        versionName = "3.6.3"
+        versionCode = 35
+        versionName = "3.6.4"
         buildConfigField("String", "FEEDBACK_PROXY_URL", "\"\"")
 
         ndk {
@@ -127,6 +127,9 @@ dependencies {
 
     // Google Play In-App Updates API (Flexible Update + Graceful Sideload No-Op)
     implementation("com.google.android.play:app-update-ktx:2.1.0")
+
+    // Google Play In-App Review API (Zero Review Gating, 0 .so, 16 KB ELF Safe, Silent Sideload No-Op)
+    implementation("com.google.android.play:review-ktx:2.0.2")
 
     // Google Play Billing Library 8.3.0+ (Option A: Client-Acknowledged + Pluggable PurchaseVerifier)
     implementation("com.android.billingclient:billing-ktx:8.3.0")

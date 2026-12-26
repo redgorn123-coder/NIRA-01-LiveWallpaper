@@ -100,6 +100,8 @@ object SmartCacheCleaner {
         protected.add(CustomStudioThemeStore.VAULT_SLOT_DIR)
         // Queue 5B Protection: Mini Companion packs under nira_vault/companions/ are NEVER evicted by LRU!
         protected.add(com.nira.livewallpaper.companion.rig.CompanionVaultRepository.VAULT_COMPANIONS_DIR)
+        // Queue 7B Protection: Local Phase-0 Rank progress under nira_vault/profile/ is NEVER evicted by LRU!
+        protected.add(com.nira.livewallpaper.ranking.LocalRankTracker.VAULT_PROFILE_DIR)
         val accMap = WallpaperPrefs.getEquippedAccessoriesMap(context)
         for ((_, accId) in accMap) {
             if (accId.isNotBlank()) {

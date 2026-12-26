@@ -23,6 +23,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.text.InputType
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -46,6 +47,10 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.nira.livewallpaper.companion.rig.CompanionVaultUiBinder
+import com.nira.livewallpaper.onboarding.FirstTimeOnboardingUiBinder
+import com.nira.livewallpaper.ranking.LocalRankTracker
+import com.nira.livewallpaper.review.PlayInAppReviewHelper
+import com.nira.livewallpaper.settings.OemDeviceSetupHelper
 import com.nira.livewallpaper.ui.CompanionStoreVaultTabBinder
 import com.nira.livewallpaper.ui.DesignSystemV2Tokens
 import com.nira.livewallpaper.ui.NavFiveCategoryController
@@ -60,17 +65,17 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * NIRA 01 Live Wallpaper — V3.6.3 (VC 34 • Queue 7A Design System V2 5-Category UX, Swipe Conflict Guard & 0-Thai-Leak).
+ * NIRA 01 Live Wallpaper — V3.6.4 (VC 35 • Queue 7B Pre-Beta Onboarding, OEM Setup Helper, Play Review & Local Rank).
  * Pure android.app.Activity + SurfaceView + Edge-to-Edge WindowInsets (API 26-36, Zero AppCompat Bloat).
  *
- * Preserves 100% of V3.1.2-V3.6.2 capabilities: Dual-Blackbox V2, Hybrid GL 3-Layer Rescue, Smart Dock 3 Forms,
+ * Preserves 100% of V3.1.2-V3.6.3 capabilities: Dual-Blackbox V2, Hybrid GL 3-Layer Rescue, Smart Dock 3 Forms,
  * 10-Theme Global Store, Photo/Video Studio & 6-Layer Mixer, Per-Character Aura/FX, Mini Companion 30 mm Cutout Rig,
- * and Zero-PII In-App Feedback Box inside the 5-Category Floating Glass Bottom Bar architecture.
+ * Zero-PII In-App Feedback Box, and 5-Category Floating Glass Bottom Bar architecture.
  */
 class MainActivity : Activity(), SurfaceHolder.Callback {
 
     companion object {
-        private const val APP_VERSION_DISPLAY = "V3.6.3 (VC 34)"
+        private const val APP_VERSION_DISPLAY = "V3.6.4 (VC 35)"
         private const val REQ_IMPORT_PATCH_ZIP = 2101
         private const val REQ_IMPORT_LOCAL_VIDEO = 2102
         private const val REQ_PICK_STUDIO_PHOTO = 2103
@@ -129,6 +134,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     private var libPhotosSubHandles: ProfileSettingsV2UiBinder.RefreshHandles? = null
     private var libVideosSubHandles: ProfileSettingsV2UiBinder.RefreshHandles? = null
     private var settingsV2Handles: ProfileSettingsV2UiBinder.RefreshHandles? = null
+    private var profileRankCardHandles: ProfileSettingsV2UiBinder.RefreshHandles? = null
     private var currentSession: AuthSession? = null
     private var serverBaseEntitlements: UserEntitlements = UserEntitlements.defaultFree()
     private var currentEntitlements: UserEntitlements = UserEntitlements.defaultFree()
@@ -407,6 +413,24 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         val activeSession = currentSession
         if (activeSession != null && activeSession.mode == AuthMode.ONLINE) {
             runCloudVaultSync(activeSession, silent = true)
+        }
+
+        // Queue 7B: Offline Local-Only Rank Day Tracker, First-Time 30s Onboarding, & Polite Play Review
+        val currentRankState = LocalRankTracker.recordAppOpenDay(applicationContext)
+        profileRankCardHandles?.refresh()
+        if (!rescue.rescued) {
+            if (FirstTimeOnboardingUiBinder.shouldShowOnLaunch(WallpaperPrefs.isOnboardingCompleted(applicationContext))) {
+                window.decorView.post {
+                    if (!isFinishing && !isDestroyed) {
+                        openOnboardingSetupGuide()
+                    }
+                }
+            } else {
+                PlayInAppReviewHelper.maybeRequestReviewIfEligible(
+                    activity = this,
+                    rankState = currentRankState
+                )
+            }
         }
     }
 
@@ -1058,8 +1082,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 if (previewCompanionClaimed) {
                     if (previewCompanionDragging) {
                         previewStageRenderer?.onCompanionDragRelease(previewCompanionVelX, previewCompanionVelY)
+                        LocalRankTracker.recordCompanionInteraction(applicationContext)
+                        profileRankCardHandles?.refresh()
                     } else if (!stageDragging && elapsed < 280L) {
                         previewStageRenderer?.onCompanionTap(event.x, event.y)
+                        LocalRankTracker.recordCompanionInteraction(applicationContext)
+                        profileRankCardHandles?.refresh()
                     }
                     previewCompanionClaimed = false
                     previewCompanionDragging = false
@@ -1116,7 +1144,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
 
         val brandCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(4)
+            }
         }
         val titleRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1145,7 +1175,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         brandCol.addView(TextView(this).apply {
             text = "● Modular Live Wallpaper $APP_VERSION_DISPLAY"
             setTextColor(COLOR_EMERALD)
-            textSize = 10.5f
+            textSize = 9.8f
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         })
         bar.addView(brandCol)
@@ -1157,12 +1189,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             setTextColor(DesignSystemV2Tokens.COLOR_TEXT_ON_ACCENT)
             background = makeGlassDrawable(COLOR_CYBER, COLOR_CYBER, 16)
-            setPadding(dp(10), 0, dp(10), 0)
+            minWidth = 0
+            minimumWidth = 0
+            setPadding(dp(8), 0, dp(8), 0)
             isSingleLine = true
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 dp(34)
-            ).apply { marginEnd = dp(6) }
+            ).apply { marginEnd = dp(4) }
             setOnClickListener {
                 if (activeNavTab == NAV_THEMES) {
                     selectNavTab(lastSelectedCategory)
@@ -1176,16 +1210,18 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         accountPillBtn = Button(this).apply {
             text = "Guest"
             isAllCaps = false
-            textSize = 11f
+            textSize = 10.5f
             setTextColor(0xFFD8EEFF.toInt())
             background = makeGlassDrawable(0xAA0A1628.toInt(), COLOR_BORDER, 16)
-            setPadding(dp(10), 0, dp(10), 0)
-            maxWidth = dp(104)
+            minWidth = 0
+            minimumWidth = 0
+            setPadding(dp(8), 0, dp(8), 0)
+            maxWidth = dp(92)
             isSingleLine = true
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 dp(34)
-            ).apply { marginEnd = dp(6) }
+            ).apply { marginEnd = dp(4) }
             setOnClickListener { selectNavTab(NAV_VAULT) }
         }
         bar.addView(accountPillBtn)
@@ -1364,6 +1400,87 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         previewStageRenderer?.setCompanionEnabledLive(true)
         previewStageRenderer?.resetCompanionPositionLive()
         previewStageRenderer?.onCompanionTap(previewWidth * 0.5f, previewHeight * 0.82f)
+        LocalRankTracker.recordCompanionInteraction(applicationContext)
+        notifyWallpaperLocalReload(immediate = true)
+        selectNavTab(NAV_THEMES)
+        refreshAllUi()
+    }
+
+    private fun openOnboardingSetupGuide() {
+        if (isFinishing || isDestroyed) return
+        FirstTimeOnboardingUiBinder.showOnboardingDialog(
+            activity = this,
+            onApplyDirection = { direction: FirstTimeOnboardingUiBinder.StarterDirection ->
+                applyOnboardingDirection(direction)
+            },
+            onSetLiveWallpaperClick = {
+                openLiveWallpaperPicker()
+            }
+        )
+    }
+
+    private fun applyOnboardingDirection(direction: FirstTimeOnboardingUiBinder.StarterDirection) {
+        when (direction) {
+            FirstTimeOnboardingUiBinder.StarterDirection.MINIMAL_AMOLED -> {
+                WallpaperPrefs.setLocalStylePreset(this, "amoled_eco")
+                WallpaperPrefs.setActiveThemeMode(this, WallpaperPrefs.THEME_25D_CYBERLAB)
+                WallpaperPrefs.setActiveThemeId(this, ThemeCatalog.THEME_CYBERLAB_25D)
+                WallpaperPrefs.setStageRingDim(this, 0.88f)
+                WallpaperPrefs.setAmoledDimEnabled(this, true)
+                WallpaperPrefs.setUiDesignPreset(this, NiraUiTokens.DESIGN_PRESET_OBSIDIAN_AMOLED)
+                WallpaperPrefs.setLocalFpsProfile(this, WallpaperPrefs.FPS_AUTO)
+                WallpaperPrefs.setShowCharacterForMode(this, WallpaperPrefs.THEME_25D_CYBERLAB, true, syncLegacyKey = true)
+                com.nira.livewallpaper.companion.rig.CompanionVaultRepository.setEnabled(applicationContext, false)
+                previewStageRenderer?.setCompanionEnabledLive(false)
+                draftThemeMode = WallpaperPrefs.THEME_25D_CYBERLAB
+                draftThemeId = ThemeCatalog.THEME_CYBERLAB_25D
+                draftShowChar = true
+                activeCarouselIndex = 0
+                hasUnappliedThemeDraft = false
+            }
+            FirstTimeOnboardingUiBinder.StarterDirection.CHARACTER_25D -> {
+                WallpaperPrefs.setLocalStylePreset(this, "cyber_lab_25d")
+                WallpaperPrefs.setActiveThemeMode(this, WallpaperPrefs.THEME_25D_CYBERLAB)
+                WallpaperPrefs.setActiveThemeId(this, ThemeCatalog.THEME_CYBERLAB_25D)
+                WallpaperPrefs.setStageRingDim(this, 0.00f)
+                WallpaperPrefs.setAmoledDimEnabled(this, false)
+                WallpaperPrefs.setUiDesignPreset(this, NiraUiTokens.DESIGN_PRESET_CYBER_GLASS_FROST)
+                WallpaperPrefs.setLocalFpsProfile(this, WallpaperPrefs.FPS_AUTO)
+                WallpaperPrefs.setShowCharacterForMode(this, WallpaperPrefs.THEME_25D_CYBERLAB, true, syncLegacyKey = true)
+                com.nira.livewallpaper.companion.rig.CompanionVaultRepository.setEnabled(applicationContext, false)
+                previewStageRenderer?.setCompanionEnabledLive(false)
+                draftThemeMode = WallpaperPrefs.THEME_25D_CYBERLAB
+                draftThemeId = ThemeCatalog.THEME_CYBERLAB_25D
+                draftShowChar = true
+                activeCarouselIndex = 0
+                hasUnappliedThemeDraft = false
+            }
+            FirstTimeOnboardingUiBinder.StarterDirection.MINI_COMPANION_30MM -> {
+                WallpaperPrefs.setLocalStylePreset(this, "cyber_lab_25d")
+                WallpaperPrefs.setActiveThemeMode(this, WallpaperPrefs.THEME_25D_CYBERLAB)
+                WallpaperPrefs.setActiveThemeId(this, ThemeCatalog.THEME_CYBERLAB_25D)
+                WallpaperPrefs.setStageRingDim(this, 0.00f)
+                WallpaperPrefs.setAmoledDimEnabled(this, false)
+                WallpaperPrefs.setShowCharacterForMode(this, WallpaperPrefs.THEME_25D_CYBERLAB, true, syncLegacyKey = true)
+                com.nira.livewallpaper.companion.rig.CompanionVaultRepository.setActiveCompanionId(
+                    applicationContext,
+                    com.nira.livewallpaper.companion.rig.RigAtlasLoader.BUILTIN_COMPANION_ID
+                )
+                com.nira.livewallpaper.companion.rig.CompanionVaultRepository.setSizeMm(applicationContext, 30.0f)
+                com.nira.livewallpaper.companion.rig.CompanionVaultRepository.setEnabled(applicationContext, true)
+                previewStageRenderer?.setCompanionSizeMmLive(30.0f)
+                previewStageRenderer?.setCompanionEnabledLive(true)
+                previewStageRenderer?.resetCompanionPositionLive()
+                LocalRankTracker.recordCompanionInteraction(applicationContext)
+                draftThemeMode = WallpaperPrefs.THEME_25D_CYBERLAB
+                draftThemeId = ThemeCatalog.THEME_CYBERLAB_25D
+                draftShowChar = true
+                activeCarouselIndex = 0
+                hasUnappliedThemeDraft = false
+            }
+        }
+        pushDraftToPreviewRenderer()
+        reconcilePreviewEngine(forceRestart = false)
         notifyWallpaperLocalReload(immediate = true)
         selectNavTab(NAV_THEMES)
         refreshAllUi()
@@ -2002,6 +2119,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         playUpdateBannerRow.addView(playUpdateActionBtn)
         body.addView(playUpdateBannerRow)
 
+        // Card 0B: Queue 7B Ranking Phase 0 Local-Only Rank Card + Early Supporter Badge
+        profileRankCardHandles = ProfileSettingsV2UiBinder.attachProfileRankCard(
+            activity = this,
+            parent = body
+        )
+
         // Card 1: Firebase Identity, Cloud 10 Slots & Google Play Delete Account
         val accCard = makeCard(getString(R.string.card_account_title))
         accountStatusText = TextView(this).apply {
@@ -2182,7 +2305,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             setTextColor(0xFFD8EEFF.toInt())
             background = makeGlassDrawable(0xFF102038.toInt(), 0xFF28537E.toInt(), 10)
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38))
-            setOnClickListener { openAppBatterySettings() }
+            setOnClickListener { OemDeviceSetupHelper.showOemSetupDialog(this@MainActivity) }
         })
         body.addView(legalCard)
 
@@ -2235,7 +2358,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     getString(R.string.toast_autoclean_done, freedKb, evictedCount),
                     Toast.LENGTH_SHORT
                 ).show()
-            }
+            },
+            onReopenOnboardingGuide = { openOnboardingSetupGuide() }
         )
 
         // Smart Auto-Clean Policy Card
@@ -3246,6 +3370,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         customizeSheetUiHandles?.refresh()
         charAuraFxUiHandles?.refresh()
         companionVaultUiHandles?.refresh()
+        profileRankCardHandles?.refresh()
         billingStoreUiHandles?.refresh(playBillingManager?.getCurrentSnapshot())
         refreshLobbyStatus()
         refreshStylePresets()
@@ -4194,6 +4319,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             activity = this,
             photoUri = uri,
             onThemeSaved = { savedRecord: CustomStudioThemeStore.CustomStudioPackRecord ->
+                LocalRankTracker.recordCustomThemeCreated(applicationContext)
+                profileRankCardHandles?.refresh()
                 refreshVaultCacheList()
                 refreshAutoCleanControls()
                 myStudioLibraryHandles?.refresh()
@@ -4259,6 +4386,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 }
             },
             onThemeSaved = { savedRecord: CustomStudioThemeStore.CustomStudioPackRecord ->
+                LocalRankTracker.recordCustomThemeCreated(applicationContext)
+                profileRankCardHandles?.refresh()
                 refreshVaultCacheList()
                 refreshAutoCleanControls()
                 myStudioLibraryHandles?.refresh()
@@ -4273,6 +4402,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         VideoMixerStudioUiBinder.showProceduralMixerStudioDialog(
             activity = this,
             onThemeSaved = { savedRecord: CustomStudioThemeStore.CustomStudioPackRecord ->
+                LocalRankTracker.recordCustomThemeCreated(applicationContext)
+                profileRankCardHandles?.refresh()
                 refreshVaultCacheList()
                 refreshAutoCleanControls()
                 myStudioLibraryHandles?.refresh()

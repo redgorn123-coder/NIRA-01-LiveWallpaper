@@ -161,6 +161,11 @@ object WallpaperPrefs {
     const val KEY_FEEDBACK_PROXY_URL = "local_feedback_proxy_url"
     const val KEY_FEEDBACK_LAST_STATUS = "local_feedback_last_status"
 
+    // V3.6.4 Queue 7B Local-Only First-Time Onboarding & Play In-App Review Keys (Never Synced to Cloud Firestore)
+    const val KEY_ONBOARDING_COMPLETED = "local_onboarding_completed"
+    const val KEY_ONBOARDING_STYLE = "local_onboarding_style"
+    const val KEY_REVIEW_LAST_PROMPT_MS = "local_review_last_prompt_ms"
+
     const val WIDGET_GLASS_AMOLED = "amoled_solid"
     const val WIDGET_GLASS_FROST_65 = "frost_65"
     const val WIDGET_GLASS_CLEAR_30 = "clear_30"
@@ -182,7 +187,7 @@ object WallpaperPrefs {
     const val FALLBACK_CHARACTER_ID = "nira_01"
     const val DEFAULT_STAGE_ASSET = "stages/cyberlab_calm.png"
     const val DEFAULT_SHOW_CHARACTER = true
-    const val DEFAULT_PATCH_VERSION = "Bundled V3.6.3"
+    const val DEFAULT_PATCH_VERSION = "Bundled V3.6.4"
     const val DEFAULT_PATCH_MANIFEST_URL = "https://redgorn123-coder.github.io/NIRA-01-LiveWallpaper/patch_manifest.json"
 
     // Local-Only 3D Resolution Quality ("low" | "medium" | "high")
@@ -211,15 +216,25 @@ object WallpaperPrefs {
     const val DEFAULT_STYLE_PRESET = "cyber_lab_25d"
 
     /**
-     * One-time Zero-Uninstall migration when upgrading V3.1.0 (VC 10) -> V3.1.1 (VC 11):
+     * One-time Zero-Uninstall migration when upgrading V3.1.0 (VC 10) -> V3.6.4 (VC 35):
      * - Ensures Show Character = true (guards against hidden Layer 3 from V3.1.0 upgrade).
      * - Resets legacy V3.1.0 default 70% Gunmetal Dimmer to 0% in 2.5D Everyday mode
      *   (while preserving 88% AMOLED preset & 3D Lab settings).
+     * - Marks KEY_ONBOARDING_COMPLETED = true for returning users upgrading from <= V3.6.3
+     *   so existing users are never blocked on launch (still re-openable from System Settings).
      */
     fun migrateV311DefaultsIfNeeded(context: Context) {
         val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
         val curPatchVer = prefs.getString(KEY_ACTIVE_PATCH_VERSION, "").orEmpty()
-        if (curPatchVer.equals("Bundled V3.6.2", ignoreCase = true) ||
+        if (!prefs.contains(KEY_ONBOARDING_COMPLETED)) {
+            val isUpgradingExistingUser = curPatchVer.isNotBlank() ||
+                prefs.getBoolean(KEY_V311_DEFAULTS_MIGRATED, false)
+            if (isUpgradingExistingUser) {
+                prefs.edit().putBoolean(KEY_ONBOARDING_COMPLETED, true).apply()
+            }
+        }
+        if (curPatchVer.equals("Bundled V3.6.3", ignoreCase = true) ||
+            curPatchVer.equals("Bundled V3.6.2", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.6.1", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.6.0", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.5.9", ignoreCase = true) ||
@@ -1785,6 +1800,48 @@ object WallpaperPrefs {
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_FEEDBACK_LAST_STATUS, status.trim().take(48))
+            .apply()
+    }
+
+    // --- V3.6.4 Queue 7B Local-Only Onboarding & Play In-App Review Accessors (Never Synced to Firestore) ---
+
+    fun isOnboardingCompleted(context: Context): Boolean {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_ONBOARDING_COMPLETED, false)
+    }
+
+    fun setOnboardingCompleted(context: Context, completed: Boolean) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_ONBOARDING_COMPLETED, completed)
+            .apply()
+    }
+
+    fun getOnboardingStyle(context: Context): String {
+        val raw = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_ONBOARDING_STYLE, "25d_character")
+            ?.trim().orEmpty()
+        return raw.ifEmpty { "25d_character" }
+    }
+
+    fun setOnboardingStyle(context: Context, styleId: String) {
+        val safe = styleId.trim().take(40).ifEmpty { "25d_character" }
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_ONBOARDING_STYLE, safe)
+            .apply()
+    }
+
+    fun getReviewLastPromptMs(context: Context): Long {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getLong(KEY_REVIEW_LAST_PROMPT_MS, 0L)
+            .coerceAtLeast(0L)
+    }
+
+    fun setReviewLastPromptMs(context: Context, timestampMs: Long) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putLong(KEY_REVIEW_LAST_PROMPT_MS, timestampMs.coerceAtLeast(0L))
             .apply()
     }
 

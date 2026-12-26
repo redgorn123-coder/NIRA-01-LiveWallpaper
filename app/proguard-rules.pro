@@ -277,6 +277,12 @@
 # V3.6.3 (VC 34) Queue 7A Design System V2 5-Category Navigation, Swipe Guard & UI Binders
 -keep class com.nira.livewallpaper.ui.** { *; }
 
+# V3.6.4 (VC 35) Queue 7B Pre-Beta Onboarding, OEM Setup Helper, Play In-App Review & Local Rank Tracker
+-keep class com.nira.livewallpaper.onboarding.** { *; }
+-keep class com.nira.livewallpaper.settings.** { *; }
+-keep class com.nira.livewallpaper.review.** { *; }
+-keep class com.nira.livewallpaper.ranking.** { *; }
+
 # Media3 ExoPlayer Core + Transformer/Effect (0 FFmpeg, 0 .so, 16 KB Safe)
 -keep class androidx.media3.exoplayer.** { *; }
 -keep class androidx.media3.transformer.** { *; }

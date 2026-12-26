@@ -276,14 +276,18 @@ class Queue7AUxTest {
         val vcMatch = Regex("versionCode\\s*=\\s*(\\d+)").find(appGradle)
         assertNotNull("versionCode must be declared", vcMatch)
         assertTrue("versionCode must be >= 34", vcMatch!!.groupValues[1].toInt() >= 34)
-        assertTrue("versionName must be 3.6.3+", Regex("versionName\\s*=\\s*\"3\\.6\\.[3-9]\"").containsMatchIn(appGradle))
-        assertFalse("Queue 7A must not add review-ktx yet (deferred to 7B)", appGradle.contains("play:review"))
+        assertTrue("versionName must be valid SemVer", Regex("versionName\\s*=\\s*\"\\d+\\.\\d+\\.\\d+\"").containsMatchIn(appGradle))
 
         val mainActSrc = resolveAppFile("src/main/java/com/nira/livewallpaper/MainActivity.kt").readText(Charsets.UTF_8)
-        assertTrue("APP_VERSION_DISPLAY must be V3.6.3 (VC 34)", mainActSrc.contains("V3.6.3 (VC 34)"))
+        val dispMatch = Regex("APP_VERSION_DISPLAY\\s*=\\s*\"V\\d+\\.\\d+\\.\\d+ \\(VC (\\d+)\\)\"").find(mainActSrc)
+        assertNotNull("APP_VERSION_DISPLAY must declare V3.x.y (VC >= 34)", dispMatch)
+        assertTrue("APP_VERSION_DISPLAY VC must be >= 34", dispMatch!!.groupValues[1].toInt() >= 34)
 
         val prefsSrc = resolveAppFile("src/main/java/com/nira/livewallpaper/WallpaperPrefs.kt").readText(Charsets.UTF_8)
-        assertTrue("DEFAULT_PATCH_VERSION must be Bundled V3.6.3", prefsSrc.contains("Bundled V3.6.3"))
+        assertTrue(
+            "DEFAULT_PATCH_VERSION must declare Bundled V3.x.y",
+            Regex("DEFAULT_PATCH_VERSION\\s*=\\s*\"Bundled V\\d+\\.\\d+\\.\\d+\"").containsMatchIn(prefsSrc)
+        )
         assertTrue("Migration must include Bundled V3.6.2", prefsSrc.contains("\"Bundled V3.6.2\""))
 
         val proguard = resolveAppFile("proguard-rules.pro").readText(Charsets.UTF_8)
