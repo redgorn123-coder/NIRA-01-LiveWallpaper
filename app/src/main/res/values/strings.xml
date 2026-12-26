@@ -772,5 +772,58 @@
     <string name="q7_settings_companion_reset_pos">Reset Companion Position</string>
     <string name="q7_settings_companion_reset_toast">Companion position reset to center floor.</string>
     <string name="q7_settings_group_ota_diag">OTA Updates &amp; Diagnostics</string>
+
+    <!-- V3.6.4 (VC 35) Queue 7B: First-Time Onboarding 30s, OEM Device Setup Helper & Ranking Phase 0 -->
+    <string name="q7b_onboard_title">Welcome to NIRA 01</string>
+    <string name="q7b_onboard_subtitle">Pick your starter style in 1 tap. No login required — you can switch anytime.</string>
+    <string name="q7b_onboard_step_badge">30-SECOND SETUP • 100% OFFLINE READY</string>
+    <string name="q7b_onboard_style_amoled_title">Minimal AMOLED</string>
+    <string name="q7b_onboard_style_amoled_desc">Deep true-black OLED backdrop with subtle glow and maximum battery savings.</string>
+    <string name="q7b_onboard_style_25d_title">2.5D Character</string>
+    <string name="q7b_onboard_style_25d_desc">Interactive NIRA 01 2.5D parallax stage with gyro depth and live lighting.</string>
+    <string name="q7b_onboard_style_companion_title">Mini Companion 30 mm</string>
+    <string name="q7b_onboard_style_companion_desc">Cute 30 mm desktop companion walking on your screen with tap reactions.</string>
+    <string name="q7b_onboard_btn_apply_preview">Apply &amp; Preview Now</string>
+    <string name="q7b_onboard_btn_set_wallpaper">Set Live Wallpaper</string>
+    <string name="q7b_onboard_btn_skip">Skip for Now</string>
+    <string name="q7b_onboard_applied_toast">Starter style applied: %1$s</string>
+    <string name="q7b_settings_reopen_setup_btn">Re-open Setup Guide</string>
+
+    <string name="q7b_oem_card_title">Device Setup Helper &amp; Quick Guide</string>
+    <string name="q7b_oem_card_subtitle_format">Detected: %1$s • Keep Live Wallpaper active &amp; align Lock-Screen Clock.</string>
+    <string name="q7b_oem_btn_open_guide">Open OEM Setup Helper</string>
+    <string name="q7b_oem_dialog_title_format">Setup Helper — %1$s</string>
+    <string name="q7b_oem_section_battery">1. Keep Live Wallpaper Running (Battery)</string>
+    <string name="q7b_oem_section_lock_clock">2. Align Lock-Screen Clock with Depth Clock</string>
+    <string name="q7b_oem_btn_battery_settings">Open Battery Settings</string>
+    <string name="q7b_oem_btn_app_details">Open App Info</string>
+    <string name="q7b_oem_btn_close">Close</string>
+    <string name="q7b_oem_fallback_toast">Could not open OEM battery screen directly. Please select Unrestricted Battery in App Info.</string>
+    <string name="q7b_oem_name_samsung">Samsung (One UI)</string>
+    <string name="q7b_oem_name_pixel">Google Pixel</string>
+    <string name="q7b_oem_name_xiaomi">Xiaomi / Redmi / POCO (HyperOS)</string>
+    <string name="q7b_oem_name_oneplus_oppo">OnePlus / OPPO / realme</string>
+    <string name="q7b_oem_name_vivo">vivo / iQOO (OriginOS / Funtouch)</string>
+    <string name="q7b_oem_name_generic">Android Device</string>
+    <string name="q7b_oem_battery_samsung">Open App Info -&gt; Battery -&gt; select Unrestricted, and exclude NIRA 01 from Deep Sleeping Apps in Device Care.</string>
+    <string name="q7b_oem_clock_samsung">Long-press Lock Screen -&gt; tap Clock -&gt; pick a compact top style so it pairs cleanly with Depth Clock.</string>
+    <string name="q7b_oem_battery_pixel">Open App Info -&gt; App battery usage -&gt; allow background usage and choose Unrestricted for smooth 60–120 Hz playback.</string>
+    <string name="q7b_oem_clock_pixel">Open Settings -&gt; Display -&gt; Lock screen -&gt; turn off Double-line clock so Depth Clock remains clean and centered.</string>
+    <string name="q7b_oem_battery_xiaomi">Enable Background Autostart in App Info -&gt; Battery saver -&gt; select No restrictions so HyperOS never kills the wallpaper.</string>
+    <string name="q7b_oem_clock_xiaomi">In Lock screen customization, pick a compact top clock layout or tune Depth Clock height inside Customize.</string>
+    <string name="q7b_oem_battery_oneplus_oppo">Open App Info -&gt; Battery usage -&gt; enable Allow background activity and turn off Auto-optimize.</string>
+    <string name="q7b_oem_clock_oneplus_oppo">Choose a compact single-row lock clock so it aligns cleanly with NIRA Depth Clock.</string>
+    <string name="q7b_oem_battery_vivo">Open App Info -&gt; Battery -&gt; select High background power consumption (Unrestricted) so OriginOS / Funtouch never stops NIRA 01.</string>
+    <string name="q7b_oem_clock_vivo">In Lock screen &amp; wallpaper -&gt; Lock screen settings -&gt; choose a compact top clock style so Depth Clock stays unobstructed.</string>
+    <string name="q7b_oem_battery_generic">Open App Info -&gt; Battery -&gt; choose Unrestricted so Android does not pause the Live Wallpaper in the background.</string>
+    <string name="q7b_oem_clock_generic">Pick a compact top lock-screen clock style or adjust Depth Clock vertical position in Customize for clean alignment.</string>
+
+    <string name="q7b_rank_card_title">Local Rank Preview (Phase 0)</string>
+    <string name="q7b_rank_card_subtitle">100% offline progress saved safely in your local vault.</string>
+    <string name="q7b_rank_badge_early_supporter">EARLY SUPPORTER</string>
+    <string name="q7b_rank_tier_format">Rank %1$s • %2$d pts</string>
+    <string name="q7b_rank_stats_format">Active Days: %1$d (Streak %2$dd) • Custom Packs: %3$d • Companion Taps: %4$d</string>
+    <string name="q7b_rank_storage_note">Protected in nira_vault/profile/ — preserved across cache cleanups.</string>
+    <string name="q7b_settings_storage_protect_note_v364">Clear Cache strictly preserves custom_studio/, videos/user_local/, companions/, and profile/.</string>
 </resources>
 <!-- EOF_VERIFIED: strings.xml -->

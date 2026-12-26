@@ -22,6 +22,8 @@ import com.nira.livewallpaper.SmartDockStateManager
 import com.nira.livewallpaper.TemperatureUnitHelper
 import com.nira.livewallpaper.WallpaperPrefs
 import com.nira.livewallpaper.companion.rig.CompanionVaultRepository
+import com.nira.livewallpaper.ranking.LocalRankTracker
+import com.nira.livewallpaper.settings.OemDeviceSetupHelper
 
 /**
  * Pure Additive V2 UI Binder for Store Sub-Tabs (Wallpaper / Icon Pack 4 Generic Styles),
@@ -29,7 +31,7 @@ import com.nira.livewallpaper.companion.rig.CompanionVaultRepository
  * (Queue 7A • V3.6.3 / VC 34).
  *
  * - Keeps `MainActivity.kt` lean and modular with zero edits to locked modules.
- * - Strictly 100% R.string.* (0 hardcoded Thai, 0 DIY) and Kotlin 2.2.10 K2 lint safe.
+ * - Strictly 100% R.string.* (0 hardcoded Thai, Custom-only terminology) and Kotlin 2.2.10 K2 lint safe.
  */
 object ProfileSettingsV2UiBinder {
 
@@ -417,8 +419,92 @@ object ProfileSettingsV2UiBinder {
     }
 
     /**
+     * Category 3 (Profile): Ranking Phase 0 Local-Only Progress Card + Early Supporter Badge.
+     */
+    fun attachProfileRankCard(
+        activity: Activity,
+        parent: LinearLayout
+    ): RefreshHandles {
+        val card = DesignSystemV2Tokens.createInsetGroupedCard(
+            context = activity,
+            title = activity.getString(R.string.q7b_rank_card_title),
+            subtitle = activity.getString(R.string.q7b_rank_card_subtitle),
+            elevated = true
+        )
+
+        val topRow = LinearLayout(activity)
+        topRow.orientation = LinearLayout.HORIZONTAL
+        topRow.gravity = Gravity.CENTER_VERTICAL
+        val topRowLp = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        topRowLp.bottomMargin = DesignSystemV2Tokens.dp(activity, 8)
+        topRow.layoutParams = topRowLp
+
+        val tierTv = TextView(activity)
+        tierTv.setTextColor(DesignSystemV2Tokens.COLOR_ACCENT_CYAN)
+        tierTv.textSize = 15f
+        tierTv.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        tierTv.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        topRow.addView(tierTv)
+
+        val badgeTv = TextView(activity)
+        badgeTv.text = activity.getString(R.string.q7b_rank_badge_early_supporter)
+        badgeTv.setTextColor(DesignSystemV2Tokens.COLOR_TEXT_ON_ACCENT)
+        badgeTv.textSize = 10f
+        badgeTv.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        badgeTv.background = DesignSystemV2Tokens.makeRoundedSurface(
+            context = activity,
+            fillArgb = DesignSystemV2Tokens.COLOR_ACCENT_GOLD,
+            borderArgb = DesignSystemV2Tokens.COLOR_ACCENT_GOLD,
+            radiusDp = 10,
+            strokeDp = 1
+        )
+        badgeTv.setPadding(
+            DesignSystemV2Tokens.dp(activity, 8),
+            DesignSystemV2Tokens.dp(activity, 3),
+            DesignSystemV2Tokens.dp(activity, 8),
+            DesignSystemV2Tokens.dp(activity, 3)
+        )
+        topRow.addView(badgeTv)
+        card.addView(topRow)
+
+        val statsTv = TextView(activity)
+        statsTv.setTextColor(DesignSystemV2Tokens.COLOR_TEXT_PRIMARY)
+        statsTv.textSize = 11.5f
+        statsTv.setPadding(0, 0, 0, DesignSystemV2Tokens.dp(activity, 4))
+        card.addView(statsTv)
+
+        val noteTv = TextView(activity)
+        noteTv.text = activity.getString(R.string.q7b_rank_storage_note)
+        noteTv.setTextColor(DesignSystemV2Tokens.COLOR_TEXT_SECONDARY)
+        noteTv.textSize = 10.5f
+        card.addView(noteTv)
+
+        val refreshAction: () -> Unit = {
+            if (!activity.isFinishing && !activity.isDestroyed) {
+                val st = LocalRankTracker.readState(activity.applicationContext)
+                tierTv.text = activity.getString(R.string.q7b_rank_tier_format, st.tier.code, st.score)
+                statsTv.text = activity.getString(
+                    R.string.q7b_rank_stats_format,
+                    st.activeDaysCount,
+                    st.activeStreak,
+                    st.customThemesCreated,
+                    st.companionInteractions
+                )
+                badgeTv.visibility = if (st.earlySupporter) View.VISIBLE else View.GONE
+            }
+        }
+        refreshAction()
+        parent.addView(card)
+        return RefreshHandles(card, refreshAction)
+    }
+
+    /**
      * Category 4 (System Settings): Grouped Cards for Display/FPS/Blur, Language EN/TH + 233 Cities
-     * (°C/°F), and Mini Companion & Safe Storage (preserving custom_studio/, videos/user_local/, companions/).
+     * (°C/°F), Mini Companion & Safe Storage (preserving custom_studio/, videos/user_local/, companions/, profile/),
+     * and OEM Device Setup Helper + Re-open Onboarding Setup Guide.
      */
     fun attachSystemSettingsGroupedCards(
         activity: Activity,
@@ -428,7 +514,8 @@ object ProfileSettingsV2UiBinder {
         onOpenFullCustomizeSheet: () -> Unit,
         onOpenWeather233Cities: () -> Unit,
         onResetCompanionPosition: () -> Unit,
-        onSafeCacheCleared: (freedKb: Long, evictedCount: Int) -> Unit
+        onSafeCacheCleared: (freedKb: Long, evictedCount: Int) -> Unit,
+        onReopenOnboardingGuide: () -> Unit = {}
     ): RefreshHandles {
         val root = LinearLayout(activity)
         root.orientation = LinearLayout.VERTICAL
@@ -634,7 +721,7 @@ object ProfileSettingsV2UiBinder {
         val compStorageCard = DesignSystemV2Tokens.createInsetGroupedCard(
             context = activity,
             title = activity.getString(R.string.q7_settings_group_companion_storage),
-            subtitle = activity.getString(R.string.q7_settings_storage_protect_note),
+            subtitle = activity.getString(R.string.q7b_settings_storage_protect_note_v364),
             elevated = false
         )
         val hideLockPair = createSettingsSwitchRow(activity, activity.getString(R.string.q7_settings_companion_hide_lock))
@@ -698,6 +785,61 @@ object ProfileSettingsV2UiBinder {
         storageBtnsRow.addView(clearCacheBtn)
         compStorageCard.addView(storageBtnsRow)
         root.addView(compStorageCard)
+
+        // Group 4 (Queue 7B): OEM Device Setup Helper & Re-open 30s Onboarding Setup Guide
+        val oemBucket = OemDeviceSetupHelper.detectCurrentDeviceBucket()
+        val oemSpec = OemDeviceSetupHelper.resolveGuidanceSpec(oemBucket)
+        val oemName = activity.getString(oemSpec.displayNameResId)
+        val setupHelperCard = DesignSystemV2Tokens.createInsetGroupedCard(
+            context = activity,
+            title = activity.getString(R.string.q7b_oem_card_title),
+            subtitle = activity.getString(R.string.q7b_oem_card_subtitle_format, oemName),
+            elevated = false
+        )
+        val oemGuideBtn = Button(activity)
+        oemGuideBtn.text = activity.getString(R.string.q7b_oem_btn_open_guide)
+        oemGuideBtn.isAllCaps = false
+        oemGuideBtn.textSize = 11.5f
+        oemGuideBtn.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        oemGuideBtn.setTextColor(DesignSystemV2Tokens.COLOR_TEXT_ON_ACCENT)
+        oemGuideBtn.background = DesignSystemV2Tokens.makeRoundedSurface(
+            context = activity,
+            fillArgb = DesignSystemV2Tokens.COLOR_ACCENT_CYAN,
+            borderArgb = DesignSystemV2Tokens.COLOR_ACCENT_CYAN,
+            radiusDp = 12,
+            strokeDp = 1
+        )
+        val oemGuideLp = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            DesignSystemV2Tokens.dp(activity, 38)
+        )
+        oemGuideLp.bottomMargin = DesignSystemV2Tokens.dp(activity, 8)
+        oemGuideBtn.layoutParams = oemGuideLp
+        oemGuideBtn.setOnClickListener {
+            OemDeviceSetupHelper.showOemSetupDialog(activity, oemBucket)
+        }
+        setupHelperCard.addView(oemGuideBtn)
+
+        val reopenSetupBtn = Button(activity)
+        reopenSetupBtn.text = activity.getString(R.string.q7b_settings_reopen_setup_btn)
+        reopenSetupBtn.isAllCaps = false
+        reopenSetupBtn.textSize = 11.5f
+        reopenSetupBtn.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        reopenSetupBtn.setTextColor(DesignSystemV2Tokens.COLOR_TEXT_PRIMARY)
+        reopenSetupBtn.background = DesignSystemV2Tokens.makeRoundedSurface(
+            context = activity,
+            fillArgb = DesignSystemV2Tokens.COLOR_SURFACE_ELEVATED,
+            borderArgb = DesignSystemV2Tokens.COLOR_ACCENT_GOLD,
+            radiusDp = 12,
+            strokeDp = 1
+        )
+        reopenSetupBtn.layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            DesignSystemV2Tokens.dp(activity, 38)
+        )
+        reopenSetupBtn.setOnClickListener { onReopenOnboardingGuide() }
+        setupHelperCard.addView(reopenSetupBtn)
+        root.addView(setupHelperCard)
 
         val refreshAction: () -> Unit = {
             if (!activity.isFinishing && !activity.isDestroyed) {
