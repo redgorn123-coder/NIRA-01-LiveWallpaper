@@ -40,8 +40,8 @@ class Queue9B1VisualVarietyTest {
 
     private fun resolveAppFile(relativeFromApp: String): File {
         val candidates = listOf(
-            File(relativeFromApp),
             File("app/$relativeFromApp"),
+            File(relativeFromApp),
             File("../app/$relativeFromApp")
         )
         return candidates.firstOrNull { it.isFile }
@@ -380,10 +380,12 @@ class Queue9B1VisualVarietyTest {
             assertFalse("NiraWallpaperService must remain 100% offline (found $forbidden)", serviceSrc.contains(forbidden))
         }
 
-        // 3. AndroidManifest.xml has 0 VIBRATE, 0 GPS, 0 QUERY_ALL_PACKAGES
-        val manifestSrc = resolveAppFile("src/main/AndroidManifest.xml").readText(Charsets.UTF_8)
+        // 3. AndroidManifest.xml has 0 VIBRATE, 0 GPS, 0 QUERY_ALL_PACKAGES (strip XML comments first)
+        val manifestNoComments = resolveAppFile("src/main/AndroidManifest.xml")
+            .readText(Charsets.UTF_8)
+            .replace(Regex("<!--[\\s\\S]*?-->"), "")
         for (perm in listOf("android.permission.VIBRATE", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_LOCATION", "QUERY_ALL_PACKAGES")) {
-            assertFalse("AndroidManifest.xml MUST NOT declare $perm", manifestSrc.contains(perm))
+            assertFalse("AndroidManifest.xml MUST NOT declare $perm", manifestNoComments.contains(perm))
         }
 
         // 4. R8 proguard-rules.pro keeps com.nira.livewallpaper.theme.**
