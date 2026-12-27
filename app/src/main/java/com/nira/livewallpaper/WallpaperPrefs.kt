@@ -193,6 +193,7 @@ object WallpaperPrefs {
     const val KEY_DEPTH_CLOCK_SHOW_DATE = "local_depth_clock_show_date"
     const val KEY_TRIGGER_ONLY_VIDEO_ENABLED = "local_trigger_only_video_enabled"
     const val KEY_HAPTIC_FEEDBACK_ENABLED = "local_haptic_feedback_enabled"
+    const val KEY_V374_BRIGHTNESS_PARITY_MIGRATED = "local_v374_brightness_parity_migrated"
 
     const val WIDGET_GLASS_AMOLED = "amoled_solid"
     const val WIDGET_GLASS_FROST_65 = "frost_65"
@@ -215,7 +216,7 @@ object WallpaperPrefs {
     const val FALLBACK_CHARACTER_ID = "nira_01"
     const val DEFAULT_STAGE_ASSET = "stages/cyberlab_calm.png"
     const val DEFAULT_SHOW_CHARACTER = true
-    const val DEFAULT_PATCH_VERSION = "Bundled V3.7.3"
+    const val DEFAULT_PATCH_VERSION = "Bundled V3.7.4"
     const val DEFAULT_PATCH_MANIFEST_URL = "https://redgorn123-coder.github.io/NIRA-01-LiveWallpaper/patch_manifest.json"
 
     // Local-Only 3D Resolution Quality ("low" | "medium" | "high")
@@ -244,12 +245,13 @@ object WallpaperPrefs {
     const val DEFAULT_STYLE_PRESET = "cyber_lab_25d"
 
     /**
-     * One-time Zero-Uninstall migration when upgrading V3.1.0 (VC 10) -> V3.7.3 (VC 39):
+     * One-time Zero-Uninstall migration when upgrading V3.1.0 (VC 10) -> V3.7.4 (VC 40):
      * - Ensures Show Character = true (guards against hidden Layer 3 from V3.1.0 upgrade).
      * - Resets legacy V3.1.0 default 70% Gunmetal Dimmer to 0% in 2.5D Everyday mode
      *   (while preserving 88% AMOLED preset & 3D Lab settings).
      * - Marks KEY_ONBOARDING_COMPLETED = true for returning users upgrading from <= V3.6.3
      *   so existing users are never blocked on launch (still re-openable from System Settings).
+     * - V3.7.4 Brightness Parity hygiene: clears orphaned amoled_dim_enabled = true when not using amoled_eco.
      */
     fun migrateV311DefaultsIfNeeded(context: Context) {
         val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -261,7 +263,8 @@ object WallpaperPrefs {
                 prefs.edit().putBoolean(KEY_ONBOARDING_COMPLETED, true).apply()
             }
         }
-        if (curPatchVer.equals("Bundled V3.7.2", ignoreCase = true) ||
+        if (curPatchVer.equals("Bundled V3.7.3", ignoreCase = true) ||
+            curPatchVer.equals("Bundled V3.7.2", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.7.1", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.7.0", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.6.4", ignoreCase = true) ||
@@ -296,6 +299,16 @@ object WallpaperPrefs {
         ) {
             prefs.edit().putString(KEY_ACTIVE_PATCH_VERSION, DEFAULT_PATCH_VERSION).apply()
         }
+        if (!prefs.getBoolean(KEY_V374_BRIGHTNESS_PARITY_MIGRATED, false)) {
+            val v374Ed = prefs.edit()
+            val presetNow = prefs.getString(KEY_STYLE_PRESET, DEFAULT_STYLE_PRESET)?.trim()?.lowercase().orEmpty()
+            val exp3dNow = prefs.getBoolean(KEY_ENABLE_3D_EXPERIMENTAL, DEFAULT_ENABLE_3D_EXPERIMENTAL)
+            if (presetNow != "amoled_eco" && !exp3dNow && prefs.getBoolean(KEY_AMOLED_DIM, DEFAULT_AMOLED_DIM)) {
+                v374Ed.putBoolean(KEY_AMOLED_DIM, false)
+            }
+            v374Ed.putBoolean(KEY_V374_BRIGHTNESS_PARITY_MIGRATED, true)
+            v374Ed.apply()
+        }
         if (prefs.getBoolean(KEY_V311_DEFAULTS_MIGRATED, false)) return
         val editor = prefs.edit()
         editor.putBoolean(KEY_SHOW_CHARACTER, true)
@@ -311,6 +324,29 @@ object WallpaperPrefs {
         }
         editor.putBoolean(KEY_V311_DEFAULTS_MIGRATED, true)
         editor.apply()
+    }
+
+    /**
+     * V3.7.4 Brightness Parity Guard: clears orphaned AMOLED dim carry-over when applying standard
+     * daytime modes (or switching into User Video from an older amoled_eco preset).
+     */
+    fun clearNonAmoledBrightnessDimCarryOver(context: Context, forceClearForVideoMode: Boolean = false) {
+        val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        val presetNow = prefs.getString(KEY_STYLE_PRESET, DEFAULT_STYLE_PRESET)?.trim()?.lowercase().orEmpty()
+        if (forceClearForVideoMode || presetNow != "amoled_eco") {
+            val ed = prefs.edit()
+            var dirty = false
+            if (prefs.getBoolean(KEY_AMOLED_DIM, DEFAULT_AMOLED_DIM)) {
+                ed.putBoolean(KEY_AMOLED_DIM, false)
+                dirty = true
+            }
+            if (forceClearForVideoMode && presetNow == "amoled_eco") {
+                ed.putString(KEY_STYLE_PRESET, DEFAULT_STYLE_PRESET)
+                ed.putFloat(KEY_STAGE_RING_DIM, DEFAULT_STAGE_RING_DIM)
+                dirty = true
+            }
+            if (dirty) ed.apply()
+        }
     }
 
     fun getSelectedCharacterId(context: Context): String {

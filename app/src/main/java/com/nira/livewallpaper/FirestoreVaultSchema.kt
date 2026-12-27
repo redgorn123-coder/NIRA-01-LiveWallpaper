@@ -166,7 +166,8 @@ data class Modular10SlotsConfig(
             WallpaperPrefs.KEY_DEPTH_CLOCK_24H,
             WallpaperPrefs.KEY_DEPTH_CLOCK_SHOW_DATE,
             WallpaperPrefs.KEY_TRIGGER_ONLY_VIDEO_ENABLED,
-            WallpaperPrefs.KEY_HAPTIC_FEEDBACK_ENABLED
+            WallpaperPrefs.KEY_HAPTIC_FEEDBACK_ENABLED,
+            WallpaperPrefs.KEY_V374_BRIGHTNESS_PARITY_MIGRATED
         )
 
         val READ_ONLY_COLLECTIONS: Set<String> = setOf(

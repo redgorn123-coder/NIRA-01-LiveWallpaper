@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
+import android.graphics.PixelFormat
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
@@ -41,6 +42,7 @@ class NiraWallpaperService : WallpaperService() {
         private const val SHORT_TAP_MAX_MS = 280L
         private const val TAP_DEBOUNCE_MS = 120L
         private const val UNLOCK_GREETING_COOLDOWN_MS = 180_000L
+        private const val POST_UNLOCK_KEYGUARD_RECHECK_MS = 350L
     }
 
     private enum class ActiveEnginePath {
@@ -71,6 +73,14 @@ class NiraWallpaperService : WallpaperService() {
         @Volatile private var pendingReloadOnVisible = false
         private var receiversRegistered = false
         private var engineVisible = false
+        private var lastKnownKeyguardLocked = false
+
+        private val postUnlockKeyguardRecheckRunnable = Runnable {
+            if (!engineAlive || !engineVisible) return@Runnable
+            val lockedStill = DualSceneController.isDeviceLockedNow(applicationContext)
+            lastKnownKeyguardLocked = lockedStill
+            stageRenderer?.setKeyguardLockedLive(lockedStill)
+        }
 
         private val leaseReclaimRunnable = Runnable {
             if (!engineAlive || !engineVisible) return@Runnable
@@ -144,6 +154,8 @@ class NiraWallpaperService : WallpaperService() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 if (intent?.action != Intent.ACTION_USER_PRESENT) return
                 // V3.4.0 Dual-Scene 1-Frame EGL Hot-Swap: Lock Scene -> Home Scene immediately on unlock!
+                mainHandler.removeCallbacks(postUnlockKeyguardRecheckRunnable)
+                lastKnownKeyguardLocked = false
                 if (activePath == ActiveEnginePath.GL_STAGE_OR_HYBRID) {
                     stageRenderer?.setKeyguardLockedLive(false)
                     // Queue 9B-1 Trigger-Only Living Video: play 1 smooth cycle on unlock
@@ -220,6 +232,10 @@ class NiraWallpaperService : WallpaperService() {
 
         override fun onCreate(surfaceHolder: SurfaceHolder?) {
             super.onCreate(surfaceHolder)
+            try {
+                surfaceHolder?.setFormat(PixelFormat.OPAQUE)
+            } catch (_: Throwable) {
+            }
             WallpaperPrefs.migrateV311DefaultsIfNeeded(applicationContext)
             // V3.5.3 Process-Scoped Cold-Boot Rescue Gate (Tier C only; Tier A & B untouched; skips warm in-process Engine/Picker creation)
             ProcessBootRescueGate.evaluateColdBootOnly(
@@ -263,11 +279,18 @@ class NiraWallpaperService : WallpaperService() {
 
         override fun onSurfaceCreated(holder: SurfaceHolder) {
             super.onSurfaceCreated(holder)
+            try {
+                holder.setFormat(PixelFormat.OPAQUE)
+            } catch (_: Throwable) {
+            }
             currentSurfaceHolder = holder
             val frame = holder.surfaceFrame
             surfW = if (frame.width() > 0) frame.width() else resources.displayMetrics.widthPixels
             surfH = if (frame.height() > 0) frame.height() else resources.displayMetrics.heightPixels
             videoFallbackTriggered = false
+            val lockedNow = DualSceneController.isDeviceLockedNow(applicationContext)
+            lastKnownKeyguardLocked = lockedNow
+            stageRenderer?.setKeyguardLockedLive(lockedNow)
             readInitialStickyBattery()
             pollBatteryPropertyCapacity()
             reconcileEnginePath(forceRestart = true)
@@ -291,11 +314,16 @@ class NiraWallpaperService : WallpaperService() {
             engineVisible = visible
             if (visible) {
                 mainHandler.removeCallbacks(leaseReclaimRunnable)
+                mainHandler.removeCallbacks(postUnlockKeyguardRecheckRunnable)
                 UiBreadcrumbTracker.record(UiBreadcrumbTracker.UiAction.ENGINE_VISIBLE)
                 val maxHz = LtpoFrameRateController.detectMaxSupportedRefreshRateHz(applicationContext)
                 stageRenderer?.setDisplayMaxRefreshRate(maxHz)
                 val lockedNow = DualSceneController.isDeviceLockedNow(applicationContext)
+                lastKnownKeyguardLocked = lockedNow
                 stageRenderer?.setKeyguardLockedLive(lockedNow)
+                if (!isPreview && lockedNow) {
+                    mainHandler.postDelayed(postUnlockKeyguardRecheckRunnable, POST_UNLOCK_KEYGUARD_RECHECK_MS)
+                }
                 MediaCodecLeaseGuard.tryRecoverMemoryPressureIfHealthy(applicationContext, forceNow = false)
                 readInitialStickyBattery()
                 pollBatteryPropertyCapacity()
@@ -324,6 +352,7 @@ class NiraWallpaperService : WallpaperService() {
             } else {
                 // Strict Zero-CPU / Zero-FPS / Zero-Sensor / Zero-AudioCallback cutoff on screen off + Piggyback Auto-Clean!
                 mainHandler.removeCallbacks(leaseReclaimRunnable)
+                mainHandler.removeCallbacks(postUnlockKeyguardRecheckRunnable)
                 UiBreadcrumbTracker.record(UiBreadcrumbTracker.UiAction.ENGINE_HIDDEN)
                 audioDeviceTrigger?.stop()
                 gyroController?.stop()
@@ -346,6 +375,11 @@ class NiraWallpaperService : WallpaperService() {
             yPixelOffset: Int
         ) {
             super.onOffsetsChanged(xOffset, yOffset, xOffsetStep, yOffsetStep, xPixelOffset, yPixelOffset)
+            if (!isPreview && lastKnownKeyguardLocked && !DualSceneController.isDeviceLockedNow(applicationContext)) {
+                lastKnownKeyguardLocked = false
+                mainHandler.removeCallbacks(postUnlockKeyguardRecheckRunnable)
+                stageRenderer?.setKeyguardLockedLive(false)
+            }
             if (activePath == ActiveEnginePath.GL_STAGE_OR_HYBRID && !isVideoFastPassthroughDesired()) {
                 stageRenderer?.onWallpaperOffset(xOffset)
             }
@@ -354,6 +388,15 @@ class NiraWallpaperService : WallpaperService() {
         override fun onTouchEvent(event: MotionEvent?) {
             super.onTouchEvent(event)
             if (event == null || !engineVisible || activePath != ActiveEnginePath.GL_STAGE_OR_HYBRID) return
+            if (event.actionMasked == MotionEvent.ACTION_DOWN &&
+                !isPreview &&
+                lastKnownKeyguardLocked &&
+                !DualSceneController.isDeviceLockedNow(applicationContext)
+            ) {
+                lastKnownKeyguardLocked = false
+                mainHandler.removeCallbacks(postUnlockKeyguardRecheckRunnable)
+                stageRenderer?.setKeyguardLockedLive(false)
+            }
             if (isVideoFastPassthroughDesired()) return
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -449,6 +492,7 @@ class NiraWallpaperService : WallpaperService() {
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
             super.onSurfaceDestroyed(holder)
             engineVisible = false
+            mainHandler.removeCallbacks(postUnlockKeyguardRecheckRunnable)
             currentSurfaceHolder = null
             stopChargingPoller()
             audioDeviceTrigger?.stop()
@@ -460,6 +504,7 @@ class NiraWallpaperService : WallpaperService() {
         override fun onDestroy() {
             engineAlive = false
             engineVisible = false
+            mainHandler.removeCallbacks(postUnlockKeyguardRecheckRunnable)
             MediaCodecLeaseGuard.unregisterOnLeaseReleasedListener(leaseReleasedListener)
             currentSurfaceHolder = null
             stopChargingPoller()
@@ -684,7 +729,7 @@ class NiraWallpaperService : WallpaperService() {
             try { MusicControlBridge.bindAllCyberDeckMusicControls(applicationContext) } catch (_: Throwable) {}
         }
 
-        /** Material You System Color Integration (API 27+ + HINT_SUPPORTS_DARK_THEME on API 31+). */
+        /** Material You System Color Integration (API 27+ + gated HINT_SUPPORTS_DARK_THEME on API 31+). */
         override fun onComputeColors(): WallpaperColors? {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) return null
             val (primaryArgb, secondaryArgb) = SmartDockStateManager.resolveEffectiveColors(
@@ -692,16 +737,19 @@ class NiraWallpaperService : WallpaperService() {
                 batteryPercent,
                 batteryCharging
             )
-            val tertiaryArgb = 0xFF060D1A.toInt()
+            val nightActive = NightModeScheduler.evaluateNightState(applicationContext).isNightActive
+            val darkWallpaperActive = nightActive || WallpaperPrefs.isAmoledDimEnabled(applicationContext)
+            val tertiaryArgb = if (darkWallpaperActive) 0xFF060D1A.toInt() else secondaryArgb
             val primaryColor = Color.valueOf(primaryArgb)
             val secondaryColor = Color.valueOf(secondaryArgb)
             val tertiaryColor = Color.valueOf(tertiaryArgb)
             return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val colorHints = if (darkWallpaperActive) WallpaperColors.HINT_SUPPORTS_DARK_THEME else 0
                 WallpaperColors(
                     primaryColor,
                     secondaryColor,
                     tertiaryColor,
-                    WallpaperColors.HINT_SUPPORTS_DARK_THEME
+                    colorHints
                 )
             } else {
                 WallpaperColors(primaryColor, secondaryColor, tertiaryColor)

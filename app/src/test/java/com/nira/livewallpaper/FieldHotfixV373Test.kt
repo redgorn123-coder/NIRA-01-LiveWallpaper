@@ -422,16 +422,30 @@ class FieldHotfixV373Test {
             assertFalse("NiraWallpaperService must remain 100% offline (found $forbidden)", serviceSrc.contains(forbidden))
         }
 
-        // 4. Version Alignment: V3.7.3 / VC 39 + Bundled V3.7.3 (migrating Bundled V3.7.2)
+        // 4. Version Alignment (forward-compatible >= V3.7.3 / VC 39, migrating Bundled V3.7.2)
         val gradleSrc = resolveAppFile("build.gradle.kts").readText(Charsets.UTF_8)
-        assertTrue("app/build.gradle.kts must set versionCode = 39", gradleSrc.contains("versionCode = 39"))
-        assertTrue("app/build.gradle.kts must set versionName = \"3.7.3\"", gradleSrc.contains("versionName = \"3.7.3\""))
+        val vcMatch = Regex("""versionCode\s*=\s*(\d+)""").find(gradleSrc)
+        val vcVal = vcMatch?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        assertTrue("app/build.gradle.kts versionCode must be >= 39 (got $vcVal)", vcVal >= 39)
+        val vnMatch = Regex("versionName\\s*=\\s*\"(\\d+)\\.(\\d+)\\.(\\d+)\"").find(gradleSrc)
+        assertNotNull("app/build.gradle.kts must declare semantic versionName", vnMatch)
+        val vMajor = vnMatch!!.groupValues[1].toInt()
+        val vMinor = vnMatch.groupValues[2].toInt()
+        val vPatch = vnMatch.groupValues[3].toInt()
+        val semVerAtLeast373 = (vMajor > 3) || (vMajor == 3 && vMinor > 7) || (vMajor == 3 && vMinor == 7 && vPatch >= 3)
+        assertTrue("app/build.gradle.kts versionName must be >= 3.7.3 (got $vMajor.$vMinor.$vPatch)", semVerAtLeast373)
 
         val mainActSrc = resolveAppFile("src/main/java/com/nira/livewallpaper/MainActivity.kt").readText(Charsets.UTF_8)
-        assertTrue("MainActivity must set APP_VERSION_DISPLAY = \"V3.7.3 (VC 39)\"", mainActSrc.contains("APP_VERSION_DISPLAY = \"V3.7.3 (VC 39)\""))
+        assertTrue(
+            "MainActivity APP_VERSION_DISPLAY must match build.gradle.kts V$vMajor.$vMinor.$vPatch (VC $vcVal)",
+            mainActSrc.contains("APP_VERSION_DISPLAY = \"V$vMajor.$vMinor.$vPatch (VC $vcVal)\"")
+        )
 
         val prefsSrc = resolveAppFile("src/main/java/com/nira/livewallpaper/WallpaperPrefs.kt").readText(Charsets.UTF_8)
-        assertTrue("WallpaperPrefs must set DEFAULT_PATCH_VERSION = \"Bundled V3.7.3\"", prefsSrc.contains("DEFAULT_PATCH_VERSION = \"Bundled V3.7.3\""))
+        assertTrue(
+            "WallpaperPrefs DEFAULT_PATCH_VERSION must match Bundled V$vMajor.$vMinor.$vPatch",
+            prefsSrc.contains("DEFAULT_PATCH_VERSION = \"Bundled V$vMajor.$vMinor.$vPatch\"")
+        )
         assertTrue("WallpaperPrefs must migrate Bundled V3.7.2", prefsSrc.contains("\"Bundled V3.7.2\""))
 
         // 5. Mandatory EOF_VERIFIED footers & 0 unfinished markers across all touched Kotlin files
