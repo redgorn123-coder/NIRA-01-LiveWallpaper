@@ -144,6 +144,129 @@ class ModularStageRenderer(
             if (safe <= 0) return 0
             return (safe / 5).coerceIn(1, 3)
         }
+
+        // V3.7.4 Home Screen Brightness Parity Single-Source-of-Truth (Zero-GC render path + Pure-JVM testable)
+        private const val PARITY_IDX_STAGE_DIM = 0
+        private const val PARITY_IDX_NIGHT_DIM = 1
+        private const val PARITY_IDX_VIDEO_DIM = 2
+        private const val PARITY_IDX_AMOLED_DIM = 3
+        private const val PARITY_IDX_HOME_DIM = 4
+        private const val PARITY_IDX_SCRIM = 5
+        private const val PARITY_IDX_GRADE_INDEX = 6
+        private const val KEYGUARD_STALE_RECHECK_INTERVAL_MS = 400L
+
+        data class StageBrightnessParityParams(
+            val effectiveStageDim: Float,
+            val effectiveNightDim: Float,
+            val effectiveVideoDim: Float,
+            val effectiveAmoledDim: Float,
+            val effectiveHomeDimAlpha: Float,
+            val effectiveReadabilityScrim: Float,
+            val effectiveColorGradeIndex: Int
+        )
+
+        fun resolveStageBrightnessParityInto(
+            isPreviewMode: Boolean,
+            isVideoSurface: Boolean,
+            pedestalFxEnabled: Boolean,
+            stageRingDim: Float,
+            amoledDimEnabled: Boolean,
+            isNightActive: Boolean,
+            nightDimFactor: Float,
+            dualSceneLockActive: Boolean,
+            dualSceneExtraStageDim: Float,
+            dualSceneForceAmoled: Boolean,
+            homeDimOverlayAlpha: Float,
+            readabilityScrimAlpha: Float,
+            colorGradeIndex: Int,
+            outBuf: FloatArray
+        ) {
+            val safeStageDim = if (pedestalFxEnabled && stageRingDim.isFinite()) {
+                stageRingDim.coerceIn(0.0f, 1.0f)
+            } else {
+                0.0f
+            }
+            val safeNightDim = if (isNightActive && nightDimFactor.isFinite()) {
+                nightDimFactor.coerceIn(0.0f, 0.85f)
+            } else {
+                0.0f
+            }
+            val safeLockExtraDim = if (!isPreviewMode && dualSceneLockActive && dualSceneExtraStageDim.isFinite()) {
+                dualSceneExtraStageDim.coerceIn(0.0f, 0.85f)
+            } else {
+                0.0f
+            }
+            val effStageNightDim = max(safeNightDim, safeLockExtraDim).coerceIn(0.0f, 0.85f)
+            val effVideoDim = resolveEffectiveVideoNightDim(safeNightDim, safeLockExtraDim)
+            val lockForceAmoled = !isPreviewMode && dualSceneLockActive && dualSceneForceAmoled
+            val effAmoled = if (isVideoSurface) {
+                if (amoledDimEnabled || lockForceAmoled) 1.0f else 0.0f
+            } else {
+                if (amoledDimEnabled || isNightActive || lockForceAmoled) 1.0f else 0.0f
+            }
+            val effHomeDim = if (isPreviewMode || isVideoSurface || !homeDimOverlayAlpha.isFinite()) {
+                0.0f
+            } else {
+                homeDimOverlayAlpha.coerceIn(0.0f, 0.85f)
+            }
+            val effScrim = if (readabilityScrimAlpha.isFinite()) {
+                readabilityScrimAlpha.coerceIn(0.0f, 0.40f)
+            } else {
+                0.0f
+            }
+            val effGrade = colorGradeIndex.coerceIn(0, 4).toFloat()
+
+            outBuf[PARITY_IDX_STAGE_DIM] = safeStageDim
+            outBuf[PARITY_IDX_NIGHT_DIM] = if (isVideoSurface) effVideoDim else effStageNightDim
+            outBuf[PARITY_IDX_VIDEO_DIM] = effVideoDim
+            outBuf[PARITY_IDX_AMOLED_DIM] = effAmoled
+            outBuf[PARITY_IDX_HOME_DIM] = effHomeDim
+            outBuf[PARITY_IDX_SCRIM] = effScrim
+            outBuf[PARITY_IDX_GRADE_INDEX] = effGrade
+        }
+
+        fun resolveStageBrightnessParity(
+            isPreviewMode: Boolean,
+            isVideoSurface: Boolean,
+            pedestalFxEnabled: Boolean,
+            stageRingDim: Float,
+            amoledDimEnabled: Boolean,
+            isNightActive: Boolean,
+            nightDimFactor: Float,
+            dualSceneLockActive: Boolean,
+            dualSceneExtraStageDim: Float,
+            dualSceneForceAmoled: Boolean,
+            homeDimOverlayAlpha: Float,
+            readabilityScrimAlpha: Float,
+            colorGradeIndex: Int
+        ): StageBrightnessParityParams {
+            val buf = FloatArray(7)
+            resolveStageBrightnessParityInto(
+                isPreviewMode = isPreviewMode,
+                isVideoSurface = isVideoSurface,
+                pedestalFxEnabled = pedestalFxEnabled,
+                stageRingDim = stageRingDim,
+                amoledDimEnabled = amoledDimEnabled,
+                isNightActive = isNightActive,
+                nightDimFactor = nightDimFactor,
+                dualSceneLockActive = dualSceneLockActive,
+                dualSceneExtraStageDim = dualSceneExtraStageDim,
+                dualSceneForceAmoled = dualSceneForceAmoled,
+                homeDimOverlayAlpha = homeDimOverlayAlpha,
+                readabilityScrimAlpha = readabilityScrimAlpha,
+                colorGradeIndex = colorGradeIndex,
+                outBuf = buf
+            )
+            return StageBrightnessParityParams(
+                effectiveStageDim = buf[PARITY_IDX_STAGE_DIM],
+                effectiveNightDim = buf[PARITY_IDX_NIGHT_DIM],
+                effectiveVideoDim = buf[PARITY_IDX_VIDEO_DIM],
+                effectiveAmoledDim = buf[PARITY_IDX_AMOLED_DIM],
+                effectiveHomeDimAlpha = buf[PARITY_IDX_HOME_DIM],
+                effectiveReadabilityScrim = buf[PARITY_IDX_SCRIM],
+                effectiveColorGradeIndex = buf[PARITY_IDX_GRADE_INDEX].roundToInt()
+            )
+        }
     }
 
     private val hybridOwnerTag: String = leaseOwnerTagOverride?.takeIf { it.isNotBlank() }
@@ -212,10 +335,12 @@ class ModularStageRenderer(
     private var activeWeatherSnapshot: WeatherSnapshot = WeatherSnapshot.defaultCalm()
     private var activeNightState: NightModeScheduler.NightEvalState = NightModeScheduler.evaluateNightState(context)
     private var lastNightEvalMs: Long = 0L
+    private var lastKeyguardCheckMs: Long = 0L
     @Volatile private var keyguardLockedLive: Boolean = false
     @Volatile private var engineRoleHint: String = DualSceneController.ROLE_AUTO
     private var activeDualScene: DualSceneController.DualSceneRenderParams =
         DualSceneController.resolveRenderParams(context, keyguardLocked = false)
+    private val brightnessParityBuf = FloatArray(7)
     private var stormFlashLevel: Float = 0.0f
     private var stormFlashCooldownSec: Float = 3.2f
     private var stormPrng: Int = 0x4F29C13D
@@ -1442,6 +1567,10 @@ class ModularStageRenderer(
         activeWeatherSnapshot = WeatherStateStore.getCachedSnapshot(context)
         activeNightState = NightModeScheduler.evaluateNightState(context)
         lastNightEvalMs = SystemClock.uptimeMillis()
+        if (!isPreviewMode && engineRoleHint != DualSceneController.ROLE_LOCK) {
+            keyguardLockedLive = DualSceneController.isDeviceLockedNow(context)
+            lastKeyguardCheckMs = lastNightEvalMs
+        }
         activeDualScene = DualSceneController.resolveRenderParams(context, keyguardLockedLive, engineRoleHint)
         val activeCharIdForAura = activeCustomMixer?.takeIf {
             it.subjectMode == StudioLayerMixerSpec.SUBJECT_CHARACTER_25D
@@ -2729,6 +2858,19 @@ class ModularStageRenderer(
             lastNightEvalMs = nowMs
             activeNightState = NightModeScheduler.evaluateNightState(context)
         }
+        // Self-heal mid-unlock keyguard dismissal races strictly while visible (0% screen-off wakeup, Zero-GC)
+        if (!isPreviewMode &&
+            keyguardLockedLive &&
+            engineRoleHint != DualSceneController.ROLE_LOCK &&
+            (nowMs - lastKeyguardCheckMs >= KEYGUARD_STALE_RECHECK_INTERVAL_MS)
+        ) {
+            lastKeyguardCheckMs = nowMs
+            val stillLocked = DualSceneController.isDeviceLockedNow(context)
+            if (!stillLocked) {
+                keyguardLockedLive = false
+                activeDualScene = DualSceneController.resolveRenderParams(context, false, engineRoleHint)
+            }
+        }
 
         if (fxSpecDirty) {
             recomputeActiveFxSpecOnGlThread()
@@ -3127,12 +3269,26 @@ class ModularStageRenderer(
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uSpeedScale"), params.speedScale)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uDensityScale"), params.densityScale)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uHomeBlurProgress"), homeBlurProgress)
-        val effNightDim = max(activeNightState.dimFactor, activeDualScene.extraStageDim)
-        val effAmoled = if (localAmoledDim || activeNightState.isNightActive || activeDualScene.forceAmoled) 1.0f else 0.0f
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uAmoledDim"), effAmoled)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uNightDim"), effNightDim)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uReadabilityScrim"), localReadabilityScrim)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uColorGradeMode"), localColorGradeIndex.toFloat())
+        resolveStageBrightnessParityInto(
+            isPreviewMode = isPreviewMode,
+            isVideoSurface = false,
+            pedestalFxEnabled = false,
+            stageRingDim = localStageRingDim,
+            amoledDimEnabled = localAmoledDim,
+            isNightActive = activeNightState.isNightActive,
+            nightDimFactor = activeNightState.dimFactor,
+            dualSceneLockActive = activeDualScene.isLockScreenActive,
+            dualSceneExtraStageDim = activeDualScene.extraStageDim,
+            dualSceneForceAmoled = activeDualScene.forceAmoled,
+            homeDimOverlayAlpha = activeThemeSet.homeScreen.dimOverlayAlpha,
+            readabilityScrimAlpha = localReadabilityScrim,
+            colorGradeIndex = localColorGradeIndex,
+            outBuf = brightnessParityBuf
+        )
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uAmoledDim"), brightnessParityBuf[PARITY_IDX_AMOLED_DIM])
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uNightDim"), brightnessParityBuf[PARITY_IDX_NIGHT_DIM])
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uReadabilityScrim"), brightnessParityBuf[PARITY_IDX_SCRIM])
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStudioProceduralBg, "uColorGradeMode"), brightnessParityBuf[PARITY_IDX_GRADE_INDEX])
         drawBoundQuad(progStudioProceduralBg)
     }
 
@@ -3142,7 +3298,12 @@ class ModularStageRenderer(
         val alphaScale = (1.0f - homeBlurProgress).coerceIn(0.0f, 1.0f)
         if (alphaScale <= 0.01f) return
         GLES20.glEnable(GLES20.GL_BLEND)
-        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+        GLES20.glBlendFuncSeparate(
+            GLES20.GL_SRC_ALPHA,
+            GLES20.GL_ONE_MINUS_SRC_ALPHA,
+            GLES20.GL_ONE,
+            GLES20.GL_ONE_MINUS_SRC_ALPHA
+        )
         GLES20.glUseProgram(progStudioCutout)
         GLES20.glUniform4f(GLES20.glGetUniformLocation(progStudioCutout, "uRect"), -1f, -1f, 1f, 1f)
         GLES20.glUniform2f(GLES20.glGetUniformLocation(progStudioCutout, "uStageUvScale"), frameStageUvScaleX, frameStageUvScaleY)
@@ -3184,11 +3345,25 @@ class ModularStageRenderer(
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uContactShadowAlpha"), activeCharacter.contactShadowAlpha)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uShowCharacter"), if (effectiveShowChar) 1.0f else 0.0f)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uPedestalFxEnabled"), if (pedestalFxEnabled) 1.0f else 0.0f)
-        val effNightDim = resolveEffectiveVideoNightDim(activeNightState.dimFactor, activeDualScene.extraStageDim)
-        val effAmoled = if (localAmoledDim || activeDualScene.forceAmoled) 1.0f else 0.0f
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uStageRingDim"), if (pedestalFxEnabled) localStageRingDim else 0.0f)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uAmoledDim"), effAmoled)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uNightDim"), effNightDim)
+        resolveStageBrightnessParityInto(
+            isPreviewMode = isPreviewMode,
+            isVideoSurface = true,
+            pedestalFxEnabled = pedestalFxEnabled,
+            stageRingDim = localStageRingDim,
+            amoledDimEnabled = localAmoledDim,
+            isNightActive = activeNightState.isNightActive,
+            nightDimFactor = activeNightState.dimFactor,
+            dualSceneLockActive = activeDualScene.isLockScreenActive,
+            dualSceneExtraStageDim = activeDualScene.extraStageDim,
+            dualSceneForceAmoled = activeDualScene.forceAmoled,
+            homeDimOverlayAlpha = 0.0f,
+            readabilityScrimAlpha = localReadabilityScrim,
+            colorGradeIndex = localColorGradeIndex,
+            outBuf = brightnessParityBuf
+        )
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uStageRingDim"), brightnessParityBuf[PARITY_IDX_STAGE_DIM])
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uAmoledDim"), brightnessParityBuf[PARITY_IDX_AMOLED_DIM])
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uNightDim"), brightnessParityBuf[PARITY_IDX_VIDEO_DIM])
         val videoFilter = StudioProceduralGlslGenerator.findFilter(activeCustomMixer?.proceduralFilterId)
         val fR = ((videoFilter.tintRgb24 ushr 16) and 0xFF) / 255f
         val fG = ((videoFilter.tintRgb24 ushr 8) and 0xFF) / 255f
@@ -3196,8 +3371,8 @@ class ModularStageRenderer(
         GLES20.glUniform3f(GLES20.glGetUniformLocation(progStageVideoOes, "uFilterTint"), fR, fG, fB)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uFilterStrength"), if (isCustomStudioVideoActive()) videoFilter.strength else 0.0f)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uLoopSeamFade"), 0.0f)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uReadabilityScrim"), localReadabilityScrim)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uColorGradeMode"), localColorGradeIndex.toFloat())
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uReadabilityScrim"), brightnessParityBuf[PARITY_IDX_SCRIM])
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uColorGradeMode"), brightnessParityBuf[PARITY_IDX_GRADE_INDEX])
 
         // Strictly isolated on GL_TEXTURE7 (Units 0..6 unbound before OES draw -> <= 8 total units)
         for (unitIdx in 0 until VIDEO_OES_TEX_UNIT_INDEX) {
@@ -3237,25 +3412,31 @@ class ModularStageRenderer(
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uShowCharacter"), if (effectiveShowChar) 1.0f else 0.0f)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uPedestalFxEnabled"), if (pedestalFxEnabled) 1.0f else 0.0f)
         val isVideoPosterMode = (localThemeMode == WallpaperPrefs.THEME_USER_VIDEO) || isCustomStudioVideoActive()
-        val effNightDim = if (isVideoPosterMode) {
-            resolveEffectiveVideoNightDim(activeNightState.dimFactor, activeDualScene.extraStageDim)
-        } else {
-            max(activeNightState.dimFactor, activeDualScene.extraStageDim)
-        }
-        val effAmoled = if (isVideoPosterMode) {
-            if (localAmoledDim || activeDualScene.forceAmoled) 1.0f else 0.0f
-        } else {
-            if (localAmoledDim || activeNightState.isNightActive || activeDualScene.forceAmoled) 1.0f else 0.0f
-        }
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uStageRingDim"), if (pedestalFxEnabled) localStageRingDim else 0.0f)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uAmoledDim"), effAmoled)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uNightDim"), effNightDim)
+        resolveStageBrightnessParityInto(
+            isPreviewMode = isPreviewMode,
+            isVideoSurface = isVideoPosterMode,
+            pedestalFxEnabled = pedestalFxEnabled,
+            stageRingDim = localStageRingDim,
+            amoledDimEnabled = localAmoledDim,
+            isNightActive = activeNightState.isNightActive,
+            nightDimFactor = activeNightState.dimFactor,
+            dualSceneLockActive = activeDualScene.isLockScreenActive,
+            dualSceneExtraStageDim = activeDualScene.extraStageDim,
+            dualSceneForceAmoled = activeDualScene.forceAmoled,
+            homeDimOverlayAlpha = activeThemeSet.homeScreen.dimOverlayAlpha,
+            readabilityScrimAlpha = localReadabilityScrim,
+            colorGradeIndex = localColorGradeIndex,
+            outBuf = brightnessParityBuf
+        )
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uStageRingDim"), brightnessParityBuf[PARITY_IDX_STAGE_DIM])
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uAmoledDim"), brightnessParityBuf[PARITY_IDX_AMOLED_DIM])
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uNightDim"), brightnessParityBuf[PARITY_IDX_NIGHT_DIM])
         val phase = motionBus.state.dayTimePhase
         val ambStrength = if (activeNightState.isNightActive) 0.08f else phase.tintStrength
         GLES20.glUniform3f(GLES20.glGetUniformLocation(progStage, "uAmbientTint"), phase.tintR, phase.tintG, phase.tintB)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uAmbientStrength"), if (pedestalFxEnabled) ambStrength else 0.0f)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uReadabilityScrim"), localReadabilityScrim)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uColorGradeMode"), localColorGradeIndex.toFloat())
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uReadabilityScrim"), brightnessParityBuf[PARITY_IDX_SCRIM])
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uColorGradeMode"), brightnessParityBuf[PARITY_IDX_GRADE_INDEX])
 
         val allowBlurForCurrentMode = if (isVideoPosterMode) {
             // Keep active video poster crisp during frame-0 handoff; only blur if Trigger-Only Video is settled!
@@ -3265,7 +3446,7 @@ class ModularStageRenderer(
         }
         val hasBlurTex = texStageBlurred != 0 && allowBlurForCurrentMode
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uHomeBlurProgress"), if (hasBlurTex) homeBlurProgress else 0.0f)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uHomeDimAlpha"), activeThemeSet.homeScreen.dimOverlayAlpha)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uHomeDimAlpha"), brightnessParityBuf[PARITY_IDX_HOME_DIM])
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texStage)
         GLES20.glUniform1i(GLES20.glGetUniformLocation(progStage, "uStageTex"), 0)
@@ -3366,7 +3547,7 @@ class ModularStageRenderer(
     ) {
         if (progCharacter == 0 || texChar == 0) return
         GLES20.glEnable(GLES20.GL_BLEND)
-        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+        GLES20.glBlendFuncSeparate(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA, GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
         GLES20.glUseProgram(progCharacter)
 
         val charAspect = charImgW.toFloat() / charImgH.toFloat()
@@ -3604,7 +3785,7 @@ class ModularStageRenderer(
 
         val effNightDim = max(activeNightState.dimFactor, activeDualScene.extraStageDim)
         GLES20.glEnable(GLES20.GL_BLEND)
-        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+        GLES20.glBlendFuncSeparate(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA, GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
         GLES20.glUseProgram(progWeatherFx)
 
         GLES20.glUniform4f(GLES20.glGetUniformLocation(progWeatherFx, "uRect"), -1f, -1f, 1f, 1f)
@@ -3649,7 +3830,7 @@ class ModularStageRenderer(
         }
 
         GLES20.glEnable(GLES20.GL_BLEND)
-        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+        GLES20.glBlendFuncSeparate(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA, GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
         GLES20.glUseProgram(progHud)
 
         val clockWidthNorm = (0.86f * localDepthClockScale).coerceIn(0.56f, 0.96f)
@@ -3706,7 +3887,7 @@ class ModularStageRenderer(
                 GLUtils.texSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, hr.bitmap)
             }
             GLES20.glEnable(GLES20.GL_BLEND)
-            GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+            GLES20.glBlendFuncSeparate(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA, GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
             GLES20.glUseProgram(progHud)
 
             val hudWidthNorm = (0.74f * cfg.holoScale).coerceIn(0.35f, 0.92f)
@@ -3746,7 +3927,7 @@ class ModularStageRenderer(
 
         if (progBar != 0) {
             GLES20.glEnable(GLES20.GL_BLEND)
-            GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+            GLES20.glBlendFuncSeparate(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA, GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
             GLES20.glUseProgram(progBar)
 
             val barH = cfg.energyBarHeight * 2f
