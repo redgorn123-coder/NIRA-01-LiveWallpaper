@@ -55,7 +55,7 @@
     <string name="toast_cannot_open_browser">ไม่สามารถเปิดเบราว์เซอร์ได้</string>
     <string name="toast_no_file_picker">ไม่พบตัวเลือกไฟล์ระบบบนอุปกรณ์นี้</string>
     <string name="toast_no_video_picker">ไม่พบตัวเลือกวิดีโอบนอุปกรณ์นี้</string>
-    <string name="toast_importing_video">กำลังนำเข้าวิดีโอลง nira_vault...</string>
+    <string name="toast_importing_video">กำลังนำเข้าวิดีโอลงคลังในเครื่อง...</string>
     <string name="toast_no_apps_found">ไม่พบรายชื่อแอปในเครื่อง</string>
     <string name="toast_synced_real_battery">ซิงก์กลับสู่แบตเตอรี่จริง (%1$d%%)</string>
     <string name="battery_status_charging">สถานะจริง: กำลังชาร์จ (5s Sync)</string>
@@ -64,9 +64,9 @@
     <string name="battery_source_real">ค่าแบตจริง</string>
 
     <!-- MainActivity Customize Sheet -->
-    <string name="sheet_title_advanced">🎛️ ปรับแต่งขั้นสูง (2.5D / Video / Schema V3)</string>
-    <string name="sheet_expand_86">ขยาย 86%%</string>
-    <string name="sheet_collapse_56">ย่อ 56%%</string>
+    <string name="sheet_title_advanced">🎛️ ปรับแต่งขั้นสูง (2.5D / วิดีโอ / ธีม)</string>
+    <string name="sheet_expand_86">ขยาย 86%</string>
+    <string name="sheet_collapse_56">ย่อ 56%</string>
     <string name="card_mixer_title">Layer Mixer &amp; วิดีโอจากเครื่อง (Direct Fast Path / Hybrid GL)</string>
     <string name="btn_import_video_saf">🎬 นำเข้าวิดีโอจากเครื่องฟรี (.mp4 / .webm ผ่าน SAF)</string>
     <string name="switch_show_character">แสดงชั้นตัวละคร + วงแสง (Layer 3 — ซ้อน 2.5D ทับพื้นหลัง/วิดีโอ)</string>
@@ -75,16 +75,16 @@
     <string name="video_status_empty">ยังไม่ได้นำเข้าวิดีโอส่วนตัว (นำเข้า .mp4 / .webm ฟรีสูงสุด 50 MB ผ่าน SAF)</string>
     <string name="card_color_drive_title">Battery Color Drive • Audio Pulse • แคตตาล็อกธีม V3</string>
     <string name="label_color_drive_mode">โหมดขับเคลื่อนสี (Charging Burst 3 วิอัตโนมัติเมื่อเสียบชาร์จ):</string>
-    <string name="color_drive_battery">🔋 ตาม %% แบต</string>
+    <string name="color_drive_battery">🔋 ตาม % แบต</string>
     <string name="color_drive_theme">🎨 ตามสีธีม</string>
     <string name="color_drive_weather">☁️ ตามอากาศ</string>
     <string name="switch_audio_pulse">Audio Device Pulse (ตรวจหูฟังเข้า/ออก 1.8 วิ • ไม่ขอสิทธิ์ Bluetooth)</string>
-    <string name="label_theme_catalog_v3">แคตตาล็อกธีม Schema V3 (Free Core / Curated Pack / NIRA Pass):</string>
+    <string name="label_theme_catalog_v3">แคตตาล็อกธีม (Free Core / ชุดคัดสรร / NIRA Pass):</string>
     <string name="toast_theme_pack_play_billing">แพ็กเกจ %1$s ปลดล็อกได้ผ่าน Play Billing ในแท็บโปรไฟล์</string>
-    <string name="toast_applied_schema_v3">ใช้ธีม Schema V3: %1$s</string>
+    <string name="toast_applied_schema_v3">ใช้ธีมเรียบร้อย: %1$s</string>
     <string name="card_skins_title">สกิน NIRA 01 (3 ชุดมาตรฐาน) &amp; ชุดแต่งสำเร็จรูป</string>
     <string name="preset_amoled_eco_title">AMOLED ประหยัดไฟ</string>
-    <string name="preset_amoled_eco_sub">AMOLED Dim 88%% • 30fps</string>
+    <string name="preset_amoled_eco_sub">AMOLED Dim 88% • 30fps</string>
     <string name="label_gyro_strength">ความแรงมิติ Gyroscope: %1$d%% (ตั้งต้น 75%%)</string>
     <string name="switch_unlock_greeting">ทักทายตอนปลดล็อกจอ (คูลดาวน์ 3 นาที)</string>
     <string name="switch_home_parallax">พารัลแลกซ์การปัดหน้าโฮม (Home Offset)</string>
@@ -92,10 +92,10 @@
     <string name="label_ltpo_fps_120">โหมดเฟรมเรต LTPO (จอบนเครื่องรองรับสูงสุด %1$dHz • คุมความร้อนอัตโนมัติ):</string>
     <string name="label_ltpo_fps_standard">โหมดเฟรมเรต (จอบนเครื่องสูงสุด %1$dHz — ซ่อนตัวเลือก 120fps อัตโนมัติ):</string>
     <string name="card_battery_sim_title">จำลองแบต &amp; ทดสอบเอฟเฟกต์สด</string>
-    <string name="sim_batt_15">15%% แดง</string>
-    <string name="sim_batt_45">45%% ทอง</string>
-    <string name="sim_batt_72">72%% เขียว</string>
-    <string name="sim_batt_100">100%% ฟ้า</string>
+    <string name="sim_batt_15">15% แดง</string>
+    <string name="sim_batt_45">45% ทอง</string>
+    <string name="sim_batt_72">72% เขียว</string>
+    <string name="sim_batt_100">100% ฟ้า</string>
     <string name="btn_test_unlock_greeting">👋 ทดสอบทักทายปลดล็อกจอ (Unlock Greeting)</string>
     <string name="toast_test_greeting">แสดงท่าทักทายสด: %1$s</string>
     <string name="switch_sim_charging">จำลองเสียบ/ถอดชาร์จ (3.0s Cyan Burst)</string>
@@ -106,7 +106,7 @@
 
     <!-- MainActivity Widgets / Smart Dock Legacy & Dialogs -->
     <string name="widgets_header_title">🧩 Smart Dock Widgets (3 ทรง • วาง 1 แตะ ไร้ลายน้ำ)</string>
-    <string name="widgets_header_subtitle">วาดขอบแสงและเกจแบตด้วย Canvas -&gt; Bitmap แบบ Event-Driven (0%% polling loop) ซิงก์สีเดียวกับวอลเปเปอร์และ Material You</string>
+    <string name="widgets_header_subtitle">วิดเจ็ต Smart Dock ประหยัดแบต ซิงก์สีเดียวกับวอลเปเปอร์และ Material You อัตโนมัติ</string>
     <string name="widgets_cfg_card_title">ตั้งค่า Smart Dock (ความโปร่งใส • แอปโปรด • NIRA AI Bridge)</string>
     <string name="widgets_dock_opacity_label">ความโปร่งใสกระจก Dock: %1$d%%</string>
     <string name="widgets_btn_pick_favorites">📱 เลือกแอปโปรดใน Dock (สูงสุด 6)</string>
@@ -153,10 +153,10 @@
     <string name="delete_step2_msg">ยืนยันลบบัญชี %1$s ออกจาก Firebase Authentication และ Cloud Firestore อย่างถาวรหรือไม่? ไม่สามารถกู้คืนได้</string>
     <string name="delete_step2_confirm">ยืนยันลบบัญชีถาวร</string>
     <string name="toast_account_deleted">ลบบัญชีและข้อมูลทั้งหมดเรียบร้อยแล้ว — สลับกลับสู่ Guest Mode</string>
-    <string name="card_autoclean_title">Smart Auto-Clean (Piggyback • ไม่ปลุก CPU ตอนจอดับ)</string>
+    <string name="card_autoclean_title">Smart Auto-Clean (ไม่ปลุก CPU ตอนจอดับ)</string>
     <string name="switch_autoclean_enable">เปิดล้างแคชอัตโนมัติ (Piggyback ตอนปิดจอ/ออกแอป)</string>
     <string name="label_autoclean_tier1">ชั้นที่ 1 — รอบล้างแคชชั่วคราว (Temp Cache):</string>
-    <string name="label_autoclean_tier2">ชั้นที่ 2 — เพดานคลัง nira_vault (LRU Eviction • ล็อกธีมที่ใช้อยู่ 100%%):</string>
+    <string name="label_autoclean_tier2">ชั้นที่ 2 — เพดานคลังในเครื่อง (LRU Eviction • ล็อกธีมที่ใช้อยู่ 100%):</string>
     <string name="autoclean_interval_off">พักจอ</string>
     <string name="autoclean_interval_10m">10น.</string>
     <string name="autoclean_interval_15m">15น.</string>
@@ -216,15 +216,15 @@
     <string name="weather_intensity_subtle">เบา</string>
     <string name="weather_intensity_vivid">ชัด</string>
     <string name="weather_switch_storm_flash">แสงฟ้าแลบพายุขอบบน (stormFlashEnabled — นุ่มนวลไม่แสบตา)</string>
-    <string name="weather_label_sim_presets">จำลองสภาพอากาศสด 1 แตะ (5 โหมด • EGL Hot-Swap):</string>
+    <string name="weather_label_sim_presets">จำลองสภาพอากาศสด 1 แตะ (5 โหมด):</string>
     <string name="weather_sim_sun">☀️ แดดจ้า</string>
     <string name="weather_sim_rain">🌧️ ฝนตก</string>
     <string name="weather_sim_storm">⛈️ พายุ</string>
     <string name="weather_sim_pm25">🌫️ PM2.5 สูง (95)</string>
     <string name="weather_sim_off">✨ ปกติ / ปิดจำลอง</string>
     <string name="night_card_title">🌙 Auto Day/Night AMOLED &amp; Quick Settings Tile</string>
-    <string name="night_switch_auto">🌙 โหมดกลางคืน AMOLED อัตโนมัติ (Event-Driven • 0%% Wakeup)</string>
-    <string name="night_label_schedule">ช่วงเวลากลางคืน (ดึงฉากดำสนิท #000000 + ออร่า -40%% + FPS &lt;= 30):</string>
+    <string name="night_switch_auto">🌙 โหมดกลางคืน AMOLED อัตโนมัติ (ประหยัดแบต)</string>
+    <string name="night_label_schedule">ช่วงเวลากลางคืน (ลดแสงถนอมจอ AMOLED + ออร่า -40% + FPS &lt;= 30):</string>
     <string name="night_btn_override_on">☀️ ปิดโหมดกลางคืนทันที (Manual Override: ON)</string>
     <string name="night_btn_override_off">🌙 สลับโหมดกลางคืน AMOLED ทันที (Manual Override)</string>
     <string name="night_toast_override_on">เปิดโหมดกลางคืน AMOLED ทันที (Manual Override)</string>
@@ -235,9 +235,9 @@
     <string name="qs_mode_eco">🍃 Eco 20fps</string>
     <string name="qs_toast_set">ตั้งปุ่ม Quick Settings Tile: %1$s</string>
     <string name="dual_card_title">🔒 Lock vs Home Dual-Scene (Android 16+ &amp; API 26–35 Fallback)</string>
-    <string name="dual_switch_enable">🔒 แยกฉากหน้าจอล็อก / หน้าโฮม (Dual-Scene EGL Hot-Swap)</string>
+    <string name="dual_switch_enable">🔒 แยกฉากหน้าจอล็อก / หน้าโฮม (สลับทันที)</string>
     <string name="dual_label_preset">เลือกพรีเซตเฉพาะหน้าจอล็อก (Lock Scene Preset):</string>
-    <string name="dual_btn_static_lock">🖼️ ตั้งภาพนิ่งหน้าจอล็อก 1 แตะ (Static Lock • ประหยัดไฟ 0%%)</string>
+    <string name="dual_btn_static_lock">🖼️ ตั้งภาพนิ่งหน้าจอล็อก 1 แตะ (ประหยัดไฟ 0%)</string>
     <string name="dual_btn_static_lock_working">⏳ กำลังสร้างและตั้งภาพนิ่งหน้าจอล็อก (FLAG_LOCK)...</string>
 
     <!-- ApplyHubUiBinder (Unlocked) -->
@@ -270,7 +270,7 @@
     <string name="bbv2_cat_thermal_lag">เครื่องร้อน / กระตุก (NIRA-THM-04)</string>
     <string name="bbv2_cat_other">อื่นๆ</string>
     <string name="bbv2_intro">Dual-Blackbox V2 (Zero-PII &lt;= 16 KB): สรุป 3 ขั้นตอน (Before -&gt; Incident -&gt; After Heal) ไม่มีอีเมล ชื่อไฟล์สื่อ หรือข้อมูลส่วนตัว</string>
-    <string name="bbv2_quickfix_title">⚡ Tier 2 Quick Fix (แก้ด่วนด้วยตัวเอง — ข้อมูลบัญชี &amp; คลังสื่ออยู่ครบ 100%%):</string>
+    <string name="bbv2_quickfix_title">⚡ Tier 2 Quick Fix (แก้ด่วนด้วยตัวเอง — ข้อมูลบัญชี &amp; คลังสื่ออยู่ครบ 100%):</string>
     <string name="bbv2_btn_vivo_perm">🔓 เปิดสิทธิ์ทางลัดหน้าจอ &amp; พื้นหลัง (vivo OriginOS / FuntouchOS)</string>
     <string name="bbv2_btn_android_perm">🔓 เปิดสิทธิ์ทางลัดหน้าจอ &amp; แบตเตอรี่ (App Settings)</string>
     <string name="bbv2_btn_reset_tierc">🛡️ รีเซ็ตเฉพาะโหมดแสดงผล Tier C -&gt; 2.5D (ไม่ลบวิดีโอ/คลัง/บัญชี)</string>
@@ -301,7 +301,7 @@
     <string name="store_empty_search">ไม่พบชุดธีมที่ตรงกับคำค้นหา</string>
 
     <!-- ThemePreviewUiBinder -->
-    <string name="preview_lock_caption_default">Lock Scene: คมชัด 100%% • ตัวละคร 1.0x • Smart Fit Clock</string>
+    <string name="preview_lock_caption_default">Lock Scene: คมชัด 100% • ตัวละคร 1.0x • Smart Fit Clock</string>
     <string name="preview_home_caption_format">Home Scene: Pre-Blur %1$dpx (Dim 0%%) • ตัวละคร %2$sx • วิดเจ็ต &amp; ไอคอน</string>
     <string name="preview_lock_caption_format">Lock Scene: คมชัด 100%% • ตัวละคร 1.0x • โหมดนาฬิกา %1$s</string>
     <string name="preview_fx_title">ทดสอบเอฟเฟกต์สดก่อนใช้งาน (Live FX Preview Simulation)</string>
@@ -319,7 +319,7 @@
     <string name="widget_cfg_tab_dock">Smart Dock 3 ทรง</string>
     <string name="widget_cfg_tab_icons">ชุดไอคอนหน้าโฮม</string>
     <string name="widget_cfg_header_title">Smart Dock Widgets (3 ทรง • Cyber Glass Frost)</string>
-    <string name="widget_cfg_header_desc">อัปเดตแบบ Event-Driven (0%% polling loop) ขนาด Bitmap &lt; 650 KB รองรับกริด 4×6 และ 5×6 ไม่ตัดขอบ</string>
+    <string name="widget_cfg_header_desc">อัปเดตประหยัดแบต ขนาดภาพเบา (&lt; 650 KB) รองรับกริด 4×6 และ 5×6 ไม่ตัดขอบ</string>
     <string name="widget_cfg_style_title">ปรับสไตล์กระจก สีเส้นขอบ และปุ่มลัด</string>
     <string name="widget_cfg_label_glass">ระดับความทึบกระจก (สลับ AMOLED อัตโนมัติตอนกลางคืน):</string>
     <string name="widget_cfg_label_accent">สีเส้นขอบและวงแหวนแบต (Border &amp; Accent Sync):</string>
@@ -329,14 +329,14 @@
     <string name="widget_cfg_switch_pwa">แสดงปุ่มลัดเปิด NIRA AI (PWA) บน Cyber Command Deck 4×2</string>
     <string name="widget_cfg_fav_summary">แอปโปรดใน Dock (%1$d/6): %2$s</string>
     <string name="widget_glass_amoled">AMOLED ดำทึบ</string>
-    <string name="widget_glass_frost65">กระจกฝ้า 65%%</string>
-    <string name="widget_glass_clear30">บางใส 30%%</string>
+    <string name="widget_glass_frost65">กระจกฝ้า 65%</string>
+    <string name="widget_glass_clear30">บางใส 30%</string>
     <string name="widget_accent_theme">ตามธีม</string>
     <string name="widget_accent_battery">ตามแบต</string>
     <string name="widget_accent_weather">ตามอากาศ</string>
     <string name="widget_spec_halo_desc">แคปซูลกระจกฝ้าขอบเส้น 1dp + วงแหวนแบต &amp; อากาศ + 4 แอปโปรด</string>
     <string name="widget_spec_orbit_desc">กรอบ Squircle R=24dp + วงแหวน LED แบต + ไอคอนอากาศ + สลับโหมดด่วน</string>
-    <string name="widget_spec_deck_desc">กริด 2 คอลัมน์คมชัด (เส้นแบ่ง 12%%) + นาฬิกา/แบต/PM2.5 + 6 แอป + NIRA AI</string>
+    <string name="widget_spec_deck_desc">กริด 2 คอลัมน์คมชัด (เส้นแบ่ง 12%) + นาฬิกา/แบต/PM2.5 + 6 แอป + NIRA AI</string>
     <string name="widget_cfg_btn_pin">วางลงหน้าโฮม (1 แตะ • ไร้ลายน้ำ)</string>
     <string name="widget_cfg_btn_unlock">ปลดล็อกด้วย NIRA Pass</string>
     <string name="widget_cfg_toast_unlock">ปลดล็อกได้ผ่านร้านค้า NIRA Pass ในแท็บโปรไฟล์</string>
@@ -398,7 +398,7 @@
 
     <!-- V3.5.7 (VC 28) Queue 3B: 10-Theme Launch Catalog (60/40 Mass+Fanbase), Hybrid Billing & R2 Downloads -->
     <string name="theme_title_cyber_ai_set_01">NIRA 01 CyberLab</string>
-    <string name="theme_sub_cyber_ai_set_01">ชุดเรือธง 4-in-1 • Lock คมชัด + Home พรีเบลอ 16px (ไม่ดรอปแสง) • 2.5D NIRA 01</string>
+    <string name="theme_sub_cyber_ai_set_01">ชุดเรือธง 4-in-1 • Lock คมชัด + Home เบลอนุ่มนวล (ไม่ดรอปแสง) • 2.5D NIRA 01</string>
     <string name="theme_title_minimal_obsidian">Minimal Obsidian</string>
     <string name="theme_sub_minimal_obsidian">AMOLED ดำสนิท #000000 • วงแหวนบางประหยัดแบตเตอรี่สูงสุด</string>
     <string name="theme_title_liquid_glass_frost">Liquid Glass Frost</string>
@@ -406,7 +406,7 @@
     <string name="theme_title_obsidian_carbon_grid">Obsidian Carbon</string>
     <string name="theme_sub_obsidian_carbon_grid">คาร์บอนดำด้านสไตล์เรือธง • เส้นกริดไทเทเนียม + วิดเจ็ต AMOLED</string>
     <string name="theme_title_aurora_liquid_prism">Aurora Liquid Prism</string>
-    <string name="theme_sub_aurora_liquid_prism">แสงเหนือปริซึมเหลวโทนมรกต-คราม • กระจกใส 30%% และไอคอนวงกลม</string>
+    <string name="theme_sub_aurora_liquid_prism">แสงเหนือปริซึมเหลวโทนมรกต-คราม • กระจกใส 30% และไอคอนวงกลม</string>
     <string name="theme_title_cyber_matrix_pulse">Cyber Matrix Pulse</string>
     <string name="theme_sub_cyber_matrix_pulse">วงจรไซเบอร์มรกต-ฟ้า • ไอคอนหกเหลี่ยม Hex และพัลส์ชาร์จสด</string>
     <string name="theme_title_solar_eclipse_horizon">Solar Eclipse Minimal</string>
@@ -418,7 +418,7 @@
     <string name="theme_title_nira_crimson_protocol">NIRA Crimson Protocol</string>
     <string name="theme_sub_nira_crimson_protocol">NIRA 01 Overclock • โทนแดง-ทองไซเบอร์ + Depth Clock และไอคอน Hex</string>
 
-    <string name="store_launch_10_title">10 ชุดธีมเปิดตัว (60%% Mass • 40%% NIRA 2.5D)</string>
+    <string name="store_launch_10_title">10 ชุดธีมเปิดตัว (60% Mass • 40% NIRA 2.5D)</string>
     <string name="store_cat_mass">แมส</string>
     <string name="store_badge_mass">MASS PREMIUM</string>
     <string name="store_badge_fanbase">NIRA 2.5D</string>
@@ -428,7 +428,7 @@
 
     <string name="billing_hybrid_card_title">🛒 ร้านค้า Hybrid: ซื้อเดี่ยว • Studio Pass • Lifetime Pro</string>
     <string name="billing_tier_lifetime">👑 Lifetime Pro Active (ปลดล็อกครบทั้ง 10 ธีม &amp; Smart Dock 3 ทรงตลอดชีพ)</string>
-    <string name="billing_no_blackout_guarantee">🛡️ การันตีไร้จอดำ (No-Blackout): แม้ Subscription หมดอายุ วอลเปเปอร์จะไม่ดับดำและไม่ลบวิดีโอส่วนตัว — คง Free Core ใช้งานต่อได้ 100%%</string>
+    <string name="billing_no_blackout_guarantee">🛡️ การันตีไร้จอดำ (No-Blackout): แม้ Subscription หมดอายุ วอลเปเปอร์จะไม่ดับดำและไม่ลบวิดีโอส่วนตัว — คง Free Core ใช้งานต่อได้ 100%</string>
     <string name="billing_btn_verifier_cfg">⚙️ Verifier</string>
     <string name="billing_verifier_worker_ready">ระบบตรวจใบเสร็จ: Cloudflare Worker HTTPS (%1$s)</string>
     <string name="billing_verifier_fallback_option_a">ระบบตรวจใบเสร็จ: Option A / Sideload No-Op (ยังไม่ได้ตั้งค่า Worker URL)</string>
@@ -452,20 +452,20 @@
     <string name="billing_sku_pass_monthly_title">NIRA Studio Pass (รายเดือน)</string>
     <string name="billing_sku_pass_monthly_sub">ปลดล็อกครบทั้ง 10 ธีม + Smart Dock 3 ทรง</string>
     <string name="billing_sku_pass_yearly_title">NIRA Studio Pass (รายปี • คุ้มสุด)</string>
-    <string name="billing_sku_pass_yearly_sub">ประหยัดกว่า 40%%+ • ปลดล็อกครบทุกธีมและวิดเจ็ตทั้งหมด</string>
+    <string name="billing_sku_pass_yearly_sub">ประหยัดกว่า 40%+ • ปลดล็อกครบทุกธีมและวิดเจ็ตทั้งหมด</string>
     <string name="billing_sku_lifetime_title">NIRA Lifetime Pro</string>
     <string name="billing_sku_lifetime_sub">จ่ายครั้งเดียวตลอดชีพ • ปลดล็อกถาวรครบทั้ง 10 ธีม + Smart Dock</string>
 
     <string name="library_subtab_widgets">🧩 วิดเจ็ต &amp; ไอคอน</string>
     <string name="library_subtab_downloads">☁️ ดาวน์โหลด (R2)</string>
     <string name="downloads_header_title">☁️ ดาวน์โหลดแพ็กธีมตามต้องการ (Cloudflare R2 • $0 Egress)</string>
-    <string name="downloads_header_subtitle">ตรวจ SHA-256 ทุกไฟล์ • Atomic Swap ลง nira_vault • อนุญาตเฉพาะ .png/.webp/.json/.glsl • ไม่กระทบวิดีโอส่วนตัว</string>
+    <string name="downloads_header_subtitle">ชุดธีมที่ตรวจสอบความปลอดภัยแล้ว เก็บในเครื่องเท่านั้น • ไม่กระทบวิดีโอส่วนตัว</string>
     <string name="downloads_r2_card_title">แคตตาล็อก Cloudflare R2 &amp; พื้นที่แพ็กธีม</string>
     <string name="downloads_btn_refresh_catalog">🔄 อัปเดตรายการ R2</string>
     <string name="downloads_btn_config_r2">⚙️ ตั้งค่า R2 URL</string>
     <string name="downloads_r2_status_connected">แคตตาล็อก R2: %1$s | ติดตั้งแล้ว: %2$d แพ็ก (%3$s)</string>
     <string name="downloads_r2_status_offline">โหมดออฟไลน์พื้นฐาน (ตั้งค่า R2 URL เพิ่มเติมได้) | ติดตั้งแล้ว: %1$d แพ็ก (%2$s)</string>
-    <string name="downloads_pack_installed_meta">✓ ติดตั้งใน nira_vault แล้ว • %1$d ไฟล์ (%2$s) • v%3$s</string>
+    <string name="downloads_pack_installed_meta">✓ ติดตั้งในเครื่องแล้ว • %1$d ไฟล์ (%2$s) • v%3$s</string>
     <string name="downloads_pack_remote_meta">ขนาดแพ็กประมาณ ~%1$s • %2$s</string>
     <string name="downloads_state_ready_offline">พร้อมใช้งานแบบออฟไลน์แล้ว</string>
     <string name="downloads_state_locked">ปลดล็อกได้ในร้านค้า / Pass</string>
@@ -701,7 +701,7 @@
     <string name="q7_lib_btn_open_studio">เปิด Studio Hub</string>
     <string name="q7_lib_btn_preview_pack">พรีวิวและใช้งาน</string>
     <string name="q7_lib_local_video_card_title">วิดีโอในเครื่อง (SAF)</string>
-    <string name="q7_lib_local_video_ready_desc">เก็บปลอดภัยใน nira_vault/videos/user_local/ (ไม่ถูกลบเมื่อล้างแคช)</string>
+    <string name="q7_lib_local_video_ready_desc">เก็บไว้เป็นส่วนตัวในเครื่องนี้ (ไม่ถูกลบเมื่อล้างแคช)</string>
     <string name="q7_lib_local_video_none_desc">นำเข้าคลิป .mp4 หรือ .webm ผ่าน SAF — เก็บในเครื่อง 100%</string>
 
     <!-- Mini Companion Store & Vault Tab Binder (4 Quick Actions + Delete Lock) -->
@@ -823,7 +823,7 @@
     <string name="q7b_rank_badge_early_supporter">ผู้สนับสนุนรุ่นบุกเบิก</string>
     <string name="q7b_rank_tier_format">แรงก์ %1$s • %2$d คะแนน</string>
     <string name="q7b_rank_stats_format">ใช้งานสะสม: %1$d วัน (ต่อเนื่อง %2$d วัน) • ธีมที่สร้าง: %3$d • แตะคอมพาเนียน: %4$d</string>
-    <string name="q7b_rank_storage_note">คุ้มครองไว้ใน nira_vault/profile/ ไม่ถูกลบเมื่อล้างแคช</string>
+    <string name="q7b_rank_storage_note">เก็บปลอดภัยในเครื่องนี้ ไม่ถูกลบเมื่อล้างแคช</string>
     <string name="q7b_settings_storage_protect_note_v364">การล้างแคชจะเก็บรักษา custom_studio/, videos/user_local/, companions/ และ profile/ ไว้ 100%</string>
 
     <!-- V3.7.0 (VC 36) Queue 8: Cloudflare R2 Multi-Catalog & Online Security Phase 1/1C -->
@@ -925,5 +925,9 @@
     <string name="q9b1_trigger_video_switch">วิดีโอเล่นเฉพาะตอนปลดล็อก/ชาร์จ</string>
     <string name="q9b1_trigger_video_desc">เล่น 1 รอบตอนปลดล็อกหรือเสียบชาร์จ แล้วพักเป็นภาพนิ่งช่วยประหยัดแบต</string>
     <string name="q9b1_haptic_switch">แรงสั่นเบาๆ เมื่อแตะ</string>
+    <!-- V3.7.3 Pre-Beta Field Hotfix Localized Copy -->
+    <string name="toast_imported_local_video">นำเข้าวิดีโอจากเครื่องแล้ว (%1$s MB • %2$s • พร้อมพรีวิว)</string>
+    <string name="toast_import_local_video_failed">นำเข้าวิดีโอจากเครื่องไม่สำเร็จ: %1$s</string>
+    <string name="studio_preview_subtitle_format">%1$s • มิกซ์ %2$d/6 เลเยอร์ • เก็บในเครื่องเท่านั้น</string>
 </resources>
 <!-- EOF_VERIFIED: strings.xml -->

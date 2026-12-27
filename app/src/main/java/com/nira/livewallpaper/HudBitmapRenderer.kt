@@ -24,7 +24,8 @@ class HudBitmapRenderer {
         // Locked Real-Code Spec Parameters (Preserved 100% from V2.0.1)
         const val HOLO_FONT_STYLE = "tech_mono"
         const val HOLO_LAYOUT_MODE = "digits_compact_zone"
-        const val HUD_Y = 85.0f
+        // Safe default HUD_Y = 79.0f clears vivo/OEM Home page indicator dots & Picker bottom toast (V3.7.3)
+        const val HUD_Y = 79.0f
         const val HOLO_SCALE = 0.90f
         const val HOLO_OPACITY = 0.59f
         const val HOLO_SCANLINE = 0.56f

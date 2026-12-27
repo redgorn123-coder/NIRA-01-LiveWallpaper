@@ -469,26 +469,30 @@ object PatchManager {
             WallpaperPrefs.setLocalVideoPath(appCtx, relVideoPath, savedPosterRel)
             WallpaperPrefs.setLocalVideoMetadata(appCtx, videoMeta)
             // Only reload live Home wallpaper immediately if Home is ALREADY running User Video mode;
-            // otherwise keep Home untouched until user taps Apply!
+            // clear any stale custom_studio pointer so Preview, Picker, and Home play the same clip!
             if (WallpaperPrefs.getActiveThemeMode(appCtx) == WallpaperPrefs.THEME_USER_VIDEO) {
+                WallpaperPrefs.setActiveThemeId(appCtx, ThemeCatalog.THEME_USER_LOCAL_VIDEO)
+                WallpaperPrefs.clearActiveCustomStudioIfNonCustomTheme(appCtx, ThemeCatalog.THEME_USER_LOCAL_VIDEO)
                 broadcastPatchUpdated(appCtx, WallpaperPrefs.getActivePatchVersion(appCtx))
             }
 
-            val sizeMb = String.format(java.util.Locale.US, "%.2f MB", totalBytes / (1024.0 * 1024.0))
+            val sizeMb = String.format(java.util.Locale.US, "%.2f", totalBytes / (1024.0 * 1024.0))
             val dimTag = if (videoMeta.isValid) "${videoMeta.displayWidth()}x${videoMeta.displayHeight()}" else "Auto"
+            val localizedCtx = LocalePrefHelper.wrapContext(appCtx)
             PatchOperationResult(
                 success = true,
                 patchVersion = WallpaperPrefs.getActivePatchVersion(appCtx),
                 filesInstalled = if (savedPosterRel.isNotEmpty()) 2 else 1,
-                message = "Imported local video ($sizeMb • $dimTag • ready to preview)"
+                message = localizedCtx.getString(R.string.toast_imported_local_video, sizeMb, dimTag)
             )
         } catch (e: Exception) {
             val err = e.message ?: e.javaClass.simpleName
+            val localizedCtx = LocalePrefHelper.wrapContext(appCtx)
             PatchOperationResult(
                 success = false,
                 patchVersion = WallpaperPrefs.getActivePatchVersion(appCtx),
                 filesInstalled = 0,
-                message = "Failed to import local video: $err"
+                message = localizedCtx.getString(R.string.toast_import_local_video_failed, err)
             )
         }
     }

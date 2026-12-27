@@ -55,7 +55,7 @@
     <string name="toast_cannot_open_browser">Unable to open browser</string>
     <string name="toast_no_file_picker">No system file picker found on this device</string>
     <string name="toast_no_video_picker">No system video picker found on this device</string>
-    <string name="toast_importing_video">Importing video into nira_vault...</string>
+    <string name="toast_importing_video">Importing local video into your device library...</string>
     <string name="toast_no_apps_found">No launchable apps found on this device</string>
     <string name="toast_synced_real_battery">Synced back to live device battery (%1$d%%)</string>
     <string name="battery_status_charging">Live: Charging (5s Sync)</string>
@@ -64,9 +64,9 @@
     <string name="battery_source_real">Live Battery</string>
 
     <!-- MainActivity Customize Sheet -->
-    <string name="sheet_title_advanced">🎛️ Advanced Customize (2.5D / Video / Schema V3)</string>
-    <string name="sheet_expand_86">Expand 86%%</string>
-    <string name="sheet_collapse_56">Collapse 56%%</string>
+    <string name="sheet_title_advanced">🎛️ Advanced Customize (2.5D / Video / Themes)</string>
+    <string name="sheet_expand_86">Expand 86%</string>
+    <string name="sheet_collapse_56">Collapse 56%</string>
     <string name="card_mixer_title">Layer Mixer &amp; Local Video (Direct Fast Path / Hybrid GL)</string>
     <string name="btn_import_video_saf">🎬 Import Local Video Free (.mp4 / .webm via SAF)</string>
     <string name="switch_show_character">Show Character + Aura Ring (Layer 3 — 2.5D over Stage/Video)</string>
@@ -75,16 +75,16 @@
     <string name="video_status_empty">No personal video imported yet (import .mp4 / .webm free up to 50 MB via SAF)</string>
     <string name="card_color_drive_title">Battery Color Drive • Audio Pulse • Theme Catalog V3</string>
     <string name="label_color_drive_mode">Color drive mode (auto 3s Charging Burst when plugged in):</string>
-    <string name="color_drive_battery">🔋 Battery %%</string>
+    <string name="color_drive_battery">🔋 Battery %</string>
     <string name="color_drive_theme">🎨 Theme Color</string>
     <string name="color_drive_weather">☁️ Weather</string>
     <string name="switch_audio_pulse">Audio Device Pulse (1.8s headset connect/disconnect • Zero Bluetooth permission)</string>
-    <string name="label_theme_catalog_v3">Schema V3 Theme Catalog (Free Core / Curated Pack / NIRA Pass):</string>
+    <string name="label_theme_catalog_v3">Theme Catalog (Free Core / Curated Pack / NIRA Pass):</string>
     <string name="toast_theme_pack_play_billing">%1$s can be unlocked via Google Play Billing in Profile</string>
-    <string name="toast_applied_schema_v3">Applied Schema V3 theme: %1$s</string>
+    <string name="toast_applied_schema_v3">Applied theme: %1$s</string>
     <string name="card_skins_title">NIRA 01 Skins (3 Built-in) &amp; Style Presets</string>
     <string name="preset_amoled_eco_title">AMOLED Battery Saver</string>
-    <string name="preset_amoled_eco_sub">AMOLED Dim 88%% • 30fps</string>
+    <string name="preset_amoled_eco_sub">AMOLED Dim 88% • 30fps</string>
     <string name="label_gyro_strength">Gyroscope Parallax Depth: %1$d%% (default 75%%)</string>
     <string name="switch_unlock_greeting">Unlock Screen Greeting (3-min cooldown)</string>
     <string name="switch_home_parallax">Home Screen Swipe Parallax (Home Offset)</string>
@@ -92,10 +92,10 @@
     <string name="label_ltpo_fps_120">LTPO Frame Rate Mode (Display max %1$dHz • Auto Thermal Guard):</string>
     <string name="label_ltpo_fps_standard">Frame Rate Mode (Display max %1$dHz — 120fps hidden automatically):</string>
     <string name="card_battery_sim_title">Battery Simulator &amp; Live FX Tester</string>
-    <string name="sim_batt_15">15%% Red</string>
-    <string name="sim_batt_45">45%% Gold</string>
-    <string name="sim_batt_72">72%% Green</string>
-    <string name="sim_batt_100">100%% Cyan</string>
+    <string name="sim_batt_15">15% Red</string>
+    <string name="sim_batt_45">45% Gold</string>
+    <string name="sim_batt_72">72% Green</string>
+    <string name="sim_batt_100">100% Cyan</string>
     <string name="btn_test_unlock_greeting">👋 Test Unlock Greeting</string>
     <string name="toast_test_greeting">Live greeting triggered: %1$s</string>
     <string name="switch_sim_charging">Simulate Plug/Unplug Charge (3.0s Cyan Burst)</string>
@@ -106,7 +106,7 @@
 
     <!-- MainActivity Widgets / Smart Dock Legacy & Dialogs -->
     <string name="widgets_header_title">🧩 Smart Dock Widgets (3 Forms • 1-Tap Pin, No Watermark)</string>
-    <string name="widgets_header_subtitle">Event-Driven Canvas -&gt; Bitmap gauges (0%% polling loop) synced with wallpaper &amp; Material You</string>
+    <string name="widgets_header_subtitle">Battery-friendly Smart Dock gauges synced with your wallpaper &amp; Material You</string>
     <string name="widgets_cfg_card_title">Smart Dock Settings (Opacity • Favorite Apps • NIRA AI Bridge)</string>
     <string name="widgets_dock_opacity_label">Dock Glass Opacity: %1$d%%</string>
     <string name="widgets_btn_pick_favorites">📱 Pick Favorite Apps (Max 6)</string>
@@ -153,10 +153,10 @@
     <string name="delete_step2_msg">Permanently delete %1$s from Firebase Authentication and Cloud Firestore? This action cannot be undone.</string>
     <string name="delete_step2_confirm">Delete Permanently</string>
     <string name="toast_account_deleted">Account and all cloud data deleted — returned to Guest Mode</string>
-    <string name="card_autoclean_title">Smart Auto-Clean (Piggyback • 0%% Screen-Off Wakeup)</string>
+    <string name="card_autoclean_title">Smart Auto-Clean (0% Screen-Off Wakeup)</string>
     <string name="switch_autoclean_enable">Enable Auto-Clean (Piggyback on screen-off / exit)</string>
     <string name="label_autoclean_tier1">Tier 1 — Temp Cache Cleanup Interval:</string>
-    <string name="label_autoclean_tier2">Tier 2 — nira_vault Cap (LRU Eviction • Active Theme 100%% Locked):</string>
+    <string name="label_autoclean_tier2">Tier 2 — Local Cache Cap (LRU Eviction • Active Theme 100% Locked):</string>
     <string name="autoclean_interval_off">Screen-Off</string>
     <string name="autoclean_interval_10m">10m</string>
     <string name="autoclean_interval_15m">15m</string>
@@ -216,15 +216,15 @@
     <string name="weather_intensity_subtle">Subtle</string>
     <string name="weather_intensity_vivid">Vivid</string>
     <string name="weather_switch_storm_flash">Soft Top-Edge Storm Lightning (stormFlashEnabled)</string>
-    <string name="weather_label_sim_presets">1-Tap Weather FX Simulation (5 Presets • EGL Hot-Swap):</string>
+    <string name="weather_label_sim_presets">1-Tap Weather FX Preview (5 Live Presets):</string>
     <string name="weather_sim_sun">☀️ Clear Sun</string>
     <string name="weather_sim_rain">🌧️ Rain</string>
     <string name="weather_sim_storm">⛈️ Storm</string>
     <string name="weather_sim_pm25">🌫️ High PM2.5 (95)</string>
     <string name="weather_sim_off">✨ Normal / Off</string>
     <string name="night_card_title">🌙 Auto Day/Night AMOLED &amp; Quick Settings Tile</string>
-    <string name="night_switch_auto">🌙 Auto Night AMOLED Schedule (Event-Driven • 0%% Wakeup)</string>
-    <string name="night_label_schedule">Night Window (True #000000 backdrop + Aura -40%% + FPS &lt;= 30):</string>
+    <string name="night_switch_auto">🌙 Auto Night AMOLED Schedule (Battery-Friendly)</string>
+    <string name="night_label_schedule">Night Window (Deep AMOLED dim + Aura -40% + FPS &lt;= 30):</string>
     <string name="night_btn_override_on">☀️ Disable Night Mode Now (Manual Override: ON)</string>
     <string name="night_btn_override_off">🌙 Toggle Night AMOLED Now (Manual Override)</string>
     <string name="night_toast_override_on">Night AMOLED enabled immediately (Manual Override)</string>
@@ -235,9 +235,9 @@
     <string name="qs_mode_eco">🍃 Eco 20fps</string>
     <string name="qs_toast_set">Quick Settings Tile set to: %1$s</string>
     <string name="dual_card_title">🔒 Lock vs Home Dual-Scene (Android 16+ &amp; API 26–35 Fallback)</string>
-    <string name="dual_switch_enable">🔒 Separate Lock / Home Scenes (Dual-Scene EGL Hot-Swap)</string>
+    <string name="dual_switch_enable">🔒 Separate Lock / Home Scenes (Instant Switch)</string>
     <string name="dual_label_preset">Lock Screen Preset:</string>
-    <string name="dual_btn_static_lock">🖼️ 1-Tap Static Lock Companion (FLAG_LOCK • 0%% Idle Power)</string>
+    <string name="dual_btn_static_lock">🖼️ 1-Tap Static Lock Wallpaper (0% Idle Power)</string>
     <string name="dual_btn_static_lock_working">⏳ Generating Static Lock Companion (FLAG_LOCK)...</string>
 
     <!-- ApplyHubUiBinder (Unlocked) -->
@@ -270,7 +270,7 @@
     <string name="bbv2_cat_thermal_lag">Overheating / Lag (NIRA-THM-04)</string>
     <string name="bbv2_cat_other">Other</string>
     <string name="bbv2_intro">Dual-Blackbox V2 (Zero-PII &lt;= 16 KB): 3-Stage summary (Before -&gt; Incident -&gt; After Heal). Zero emails, media filenames, or personal data.</string>
-    <string name="bbv2_quickfix_title">⚡ Tier 2 Quick Fix (Self-Service — Account &amp; Media Vault Stay 100%% Safe):</string>
+    <string name="bbv2_quickfix_title">⚡ Tier 2 Quick Fix (Self-Service — Account &amp; Media Library Stay 100% Safe):</string>
     <string name="bbv2_btn_vivo_perm">🔓 Open Home Shortcut &amp; Background Permissions (vivo OriginOS / FuntouchOS)</string>
     <string name="bbv2_btn_android_perm">🔓 Open Home Shortcut &amp; Battery Permissions (App Settings)</string>
     <string name="bbv2_btn_reset_tierc">🛡️ Reset Tier C Render State Only -&gt; 2.5D (Keeps Video / Vault / Account)</string>
@@ -301,7 +301,7 @@
     <string name="store_empty_search">No matching theme sets found</string>
 
     <!-- ThemePreviewUiBinder -->
-    <string name="preview_lock_caption_default">Lock Scene: Crisp 100%% • Subject 1.0x • Smart Fit Clock</string>
+    <string name="preview_lock_caption_default">Lock Scene: Crisp 100% • Subject 1.0x • Smart Fit Clock</string>
     <string name="preview_home_caption_format">Home Scene: Pre-Blur %1$dpx (Dim 0%%) • Subject %2$sx • Widgets &amp; Icons</string>
     <string name="preview_lock_caption_format">Lock Scene: Crisp 100%% • Subject 1.0x • Clock Mode %1$s</string>
     <string name="preview_fx_title">Live FX Preview Simulation</string>
@@ -319,7 +319,7 @@
     <string name="widget_cfg_tab_dock">3 Smart Docks</string>
     <string name="widget_cfg_tab_icons">Home Icon Studio</string>
     <string name="widget_cfg_header_title">Smart Dock Widgets (3 Forms • Cyber Glass Frost)</string>
-    <string name="widget_cfg_header_desc">Event-Driven updates (0%% polling loop), Bitmap &lt; 650 KB, fits 4×6 &amp; 5×6 home grids without clipping</string>
+    <string name="widget_cfg_header_desc">Instant battery-friendly updates, lightweight Bitmap (&lt; 650 KB), fits 4×6 &amp; 5×6 home grids cleanly</string>
     <string name="widget_cfg_style_title">Glass Style, Border Accent &amp; Shortcuts</string>
     <string name="widget_cfg_label_glass">Glass Opacity (Auto-switches to Solid AMOLED at night):</string>
     <string name="widget_cfg_label_accent">Border &amp; Battery Ring Accent Sync:</string>
@@ -329,14 +329,14 @@
     <string name="widget_cfg_switch_pwa">Show NIRA AI (PWA) shortcut on Cyber Command Deck 4×2</string>
     <string name="widget_cfg_fav_summary">Dock Favorites (%1$d/6): %2$s</string>
     <string name="widget_glass_amoled">AMOLED Solid</string>
-    <string name="widget_glass_frost65">Frost 65%%</string>
-    <string name="widget_glass_clear30">Clear 30%%</string>
+    <string name="widget_glass_frost65">Frost 65%</string>
+    <string name="widget_glass_clear30">Clear 30%</string>
     <string name="widget_accent_theme">Theme</string>
     <string name="widget_accent_battery">Battery</string>
     <string name="widget_accent_weather">Weather</string>
     <string name="widget_spec_halo_desc">1dp frost glass capsule + battery &amp; weather ring + 4 favorite apps</string>
     <string name="widget_spec_orbit_desc">Squircle R=24dp frame + LED battery orbit + weather glyph + quick mood switch</string>
-    <string name="widget_spec_deck_desc">Crisp 2-column grid (12%% divider) + clock/battery/PM2.5 + 6 apps + NIRA AI</string>
+    <string name="widget_spec_deck_desc">Crisp 2-column grid (12% divider) + clock/battery/PM2.5 + 6 apps + NIRA AI</string>
     <string name="widget_cfg_btn_pin">Pin to Home (1-Tap • No Watermark)</string>
     <string name="widget_cfg_btn_unlock">Unlock with NIRA Pass</string>
     <string name="widget_cfg_toast_unlock">Unlock via NIRA Pass Store in the Profile tab</string>
@@ -398,7 +398,7 @@
 
     <!-- V3.5.7 (VC 28) Queue 3B: 10-Theme Launch Catalog (60/40 Mass+Fanbase), Hybrid Billing & R2 Downloads -->
     <string name="theme_title_cyber_ai_set_01">NIRA 01 CyberLab</string>
-    <string name="theme_sub_cyber_ai_set_01">Flagship 4-in-1 • Crisp Lock + 16px Pre-Blur Home (Dim 0%%) • 2.5D NIRA 01</string>
+    <string name="theme_sub_cyber_ai_set_01">Flagship 4-in-1 • Crisp Lock + Soft Pre-Blur Home (Dim 0%) • 2.5D NIRA 01</string>
     <string name="theme_title_minimal_obsidian">Minimal Obsidian</string>
     <string name="theme_sub_minimal_obsidian">Pure #000000 AMOLED • Ultra-slim energy ring for maximum battery savings</string>
     <string name="theme_title_liquid_glass_frost">Liquid Glass Frost</string>
@@ -406,7 +406,7 @@
     <string name="theme_title_obsidian_carbon_grid">Obsidian Carbon</string>
     <string name="theme_sub_obsidian_carbon_grid">Dark matte carbon finish • Titanium micro-grid &amp; AMOLED widgets</string>
     <string name="theme_title_aurora_liquid_prism">Aurora Liquid Prism</string>
-    <string name="theme_sub_aurora_liquid_prism">Emerald-indigo liquid prism shimmer • Clear 30%% glass &amp; circle icons</string>
+    <string name="theme_sub_aurora_liquid_prism">Emerald-indigo liquid prism shimmer • Clear 30% glass &amp; circle icons</string>
     <string name="theme_title_cyber_matrix_pulse">Cyber Matrix Pulse</string>
     <string name="theme_sub_cyber_matrix_pulse">Dark emerald cyber telemetry • Hex icons &amp; live charging pulse</string>
     <string name="theme_title_solar_eclipse_horizon">Solar Eclipse Minimal</string>
@@ -418,7 +418,7 @@
     <string name="theme_title_nira_crimson_protocol">NIRA Crimson Protocol</string>
     <string name="theme_sub_nira_crimson_protocol">NIRA 01 Overclock • Crimson-gold cyber stage + Depth Clock &amp; Hex icons</string>
 
-    <string name="store_launch_10_title">10 Global Launch Sets (60%% Mass • 40%% NIRA 2.5D)</string>
+    <string name="store_launch_10_title">10 Global Launch Sets (60% Mass • 40% NIRA 2.5D)</string>
     <string name="store_cat_mass">Mass</string>
     <string name="store_badge_mass">MASS PREMIUM</string>
     <string name="store_badge_fanbase">NIRA 2.5D</string>
@@ -428,7 +428,7 @@
 
     <string name="billing_hybrid_card_title">🛒 Hybrid Store: Single Packs • Studio Pass • Lifetime Pro</string>
     <string name="billing_tier_lifetime">👑 Lifetime Pro Active (All 10 Themes &amp; 3 Smart Docks Forever)</string>
-    <string name="billing_no_blackout_guarantee">🛡️ No-Blackout Guarantee: Expired subscriptions never black out your wallpaper or delete your local video vault — Free Core stays 100%% intact.</string>
+    <string name="billing_no_blackout_guarantee">🛡️ No-Blackout Guarantee: Expired subscriptions never black out your wallpaper or delete your local video library — Free Core stays 100% intact.</string>
     <string name="billing_btn_verifier_cfg">⚙️ Verifier</string>
     <string name="billing_verifier_worker_ready">Receipt Verifier: Cloudflare Worker HTTPS (%1$s)</string>
     <string name="billing_verifier_fallback_option_a">Receipt Verifier: Option A / Sideload No-Op (Worker URL unconfigured)</string>
@@ -452,20 +452,20 @@
     <string name="billing_sku_pass_monthly_title">NIRA Studio Pass (Monthly)</string>
     <string name="billing_sku_pass_monthly_sub">Unlocks all 10 Launch Themes + 3 Smart Dock forms</string>
     <string name="billing_sku_pass_yearly_title">NIRA Studio Pass (Yearly • Best Value)</string>
-    <string name="billing_sku_pass_yearly_sub">Save 40%%+ • Full access to all themes &amp; Smart Dock widgets</string>
+    <string name="billing_sku_pass_yearly_sub">Save 40%+ • Full access to all themes &amp; Smart Dock widgets</string>
     <string name="billing_sku_lifetime_title">NIRA Lifetime Pro</string>
     <string name="billing_sku_lifetime_sub">Pay once forever • Permanent unlock for all 10 themes &amp; Smart Docks</string>
 
     <string name="library_subtab_widgets">🧩 Widgets &amp; Icons</string>
     <string name="library_subtab_downloads">☁️ Downloads (R2)</string>
     <string name="downloads_header_title">☁️ On-Demand Theme Packs (Cloudflare R2 • $0 Egress)</string>
-    <string name="downloads_header_subtitle">SHA-256 verified • Atomic Staging-to-Swap into nira_vault • Strict .png/.webp/.json/.glsl whitelist • Zero impact on local user videos</string>
+    <string name="downloads_header_subtitle">Verified theme packs stored securely on-device • Zero impact on your personal videos</string>
     <string name="downloads_r2_card_title">Cloudflare R2 Catalog &amp; Local Pack Storage</string>
     <string name="downloads_btn_refresh_catalog">🔄 Refresh R2 Catalog</string>
     <string name="downloads_btn_config_r2">⚙️ R2 URL</string>
     <string name="downloads_r2_status_connected">R2 Catalog: %1$s | Installed: %2$d packs (%3$s)</string>
     <string name="downloads_r2_status_offline">Offline Bundled Mode (R2 URL optional) | Installed: %1$d packs (%2$s)</string>
-    <string name="downloads_pack_installed_meta">✓ Installed in nira_vault • %1$d files (%2$s) • v%3$s</string>
+    <string name="downloads_pack_installed_meta">✓ Installed on device • %1$d files (%2$s) • v%3$s</string>
     <string name="downloads_pack_remote_meta">Pack size ~%1$s • %2$s</string>
     <string name="downloads_state_ready_offline">Bundled fallback ready offline</string>
     <string name="downloads_state_locked">Unlock in Store / Pass</string>
@@ -701,7 +701,7 @@
     <string name="q7_lib_btn_open_studio">Open Studio Hub</string>
     <string name="q7_lib_btn_preview_pack">Preview &amp; Apply</string>
     <string name="q7_lib_local_video_card_title">Local Device Video (SAF)</string>
-    <string name="q7_lib_local_video_ready_desc">Stored locally in nira_vault/videos/user_local/ (protected from cache clean).</string>
+    <string name="q7_lib_local_video_ready_desc">Stored privately on this device (protected from cache clean).</string>
     <string name="q7_lib_local_video_none_desc">Import any local .mp4 or .webm clip via SAF — stays 100% on your device.</string>
 
     <!-- Mini Companion Store & Vault Tab Binder (4 Quick Actions + Delete Lock) -->
@@ -823,7 +823,7 @@
     <string name="q7b_rank_badge_early_supporter">EARLY SUPPORTER</string>
     <string name="q7b_rank_tier_format">Rank %1$s • %2$d pts</string>
     <string name="q7b_rank_stats_format">Active Days: %1$d (Streak %2$dd) • Custom Packs: %3$d • Companion Taps: %4$d</string>
-    <string name="q7b_rank_storage_note">Protected in nira_vault/profile/ — preserved across cache cleanups.</string>
+    <string name="q7b_rank_storage_note">Saved safely on this device — preserved across cache cleanups.</string>
     <string name="q7b_settings_storage_protect_note_v364">Clear Cache strictly preserves custom_studio/, videos/user_local/, companions/, and profile/.</string>
 
     <!-- V3.7.0 (VC 36) Queue 8: Cloudflare R2 Multi-Catalog & Online Security Phase 1/1C -->
@@ -925,5 +925,9 @@
     <string name="q9b1_trigger_video_switch">Trigger-Only Living Video</string>
     <string name="q9b1_trigger_video_desc">Plays once on unlock or charger connect, then rests on a still frame to save battery.</string>
     <string name="q9b1_haptic_switch">Touch Haptic Feedback</string>
+    <!-- V3.7.3 Pre-Beta Field Hotfix Localized Copy -->
+    <string name="toast_imported_local_video">Imported local video (%1$s MB • %2$s • ready to preview)</string>
+    <string name="toast_import_local_video_failed">Failed to import local video: %1$s</string>
+    <string name="studio_preview_subtitle_format">%1$s • %2$d/6 Layers • Local-Only</string>
 </resources>
 <!-- EOF_VERIFIED: strings.xml -->

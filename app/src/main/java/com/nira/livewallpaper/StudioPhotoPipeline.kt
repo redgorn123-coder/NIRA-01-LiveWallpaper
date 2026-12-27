@@ -223,34 +223,48 @@ object StudioPhotoPipeline {
     }
 
     /**
+     * Pure-JVM bounded Home pre-blur box pass radius for 540x960 (1/2 of 1080p) 2-pass blur.
+     * Prevents 1/4-scale 3-pass over-blur (~64px smudge on 1080p+) while delivering a soft ~12-16px glass blur.
+     */
+    fun computeBoundedHomeBlurPassRadius(blurRadius: Int): Int {
+        val safeRadius = blurRadius.coerceIn(0, 25)
+        if (safeRadius <= 0) return 0
+        return (safeRadius / 5).coerceIn(1, 3)
+    }
+
+    /**
      * Generates a smooth pre-blurred Home wallpaper (`blurRadius = 16`, `dimOverlayAlpha = 0`)
-     * using a 3-pass separable box blur (Gaussian approximation, zero RenderScript deprecation, 0% darkening).
+     * using a 2-pass separable box blur at 540x960 (0% darkening, soft ~12-16px effective blur on 1080p+).
      */
     fun buildPreBlurredHomeBitmap(
         lockBg: Bitmap,
         blurRadius: Int = DEFAULT_HOME_BLUR_RADIUS
     ): Bitmap {
-        val safeRadius = blurRadius.coerceIn(0, 25)
-        if (safeRadius == 0) {
+        val passRadius = computeBoundedHomeBlurPassRadius(blurRadius)
+        if (passRadius <= 0) {
             return Bitmap.createScaledBitmap(lockBg, HOME_BLUR_WIDTH_PX, HOME_BLUR_HEIGHT_PX, true)
         }
-        val workW = 270
-        val workH = 480
-        val small = Bitmap.createScaledBitmap(lockBg, workW, workH, true)
+        val workW = HOME_BLUR_WIDTH_PX
+        val workH = HOME_BLUR_HEIGHT_PX
+        val scaled = Bitmap.createScaledBitmap(lockBg, workW, workH, true)
+        val out = if (scaled.isMutable && scaled.config == Bitmap.Config.ARGB_8888) {
+            scaled
+        } else {
+            val copy = scaled.copy(Bitmap.Config.ARGB_8888, true)
+            if (scaled !== lockBg && !scaled.isRecycled) {
+                scaled.recycle()
+            }
+            copy
+        }
         val pixels = IntArray(workW * workH)
-        small.getPixels(pixels, 0, workW, 0, 0, workW, workH)
+        out.getPixels(pixels, 0, workW, 0, 0, workW, workH)
         val temp = IntArray(workW * workH)
-        val passRadius = (safeRadius / 3).coerceIn(2, 8)
-        repeat(3) {
+        repeat(2) {
             boxBlurHorizontal(pixels, temp, workW, workH, passRadius)
             boxBlurVertical(temp, pixels, workW, workH, passRadius)
         }
-        small.setPixels(pixels, 0, workW, 0, 0, workW, workH)
-        val upscaled = Bitmap.createScaledBitmap(small, HOME_BLUR_WIDTH_PX, HOME_BLUR_HEIGHT_PX, true)
-        if (upscaled !== small && !small.isRecycled) {
-            small.recycle()
-        }
-        return upscaled
+        out.setPixels(pixels, 0, workW, 0, 0, workW, workH)
+        return out
     }
 
     fun buildThumbnailBitmap(lockBg: Bitmap): Bitmap {

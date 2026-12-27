@@ -49,12 +49,17 @@ object BlackboxV2Store {
     const val MAX_SNAPSHOT_BYTES = 400
     const val MAX_EXPORT_BYTES = 16 * 1024
     const val MAX_LINE_CHARS = 140
+    const val MAX_INFO_DETAIL_CHARS = 96
+    const val MAX_INCIDENT_DETAIL_CHARS = 120
+    const val FRAME_HISTOGRAM_WRITE_COOLDOWN_MS = 15_000L
+    const val FRAME_HISTOGRAM_MIN_FRAMES = 5
 
     private const val SID_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
     private const val RECENT_FATAL_WINDOW_MS = 60_000L
 
     val processSessionId: String = generateSessionId()
     private val seqCounter = AtomicLong(0L)
+    private val lastFrameHistogramWriteUptimeMs = AtomicLong(0L)
     private val ioExecutor = Executors.newSingleThreadExecutor { runnable: Runnable ->
         Thread(runnable, "NiraBlackboxV2IO").apply { isDaemon = true }
     }
@@ -80,10 +85,13 @@ object BlackboxV2Store {
     private val REGEX_EMAIL = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
     private val REGEX_IPV4 = Regex("\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b")
     private val REGEX_IPV6 = Regex("\\b(?:[0-9a-fA-F]{1,4}:){3,7}[0-9a-fA-F]{1,4}\\b")
+    private val REGEX_ISO_DATE = Regex("^(?:19|20)\\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])$")
+    private val REGEX_ISO_TS_STRICT = Regex("^(?:19|20)\\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])T\\d{2}:\\d{2}:\\d{2}Z$")
     private val REGEX_PHONE = Regex("(?:\\+?\\d[\\d\\s-]{8,14}\\d)")
     private val REGEX_JWT = Regex("\\beyJ[A-Za-z0-9_\\-]{8,}\\.[A-Za-z0-9_\\-]{8,}(?:\\.[A-Za-z0-9_\\-]*)?\\b")
     private val REGEX_AUTH_KV = Regex("\\b(?:uid|user_id|token|bearer|apikey|api_key|secret|auth)[=:\\s]+[A-Za-z0-9_\\-.]{6,}\\b", RegexOption.IGNORE_CASE)
     private val REGEX_FIREBASE_UID = Regex("\\b[A-Za-z0-9]{20,40}\\b")
+    private val REGEX_HIST_FRAMES = Regex("\\bn=(\\d+)\\b")
 
     private val ALLOWED_MODES = setOf(
         "25d_cyberlab",
@@ -319,7 +327,7 @@ object BlackboxV2Store {
         fun appendInfoSync(tag: String, event: String, detail: String = ""): Boolean {
             val safeTag = sanitizeAllowlistToken(tag, 24, "INFO")
             val safeEvent = sanitizeAllowlistToken(event, 36, "EVENT")
-            val safeDetail = sanitizeZeroPiiV2(detail, 72)
+            val safeDetail = sanitizeZeroPiiV2(detail, MAX_INFO_DETAIL_CHARS)
             val upMs = uptimeProvider()
             val seq = seqProvider()
             val ts = formatIsoUtcNow()
@@ -394,7 +402,7 @@ object BlackboxV2Store {
             val safeTag = sanitizeAllowlistToken(tag, 24, "INC")
             val safeEvent = sanitizeAllowlistToken(event, 36, "INCIDENT")
             val safeFp = if (fp.isNotBlank()) sanitizeAllowlistToken(fp, 20, "") else ""
-            val safeDetail = sanitizeZeroPiiV2(detail, 72)
+            val safeDetail = sanitizeZeroPiiV2(detail, MAX_INCIDENT_DETAIL_CHARS)
             val obj = JSONObject()
             obj.put("t", "INC")
             obj.put("vc", versionCode)
@@ -590,9 +598,31 @@ object BlackboxV2Store {
         }
     }
 
+    fun shouldPersistFrameHistogramSummary(
+        summary: String,
+        lastWriteUptimeMs: Long,
+        nowUptimeMs: Long,
+        minIntervalMs: Long = FRAME_HISTOGRAM_WRITE_COOLDOWN_MS,
+        minFrames: Int = FRAME_HISTOGRAM_MIN_FRAMES
+    ): Boolean {
+        if (summary.isBlank()) return false
+        val frameCount = REGEX_HIST_FRAMES.find(summary)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+        if (frameCount < minFrames) return false
+        if (lastWriteUptimeMs <= 0L) return true
+        val elapsed = (nowUptimeMs - lastWriteUptimeMs).coerceAtLeast(0L)
+        return elapsed >= minIntervalMs.coerceAtLeast(1L)
+    }
+
     fun recordFrameHistogram(context: Context, summary: String) {
-        lastFrameHistogramSummary = sanitizeZeroPiiV2(summary, 96)
-        recordInfo(context, "FramePacing", "FRAME_PACING_SUMMARY", lastFrameHistogramSummary)
+        val clean = sanitizeZeroPiiV2(summary, MAX_INFO_DETAIL_CHARS)
+        lastFrameHistogramSummary = clean
+        val nowMs = currentUptimeMs()
+        val prevMs = lastFrameHistogramWriteUptimeMs.get()
+        if (shouldPersistFrameHistogramSummary(clean, prevMs, nowMs)) {
+            if (lastFrameHistogramWriteUptimeMs.compareAndSet(prevMs, nowMs)) {
+                recordInfo(context, "FramePacing", "FRAME_PACING_SUMMARY", clean)
+            }
+        }
     }
 
     fun getLastFrameHistogramSummary(): String = lastFrameHistogramSummary
@@ -633,6 +663,23 @@ object BlackboxV2Store {
     }
 
     /**
+     * Pure-JVM classifier separating expected superseded-session aborts (`staleSession=true`,
+     * `playerNull=false`, `surfValid=true`) into coalesced INFO while keeping genuine lease failures as INC.
+     */
+    fun isExpectedSupersededAbort(
+        event: String,
+        detail: String,
+        errorClass: String = "",
+        lkgRollback: Boolean = false
+    ): Boolean {
+        if (lkgRollback || errorClass.isNotBlank()) return false
+        if (!event.equals("HYBRID_LEASE_ABORT", ignoreCase = true)) return false
+        return detail.contains("staleSession=true") &&
+            detail.contains("playerNull=false") &&
+            detail.contains("surfValid=true")
+    }
+
+    /**
      * EXTEND-ONLY Legacy Forwarder called from BlackboxRecorder.recordEvent(...) (NIRA-OVR-2026-V355-BLACKBOX2-01).
      * Separates noise events (e.g. LIVE_WEATHER_SYNC_OK -> bb_info.jsonl with rep collapse) from
      * incident events (errors, rollbacks, crashes, breaker trips -> bb_incident.jsonl with fsync).
@@ -651,37 +698,52 @@ object BlackboxV2Store {
     ) {
         val eng = getEngine(context)
         val upperEv = event.uppercase(Locale.US)
-        val isIncident = lkgRollback ||
-            errorClass.isNotEmpty() ||
-            upperEv.contains("ERR") ||
-            upperEv.contains("FAIL") ||
-            upperEv.contains("CRASH") ||
-            upperEv.contains("RESCUE") ||
-            upperEv.contains("BREAKER") ||
-            upperEv.contains("ABORT") ||
-            upperEv.contains("DOWNGRADE")
+        val supersededAbort = isExpectedSupersededAbort(
+            event = event,
+            detail = errorMsgSanitized,
+            errorClass = errorClass,
+            lkgRollback = lkgRollback
+        )
+        val isIncident = !supersededAbort && (
+            lkgRollback ||
+                errorClass.isNotEmpty() ||
+                upperEv.contains("ERR") ||
+                upperEv.contains("FAIL") ||
+                upperEv.contains("CRASH") ||
+                upperEv.contains("RESCUE") ||
+                upperEv.contains("BREAKER") ||
+                upperEv.contains("ABORT") ||
+                upperEv.contains("DOWNGRADE")
+            )
 
-        val detail = buildString {
-            if (enginePath.isNotEmpty()) append("p=").append(enginePath)
-            if (fpsMode.isNotEmpty()) {
-                if (isNotEmpty()) append(' ')
-                append("fps=").append(fpsMode)
+        val detail = if (supersededAbort) {
+            buildString {
+                if (enginePath.isNotEmpty()) append("p=").append(enginePath).append(' ')
+                append("superseded=true staleSession=true")
             }
-            if (thermal.isNotEmpty()) {
-                if (isNotEmpty()) append(' ')
-                append("thm=").append(thermal)
-            }
-            if (errorClass.isNotEmpty()) {
-                if (isNotEmpty()) append(' ')
-                append("ex=").append(errorClass)
-            }
-            if (errorMsgSanitized.isNotEmpty()) {
-                if (isNotEmpty()) append(' ')
-                append(errorMsgSanitized)
-            }
-            if (topStackFrame.isNotEmpty() && length < 90) {
-                if (isNotEmpty()) append(' ')
-                append('@').append(topStackFrame)
+        } else {
+            buildString {
+                if (enginePath.isNotEmpty()) append("p=").append(enginePath)
+                if (fpsMode.isNotEmpty()) {
+                    if (isNotEmpty()) append(' ')
+                    append("fps=").append(fpsMode)
+                }
+                if (thermal.isNotEmpty()) {
+                    if (isNotEmpty()) append(' ')
+                    append("thm=").append(thermal)
+                }
+                if (errorClass.isNotEmpty()) {
+                    if (isNotEmpty()) append(' ')
+                    append("ex=").append(errorClass)
+                }
+                if (errorMsgSanitized.isNotEmpty()) {
+                    if (isNotEmpty()) append(' ')
+                    append(errorMsgSanitized)
+                }
+                if (topStackFrame.isNotEmpty() && length < 90) {
+                    if (isNotEmpty()) append(' ')
+                    append('@').append(topStackFrame)
+                }
             }
         }
 
@@ -931,7 +993,7 @@ object BlackboxV2Store {
         var incUsed = 0
         val keptInc = ArrayList<String>(incidentLines.size)
         for (i in incidentLines.indices.reversed()) {
-            val ln = sanitizeZeroPiiV2(incidentLines[i], MAX_SNAPSHOT_BYTES)
+            val ln = sanitizeJsonRecordLineForBrief(incidentLines[i], MAX_INCIDENT_DETAIL_CHARS)
             val b = ln.toByteArray(Charsets.UTF_8).size + 1
             if (incUsed + b > incBudget) break
             keptInc.add(ln)
@@ -956,7 +1018,7 @@ object BlackboxV2Store {
             val keptInfo = ArrayList<String>(infoLines.size)
             var infoUsed = 0
             for (i in infoLines.indices.reversed()) {
-                val ln = sanitizeZeroPiiV2(infoLines[i], MAX_LINE_CHARS)
+                val ln = sanitizeJsonRecordLineForBrief(infoLines[i], MAX_INFO_DETAIL_CHARS)
                 val b = ln.toByteArray(Charsets.UTF_8).size + 1
                 if (infoUsed + b > remaining) break
                 keptInfo.add(ln)
@@ -976,8 +1038,56 @@ object BlackboxV2Store {
     }
 
     /**
+     * JSON-aware Zero-PII sanitizer for brief export (V3.7.3):
+     * - Restricts PII regexes & length truncation strictly to message/detail fields (`d`, `ex`, `tag`, `ev`)
+     *   BEFORE re-serialization so every JSONL line remains valid parseable JSON.
+     * - Preserves ISO-8601 `ts` intact (never misclassifying `YYYY-MM-DD` as `[PHONE]`).
+     */
+    fun sanitizeJsonRecordLineForBrief(rawLine: String, maxDetailChars: Int = MAX_INFO_DETAIL_CHARS): String {
+        val trimmed = rawLine.trim()
+        if (trimmed.isEmpty()) return ""
+        if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+            try {
+                val obj = JSONObject(trimmed)
+                if (obj.has("d")) {
+                    obj.put("d", sanitizeZeroPiiV2(obj.optString("d", ""), maxDetailChars))
+                }
+                if (obj.has("tag")) {
+                    obj.put("tag", sanitizeAllowlistToken(obj.optString("tag", ""), 24, "LOG"))
+                }
+                if (obj.has("ev")) {
+                    obj.put("ev", sanitizeAllowlistToken(obj.optString("ev", ""), 36, "EVENT"))
+                }
+                if (obj.has("ex")) {
+                    obj.put("ex", sanitizeAllowlistToken(obj.optString("ex", ""), 32, "None"))
+                }
+                if (obj.has("ts")) {
+                    val rawTs = obj.optString("ts", "").trim()
+                    val safeTs = if (REGEX_ISO_TS_STRICT.matches(rawTs) || rawTs.all { ch: Char -> ch in '0'..'9' }) {
+                        rawTs
+                    } else {
+                        ""
+                    }
+                    if (safeTs.isNotEmpty()) obj.put("ts", safeTs) else obj.remove("ts")
+                }
+                val serialized = obj.toString()
+                if (serialized.toByteArray(Charsets.UTF_8).size <= MAX_SNAPSHOT_BYTES) {
+                    return serialized
+                }
+                if (obj.has("d")) {
+                    obj.put("d", sanitizeZeroPiiV2(obj.optString("d", ""), 48))
+                }
+                return obj.toString()
+            } catch (_: Throwable) {
+                // Fall through to plain line sanitizer if input was not valid JSON
+            }
+        }
+        return sanitizeZeroPiiV2(trimmed, MAX_LINE_CHARS)
+    }
+
+    /**
      * Layer 2 Zero-PII Sanitizer: strips URIs, local paths, emails, phones, IPs, JWT/Bearer tokens,
-     * and Firebase UIDs, and enforces <= 140 chars/line by default.
+     * and Firebase UIDs, and enforces <= 140 chars/line by default while preserving ISO-8601 dates.
      */
     fun sanitizeZeroPiiV2(raw: String?, maxChars: Int = MAX_LINE_CHARS): String {
         if (raw.isNullOrBlank()) return ""
@@ -990,7 +1100,10 @@ object BlackboxV2Store {
         s = REGEX_AUTH_KV.replace(s, "[TOKEN]")
         s = REGEX_IPV6.replace(s, "[IP]")
         s = REGEX_IPV4.replace(s, "[IP]")
-        s = REGEX_PHONE.replace(s, "[PHONE]")
+        s = REGEX_PHONE.replace(s) { match ->
+            val candidate = match.value.trim()
+            if (REGEX_ISO_DATE.matches(candidate)) match.value else "[PHONE]"
+        }
         s = REGEX_FIREBASE_UID.replace(s) { match ->
             val tok = match.value
             val hasDigit = tok.any { ch: Char -> ch in '0'..'9' }

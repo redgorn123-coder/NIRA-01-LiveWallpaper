@@ -34,6 +34,24 @@ import kotlin.math.roundToInt
  */
 object CustomStudioPreviewUiBinder {
 
+    /**
+     * Pure-JVM preview Depth Clock visibility rule (V3.7.3):
+     * - `SMART_FIT` hides the redundant preview Depth Clock overlay (native Android lock clock is used).
+     * - `DEPTH_CLOCK` draws the custom depth clock cleanly below the floating Lock|Home pill.
+     */
+    fun shouldDrawPreviewDepthClock(clockMode: String): Boolean {
+        return ThemeSetManifest.normalizeClockMode(clockMode) == ThemeSetManifest.CLOCK_MODE_DEPTH_CLOCK
+    }
+
+    /**
+     * Pure-JVM normalized baseline Y for preview `DEPTH_CLOCK` keeping date + digits strictly below
+     * the floating `Lock Screen | Home Screen` segmented pill with zero top clipping.
+     */
+    fun computePreviewClockBaselineNorm(clockYPct: Float): Float {
+        val safeY = if (clockYPct.isFinite()) clockYPct.coerceIn(0.10f, 0.28f) else 0.16f
+        return (safeY + 0.18f).coerceIn(0.28f, 0.48f)
+    }
+
     fun showCustomStudioPreviewDialog(
         activity: Activity,
         record: CustomStudioThemeStore.CustomStudioPackRecord,
@@ -98,35 +116,34 @@ object CustomStudioPreviewUiBinder {
             }
 
             if (!isHomeMode) {
-                val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    this.color = accent
-                    textSize = w * 0.042f
-                    typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-                    textAlign = Paint.Align.CENTER
-                    setShadowLayer(6f, 0f, 2f, 0xAA000000.toInt())
-                }
-                val clkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    this.color = themeSet.sharedTokens.textPrimaryArgb
-                    textSize = w * 0.21f
-                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                    textAlign = Paint.Align.CENTER
-                    setShadowLayer(10f, 0f, 3f, 0xBB000000.toInt())
-                }
-                val clockBaselineY = h * (if (clockMode == ThemeSetManifest.CLOCK_MODE_DEPTH_CLOCK) {
-                    (clockYPct + 0.11f).coerceIn(0.18f, 0.42f)
-                } else {
-                    0.26f
-                })
-                canvasRef.drawText("THU, 24 DEC", w * 0.5f, clockBaselineY - w * 0.19f, datePaint)
-                canvasRef.drawText("11:30", w * 0.5f, clockBaselineY, clkPaint)
+                if (shouldDrawPreviewDepthClock(clockMode)) {
+                    val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        this.color = accent
+                        textSize = w * 0.042f
+                        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+                        textAlign = Paint.Align.CENTER
+                        setShadowLayer(6f, 0f, 2f, 0xAA000000.toInt())
+                    }
+                    val clkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        this.color = themeSet.sharedTokens.textPrimaryArgb
+                        textSize = w * 0.20f
+                        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                        textAlign = Paint.Align.CENTER
+                        setShadowLayer(10f, 0f, 3f, 0xBB000000.toInt())
+                    }
+                    val clockBaselineY = h * computePreviewClockBaselineNorm(clockYPct)
+                    val dateBaselineY = (clockBaselineY - w * 0.185f).coerceAtLeast(h * 0.165f)
+                    canvasRef.drawText("THU, 24 DEC", w * 0.5f, dateBaselineY, datePaint)
+                    canvasRef.drawText("11:30", w * 0.5f, clockBaselineY, clkPaint)
 
-                // Draw True Alpha AI Cutout OVER the clock in DEPTH_CLOCK mode!
-                if (clockMode == ThemeSetManifest.CLOCK_MODE_DEPTH_CLOCK && cutoutSrc != null && !cutoutSrc.isRecycled) {
-                    canvasRef.drawBitmap(cutoutSrc, null, dstRect, bmpPaint)
+                    // Draw True Alpha AI Cutout OVER the clock in DEPTH_CLOCK mode!
+                    if (cutoutSrc != null && !cutoutSrc.isRecycled) {
+                        canvasRef.drawBitmap(cutoutSrc, null, dstRect, bmpPaint)
+                    }
                 }
             } else {
                 // Home Screen: Frosted 4x2 Smart Dock Widget + 4 Outline White Icons tinted with Auto-Palette
-                val widgetRect = RectF(w * 0.08f, h * 0.14f, w * 0.92f, h * 0.34f)
+                val widgetRect = RectF(w * 0.08f, h * 0.16f, w * 0.92f, h * 0.36f)
                 val wFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     this.color = glassSurface
                     this.style = Paint.Style.FILL
@@ -226,8 +243,7 @@ object CustomStudioPreviewUiBinder {
                 record.hasCutout -> activity.getString(R.string.studio_badge_cutout_ready)
                 else -> activity.getString(R.string.studio_badge_fullbleed)
             }
-            val preferThai = LocalePrefHelper.isThaiEffective(activity)
-            val mixerSummary = record.mixerState.summaryBadge(preferThai)
+            val activeLayers = StudioLayerMixerSpec.countActiveOverlayLayers(record.mixerState.sanitized())
             val charAuraBadge = if (record.mixerState.subjectMode == StudioLayerMixerSpec.SUBJECT_CHARACTER_25D) {
                 val prof = ModularCharacterRegistry.loadProfile(activity, record.mixerState.characterId)
                 val effAura = ModularCharacterRegistry.resolveEffectiveAuraSpec(activity, record.mixerState.characterId).first
@@ -235,8 +251,12 @@ object CustomStudioPreviewUiBinder {
             } else {
                 ""
             }
-            text = "$modeTag • $mixerSummary$charAuraBadge • Blur ${themeSet.homeScreen.blurRadius}px • Local-Only"
-            NiraUiTokens.applyCaptionStyle(this, sizeSp = 10f, color = themeSet.sharedTokens.primaryArgb)
+            text = activity.getString(
+                R.string.studio_preview_subtitle_format,
+                modeTag,
+                activeLayers
+            ) + charAuraBadge
+            NiraUiTokens.applyCaptionStyle(this, sizeSp = 10.5f, color = themeSet.sharedTokens.primaryArgb)
         })
         topRow.addView(titleCol)
         root.addView(topRow)
@@ -254,6 +274,10 @@ object CustomStudioPreviewUiBinder {
         previewBitmaps.add(renderedLockBmp)
         previewBitmaps.add(renderedHomeBmp)
 
+        val dm = activity.resources.displayMetrics
+        val availWidthPx = (dm.widthPixels - dp(28)).coerceAtLeast(dp(240))
+        val targetHeightPx = (dm.heightPixels * 0.56f).roundToInt().coerceIn(dp(440), dp(580))
+        val targetWidthPx = (targetHeightPx * (9.0f / 16.0f)).roundToInt().coerceIn(dp(248), availWidthPx)
         val stageFrame = FrameLayout(activity).apply {
             background = NiraUiTokens.makeGlassCard(
                 activity,
@@ -262,14 +286,17 @@ object CustomStudioPreviewUiBinder {
                 radiusDp = 22
             )
             layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(380)
-            ).apply { bottomMargin = dp(12) }
+                targetWidthPx,
+                targetHeightPx
+            ).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = dp(12)
+            }
             setPadding(dp(3), dp(3), dp(3), dp(3))
         }
         val lockImgView = ImageView(activity).apply {
             setImageBitmap(renderedLockBmp)
-            scaleType = ImageView.ScaleType.CENTER_CROP
+            scaleType = ImageView.ScaleType.FIT_CENTER
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -277,7 +304,7 @@ object CustomStudioPreviewUiBinder {
         }
         val homeImgView = ImageView(activity).apply {
             setImageBitmap(renderedHomeBmp)
-            scaleType = ImageView.ScaleType.CENTER_CROP
+            scaleType = ImageView.ScaleType.FIT_CENTER
             alpha = 0f
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,

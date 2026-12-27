@@ -79,7 +79,7 @@ import kotlin.math.roundToInt
 class MainActivity : Activity(), SurfaceHolder.Callback {
 
     companion object {
-        private const val APP_VERSION_DISPLAY = "V3.7.2 (VC 38)"
+        private const val APP_VERSION_DISPLAY = "V3.7.3 (VC 39)"
         private const val REQ_IMPORT_PATCH_ZIP = 2101
         private const val REQ_IMPORT_LOCAL_VIDEO = 2102
         private const val REQ_PICK_STUDIO_PHOTO = 2103
@@ -473,12 +473,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
             draftShowChar = WallpaperPrefs.resolveShowCharacterForMode(this, draftThemeMode)
             draftVideoHud = WallpaperPrefs.isVideoHudOverlayEnabled(this)
             activeCarouselIndex = themeModeToCarouselIndex(draftThemeMode)
-            previewStageRenderer?.setPreviewOverrides(buildPreviewOverrides())
+            if (!previewSurfaceReady || activeNavTab != NAV_THEMES) {
+                previewStageRenderer?.setPreviewOverrides(buildPreviewOverrides())
+            }
         }
         if (previewSurfaceReady && activeNavTab == NAV_THEMES) {
             reconcilePreviewEngine(forceRestart = false)
-            setPreviewRenderRunning(true)
-            previewStageRenderer?.reacquireHybridVideoIfNeeded()
         }
         playBillingManager?.onHostResume()
         if (awaitingWallpaperPickerReturn) {
@@ -644,8 +644,22 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
 
     private fun resolvePreviewVideoFile(): File? {
         if (previewVideoFallback || MediaCodecLeaseGuard.isCircuitTripped()) return null
-        if (draftThemeMode != WallpaperPrefs.THEME_USER_VIDEO) return null
-        val rel = WallpaperPrefs.getLocalVideoPath(this)
+        val effCustomId = WallpaperPrefs.resolveEffectiveCustomStudioId(
+            overrideActiveThemeId = draftThemeId,
+            prefActiveThemeId = WallpaperPrefs.getActiveThemeId(this),
+            prefCustomStudioId = WallpaperPrefs.getActiveCustomStudioId(this),
+            prefActiveThemeSetId = WallpaperPrefs.getActiveThemeSetId(this)
+        )
+        if (CustomStudioThemeStore.isCustomStudioThemeId(effCustomId)) {
+            val customVid = CustomStudioThemeStore.resolveVideoBgFile(this, effCustomId)
+            if (customVid != null) return customVid
+        }
+        val rel = WallpaperPrefs.resolveActiveVideoRelPath(
+            themeMode = draftThemeMode,
+            effectiveCustomStudioId = effCustomId,
+            customStudioHasVideo = false,
+            localVideoRelPath = WallpaperPrefs.getLocalVideoPath(this)
+        )
         if (rel.isEmpty()) return null
         return PatchAssetResolver.resolveLocalFile(this, rel)
     }
@@ -3507,7 +3521,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         }
         draftShowChar = WallpaperPrefs.resolveShowCharacterForMode(this, mode)
         draftVideoHud = WallpaperPrefs.isVideoHudOverlayEnabled(this)
-        hasUnappliedThemeDraft = (draftThemeMode != WallpaperPrefs.getActiveThemeMode(this))
+        hasUnappliedThemeDraft = (draftThemeMode != WallpaperPrefs.getActiveThemeMode(this)) ||
+            !draftThemeId.equals(WallpaperPrefs.getActiveThemeId(this), ignoreCase = true)
 
         if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, draftShowChar)
         if (::videoHudOverlaySwitch.isInitialized) setSwitchCheckedSilently(videoHudOverlaySwitch, draftVideoHud)
@@ -3530,6 +3545,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         // Commit draft state to live WallpaperPrefs strictly upon explicit Apply!
         WallpaperPrefs.setActiveThemeMode(this, mode)
         WallpaperPrefs.setActiveThemeId(this, draftThemeId)
+        WallpaperPrefs.clearActiveCustomStudioIfNonCustomTheme(this, draftThemeId)
         WallpaperPrefs.setShowCharacterForMode(this, mode, draftShowChar, syncLegacyKey = true)
         WallpaperPrefs.setVideoHudOverlayEnabled(this, draftVideoHud)
         hasUnappliedThemeDraft = false
@@ -3856,6 +3872,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     }
                     WallpaperPrefs.setActiveThemeId(this@MainActivity, item.themeId)
                     WallpaperPrefs.setActiveThemeMode(this@MainActivity, targetMode)
+                    WallpaperPrefs.clearActiveCustomStudioIfNonCustomTheme(this@MainActivity, item.themeId)
                     WallpaperPrefs.setColorDriveMode(this@MainActivity, item.colorDriveDefault)
                     WallpaperPrefs.setSelectedCharacterId(this@MainActivity, item.characterId)
                     WallpaperPrefs.setShowCharacterForMode(this@MainActivity, targetMode, targetShowChar, syncLegacyKey = true)
@@ -4675,11 +4692,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     draftThemeId = ThemeCatalog.THEME_USER_LOCAL_VIDEO
                     draftShowChar = WallpaperPrefs.isVideoShowCharacterEnabled(this@MainActivity)
                     draftVideoHud = WallpaperPrefs.isVideoHudOverlayEnabled(this@MainActivity)
-                    hasUnappliedThemeDraft = (WallpaperPrefs.getActiveThemeMode(this@MainActivity) != WallpaperPrefs.THEME_USER_VIDEO)
+                    hasUnappliedThemeDraft = (WallpaperPrefs.getActiveThemeMode(this@MainActivity) != WallpaperPrefs.THEME_USER_VIDEO) ||
+                        !draftThemeId.equals(WallpaperPrefs.getActiveThemeId(this@MainActivity), ignoreCase = true)
                     if (::showCharSwitch.isInitialized) setSwitchCheckedSilently(showCharSwitch, draftShowChar)
                     if (::videoHudOverlaySwitch.isInitialized) setSwitchCheckedSilently(videoHudOverlaySwitch, draftVideoHud)
                     pushDraftToPreviewRenderer()
                     if (!hasUnappliedThemeDraft) {
+                        WallpaperPrefs.clearActiveCustomStudioIfNonCustomTheme(this@MainActivity, draftThemeId)
                         armLkgTrialIfRiskyTransition("ImportLocalVideoSaf")
                         notifyWallpaperLocalReload()
                     }
@@ -4705,6 +4724,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 WallpaperPrefs.setLocalVideoMetadata(this@MainActivity, VideoMetadataSnapshot())
                 WallpaperPrefs.setActiveThemeMode(this@MainActivity, WallpaperPrefs.THEME_25D_CYBERLAB)
                 WallpaperPrefs.setActiveThemeId(this@MainActivity, ThemeCatalog.THEME_CYBERLAB_25D)
+                WallpaperPrefs.clearActiveCustomStudioIfNonCustomTheme(this@MainActivity, ThemeCatalog.THEME_CYBERLAB_25D)
                 WallpaperPrefs.setShowCharacterForMode(this@MainActivity, WallpaperPrefs.THEME_25D_CYBERLAB, true, syncLegacyKey = true)
                 draftThemeMode = WallpaperPrefs.THEME_25D_CYBERLAB
                 draftThemeId = ThemeCatalog.THEME_CYBERLAB_25D

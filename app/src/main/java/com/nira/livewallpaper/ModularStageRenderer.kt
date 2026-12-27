@@ -114,6 +114,36 @@ class ModularStageRenderer(
         private const val TAP_RIPPLE_DURATION_SEC = 0.85f
         private const val CHARGE_IN_SCAN_DURATION_SEC = 3.00f
         private const val UNPLUG_SCAN_DURATION_SEC = 1.00f
+
+        // V3.7.3 Pre-Beta Field Hotfix constants & Pure-JVM testable guards
+        const val VIDEO_SESSION_DEBOUNCE_MS = 120L
+        const val USER_VIDEO_MAX_NIGHT_DIM = 0.40f
+
+        fun shouldReuseInFlightVideoSession(
+            desiredVideoKey: String,
+            pendingVideoKey: String,
+            inFlightPending: Boolean,
+            lastStartMs: Long,
+            nowMs: Long,
+            debounceMs: Long = VIDEO_SESSION_DEBOUNCE_MS
+        ): Boolean {
+            if (desiredVideoKey.isBlank() || desiredVideoKey != pendingVideoKey) return false
+            if (inFlightPending) return true
+            val elapsed = (nowMs - lastStartMs).coerceAtLeast(0L)
+            return lastStartMs > 0L && elapsed < debounceMs.coerceAtLeast(1L)
+        }
+
+        fun resolveEffectiveVideoNightDim(rawNightDim: Float, extraStageDim: Float): Float {
+            val safeRaw = if (rawNightDim.isFinite()) rawNightDim.coerceAtLeast(0.0f) else 0.0f
+            val safeExtra = if (extraStageDim.isFinite()) extraStageDim.coerceAtLeast(0.0f) else 0.0f
+            return max(safeRaw, safeExtra).coerceIn(0.0f, USER_VIDEO_MAX_NIGHT_DIM)
+        }
+
+        fun computeBoundedStageBlurPassRadius(blurRadiusPx: Int): Int {
+            val safe = blurRadiusPx.coerceIn(0, 25)
+            if (safe <= 0) return 0
+            return (safe / 5).coerceIn(1, 3)
+        }
     }
 
     private val hybridOwnerTag: String = leaseOwnerTagOverride?.takeIf { it.isNotBlank() }
@@ -284,6 +314,9 @@ class ModularStageRenderer(
     private val hybridVideoScratchRotMatrix = FloatArray(16).apply { Matrix.setIdentityM(this, 0) }
     private val hybridVideoTexMatrix = FloatArray(16).apply { Matrix.setIdentityM(this, 0) }
     private val resolvedVideoSizeBuf = FloatArray(2)
+    @Volatile private var hybridVideoInitInFlight = false
+    @Volatile private var hybridVideoInFlightKey: String = ""
+    @Volatile private var lastHybridVideoInitUptimeMs: Long = 0L
 
     // Hot-Swap Dirty Tracking (avoids redundant PNG decode / texture churn on uniform-only changes)
     private var loadedStageAssetKey: String = ""
@@ -1045,7 +1078,7 @@ class ModularStageRenderer(
 
     private fun ensureVideoLeaseActiveIfNeededOnGlThread() {
         if (!isInitialized || !isVisible) return
-        if (localThemeMode != WallpaperPrefs.THEME_USER_VIDEO || forcePosterOrShaderFallback) return
+        if ((localThemeMode != WallpaperPrefs.THEME_USER_VIDEO && !isCustomStudioVideoActive()) || forcePosterOrShaderFallback) return
         if (localTriggerOnlyVideoEnabled && !triggerVideoFsm.shouldHoldDecoderLease()) {
             // Trigger-Only Living Video is IDLE_SETTLED: keep MediaCodec released for strictly 0% idle decode!
             if (useHybridVideoOes || hybridVideoPlayer != null) {
@@ -1053,22 +1086,37 @@ class ModularStageRenderer(
             }
             return
         }
-        val ownsLease = (MediaCodecLeaseGuard.getActiveOwner() == hybridOwnerTag) &&
-            (hybridVideoPlayer != null) &&
-            useHybridVideoOes
-        if (ownsLease) {
-            setHybridVideoPlaybackActive(true)
-            return
-        }
         val customVideoFile = if (isCustomStudioVideoActive()) {
             CustomStudioThemeStore.resolveVideoBgFile(context, localCustomStudioId)
         } else {
             null
         }
-        val videoRel = if (customVideoFile != null) {
-            "custom_studio/$localCustomStudioId/${CustomStudioThemeStore.FILE_VIDEO_BG}"
-        } else {
-            WallpaperPrefs.getLocalVideoPath(context)
+        val videoRel = WallpaperPrefs.resolveActiveVideoRelPath(
+            themeMode = localThemeMode,
+            effectiveCustomStudioId = localCustomStudioId,
+            customStudioHasVideo = customVideoFile != null,
+            localVideoRelPath = WallpaperPrefs.getLocalVideoPath(context)
+        )
+        val ownsLease = (MediaCodecLeaseGuard.getActiveOwner() == hybridOwnerTag) &&
+            (hybridVideoPlayer != null) &&
+            useHybridVideoOes &&
+            videoRel.isNotEmpty() &&
+            loadedVideoPathKey == videoRel
+        if (ownsLease) {
+            setHybridVideoPlaybackActive(true)
+            return
+        }
+        val nowMs = SystemClock.uptimeMillis()
+        if (useHybridVideoOes &&
+            shouldReuseInFlightVideoSession(
+                desiredVideoKey = videoRel,
+                pendingVideoKey = hybridVideoInFlightKey,
+                inFlightPending = hybridVideoInitInFlight,
+                lastStartMs = lastHybridVideoInitUptimeMs,
+                nowMs = nowMs
+            )
+        ) {
+            return
         }
         val videoFile = customVideoFile
             ?: if (videoRel.isNotEmpty()) PatchAssetResolver.resolveLocalFile(context, videoRel) else null
@@ -1077,7 +1125,7 @@ class ModularStageRenderer(
             forcePosterOrShaderFallback = false
             hybridBypassedToFallback = false
             releaseHybridVideoResources(skipMainPlayerRelease = false)
-            initHybridVideoPlayer(Uri.fromFile(videoFile), videoFile)
+            initHybridVideoPlayer(Uri.fromFile(videoFile), videoFile, videoRel)
             loadedVideoPathKey = videoRel
         }
     }
@@ -1109,7 +1157,7 @@ class ModularStageRenderer(
         glHandler?.post {
             if (!isInitialized || !isVisible) return@post
             refreshLocalSettingsOnGlThread()
-            if (localThemeMode == WallpaperPrefs.THEME_USER_VIDEO) {
+            if (localThemeMode == WallpaperPrefs.THEME_USER_VIDEO || isCustomStudioVideoActive()) {
                 ensureVideoLeaseActiveIfNeededOnGlThread()
                 syncRenderLoopForVisibilityOnGlThread()
             }
@@ -1298,15 +1346,12 @@ class ModularStageRenderer(
             ?: WallpaperPrefs.resolveShowCharacterForMode(context, localThemeMode)
         localVideoHudOverlay = overrides?.videoHudOverlay
             ?: WallpaperPrefs.isVideoHudOverlayEnabled(context)
-        localCustomStudioId = if (overrides != null) {
-            if (CustomStudioThemeStore.isCustomStudioThemeId(overrides.activeThemeId)) overrides.activeThemeId else ""
-        } else {
-            val prefCustom = WallpaperPrefs.getActiveCustomStudioId(context)
-            if (prefCustom.isNotEmpty()) prefCustom else {
-                val activeSetId = WallpaperPrefs.getActiveThemeSetId(context)
-                if (CustomStudioThemeStore.isCustomStudioThemeId(activeSetId)) activeSetId else ""
-            }
-        }
+        localCustomStudioId = WallpaperPrefs.resolveEffectiveCustomStudioId(
+            overrideActiveThemeId = overrides?.activeThemeId,
+            prefActiveThemeId = WallpaperPrefs.getActiveThemeId(context),
+            prefCustomStudioId = WallpaperPrefs.getActiveCustomStudioId(context),
+            prefActiveThemeSetId = WallpaperPrefs.getActiveThemeSetId(context)
+        )
         val customRecord = if (CustomStudioThemeStore.isCustomStudioThemeId(localCustomStudioId)) {
             CustomStudioThemeStore.loadCustomPack(context, localCustomStudioId)
         } else {
@@ -1624,14 +1669,23 @@ class ModularStageRenderer(
         } else {
             null
         }
-        val desiredVideoRel = if (customVideoFile != null) {
-            "custom_studio/$localCustomStudioId/${CustomStudioThemeStore.FILE_VIDEO_BG}"
-        } else {
-            WallpaperPrefs.getLocalVideoPath(context)
-        }
+        val desiredVideoRel = WallpaperPrefs.resolveActiveVideoRelPath(
+            themeMode = localThemeMode,
+            effectiveCustomStudioId = localCustomStudioId,
+            customStudioHasVideo = customVideoFile != null,
+            localVideoRelPath = WallpaperPrefs.getLocalVideoPath(context)
+        )
         val wantHybridOes = ((localThemeMode == WallpaperPrefs.THEME_USER_VIDEO && desiredVideoRel.isNotEmpty()) || customVideoFile != null) &&
             !forcePosterOrShaderFallback
-        val ownsLeaseNow = (MediaCodecLeaseGuard.getActiveOwner() == hybridOwnerTag) && (hybridVideoPlayer != null)
+        val inFlightSameVideo = useHybridVideoOes && shouldReuseInFlightVideoSession(
+            desiredVideoKey = desiredVideoRel,
+            pendingVideoKey = hybridVideoInFlightKey,
+            inFlightPending = hybridVideoInitInFlight,
+            lastStartMs = lastHybridVideoInitUptimeMs,
+            nowMs = SystemClock.uptimeMillis()
+        )
+        val ownsLeaseNow = inFlightSameVideo ||
+            ((MediaCodecLeaseGuard.getActiveOwner() == hybridOwnerTag) && (hybridVideoPlayer != null))
         val stageNeedsReload = patchChanged ||
             texStage == 0 ||
             desiredStageAsset != loadedStageAssetKey ||
@@ -1861,7 +1915,7 @@ class ModularStageRenderer(
             val blockedByGuard = MediaCodecLeaseGuard.shouldBlockHybridGl() ||
                 EmergencyMedicV2.isLayerShed(EmergencyMedicV2.SHED_VIDEO_OES)
             if (!forcePosterOrShaderFallback && !blockedByGuard && customVideoFile != null && progStageVideoOes != 0) {
-                initHybridVideoPlayer(Uri.fromFile(customVideoFile), customVideoFile)
+                initHybridVideoPlayer(Uri.fromFile(customVideoFile), customVideoFile, customVideoKey)
                 filamentStatusTag = "CustomVideoOES (Unit7 • $activeCustomVideoLoopMode)"
             } else {
                 hybridBypassedToFallback = true
@@ -1977,7 +2031,7 @@ class ModularStageRenderer(
                     (preFlight.recommendedShedMask and EmergencyMedicV2.SHED_VIDEO_OES) != 0)
             val triggerDeferred = localTriggerOnlyVideoEnabled && !triggerVideoFsm.shouldHoldDecoderLease()
             if (!forcePosterOrShaderFallback && !blockedByGuard && !triggerDeferred && videoFile != null && progStageVideoOes != 0) {
-                initHybridVideoPlayer(Uri.fromFile(videoFile), videoFile)
+                initHybridVideoPlayer(Uri.fromFile(videoFile), videoFile, videoRel)
             } else if (triggerDeferred) {
                 filamentStatusTag = "TriggerVideoSettled(0%Decode)"
             } else if (videoFile != null && (forcePosterOrShaderFallback || progStageVideoOes == 0 || blockedByGuard)) {
@@ -2023,7 +2077,7 @@ class ModularStageRenderer(
      * - Disables Audio & Text tracks + enables MediaCodec decoder fallback (zero AudioFocus disruption).
      * - Degrades gracefully to Center-Cropped poster.webp on PlaybackException without false TIER_C_ROLLBACK_RESCUE.
      */
-    private fun initHybridVideoPlayer(videoUri: Uri, videoFile: File? = null) {
+    private fun initHybridVideoPlayer(videoUri: Uri, videoFile: File? = null, videoKey: String = "") {
         var probedMeta = WallpaperPrefs.getLocalVideoMetadata(context)
         if (!probedMeta.isValid && videoFile != null && videoFile.isFile) {
             probedMeta = VideoViewportTransform.probeVideoMetadata(videoFile)
@@ -2071,6 +2125,9 @@ class ModularStageRenderer(
             hybridVideoSurface = surf
             useHybridVideoOes = true
             hybridBypassedToFallback = false
+            hybridVideoInitInFlight = true
+            hybridVideoInFlightKey = videoKey.ifBlank { videoFile?.name.orEmpty() }
+            lastHybridVideoInitUptimeMs = SystemClock.uptimeMillis()
             hybridVideoFrameAvailable.set(false)
             hybridVideoFirstFrameReady.set(false)
             Matrix.setIdentityM(hybridVideoRawTexMatrix, 0)
@@ -2083,6 +2140,9 @@ class ModularStageRenderer(
 
             mainLooperHandler.post {
                 if (hybridSessionCounter.get() != sessionToken || !surf.isValid) {
+                    if (hybridSessionCounter.get() == sessionToken) {
+                        hybridVideoInitInFlight = false
+                    }
                     return@post
                 }
                 try {
@@ -2098,8 +2158,10 @@ class ModularStageRenderer(
                             .setLoadControl(loadControl)
                             .build()
                     }
-                    if (player == null || hybridSessionCounter.get() != sessionToken || !surf.isValid) {
-                        val abortDetail = "playerNull=${player == null} staleSession=${hybridSessionCounter.get() != sessionToken} surfValid=${surf.isValid} lease=${MediaCodecLeaseGuard.getActiveOwner()}"
+                    val isStale = hybridSessionCounter.get() != sessionToken
+                    val surfValidNow = surf.isValid
+                    if (player == null || isStale || !surfValidNow) {
+                        val abortDetail = "playerNull=${player == null} staleSession=$isStale surfValid=$surfValidNow lease=${MediaCodecLeaseGuard.getActiveOwner()}"
                         BlackboxRecorder.recordEvent(
                             context = context,
                             tag = "HybridGL",
@@ -2107,9 +2169,15 @@ class ModularStageRenderer(
                             enginePath = hybridOwnerTag,
                             detail = abortDetail
                         )
-                        MediaCodecLeaseGuard.releasePlayer(hybridOwnerTag, "STALE_SESSION_ABORT")
-                        useHybridVideoOes = false
-                        hybridBypassedToFallback = true
+                        if (player != null) {
+                            MediaCodecLeaseGuard.releasePlayer(hybridOwnerTag, "STALE_SESSION_ABORT")
+                        }
+                        if (!isStale) {
+                            // Only mark fallback when THIS active session genuinely failed (never clobber a newer session!)
+                            hybridVideoInitInFlight = false
+                            useHybridVideoOes = false
+                            hybridBypassedToFallback = true
+                        }
                         return@post
                     }
                     player.trackSelectionParameters = player.trackSelectionParameters
@@ -2212,6 +2280,7 @@ class ModularStageRenderer(
                                 detail = "code=$codeName"
                             )
                             // Graceful poster.webp fallback WITHOUT tripping SafeMode TIER_C_ROLLBACK_RESCUE!
+                            hybridVideoInitInFlight = false
                             useHybridVideoOes = false
                             hybridBypassedToFallback = true
                             hybridVideoFirstFrameReady.set(false)
@@ -2243,6 +2312,7 @@ class ModularStageRenderer(
                         }
                     })
                     hybridVideoPlayer = player
+                    hybridVideoInitInFlight = false
                     player.setVideoSurface(surf)
                     player.setMediaItem(MediaItem.fromUri(videoUri))
                     player.prepare()
@@ -2259,9 +2329,12 @@ class ModularStageRenderer(
                         enginePath = hybridOwnerTag,
                         throwable = t
                     )
-                    useHybridVideoOes = false
-                    hybridBypassedToFallback = true
-                    filamentStatusTag = "PosterFallback(${t.javaClass.simpleName})"
+                    if (hybridSessionCounter.get() == sessionToken) {
+                        hybridVideoInitInFlight = false
+                        useHybridVideoOes = false
+                        hybridBypassedToFallback = true
+                        filamentStatusTag = "PosterFallback(${t.javaClass.simpleName})"
+                    }
                     releaseHybridVideoPlayerOnlyOnMain()
                     glHandler?.post {
                         if (isVisible && isInitialized) {
@@ -2321,6 +2394,8 @@ class ModularStageRenderer(
 
     private fun releaseHybridVideoResources(skipMainPlayerRelease: Boolean = false) {
         hybridSessionCounter.incrementAndGet()
+        hybridVideoInitInFlight = false
+        hybridVideoInFlightKey = ""
         useHybridVideoOes = false
         hybridVideoFrameAvailable.set(false)
         hybridVideoFirstFrameReady.set(false)
@@ -2914,15 +2989,10 @@ class ModularStageRenderer(
 
         // Layer 1: Procedural GLSL (0 Samplers) OR 0ms Poster-First Video OES (Unit 7) OR Static Stage (<= 2 Samplers)
         // Strictly passes auraRes.stageRecessEnabled so CyberLab stage_uv recess NEVER bleeds onto Video/Photo/GLSL backgrounds!
-        val showPreBlurredHomeForCustomVideo = isCustomStudioVideoActive() &&
-            !isPreviewMode &&
-            !keyguardLockedLive &&
-            localHomeBlurEnabled &&
-            homeBlurProgress > 0.85f &&
-            texStageBlurred != 0
+        // V3.7.3: Active video (USER_VIDEO or Custom Video) NEVER freezes onto static blurred Home fallback while playing OES.
         if (isCustomStudioProceduralActive() && progStudioProceduralBg != 0 && activeCustomSeedParams != null) {
             drawLayer1StudioProceduralBg(activeCustomSeedParams!!)
-        } else if (canDrawOesVideo && !showPreBlurredHomeForCustomVideo) {
+        } else if (canDrawOesVideo) {
             drawLayer1StageVideoOes(stage, fxSpec.characterVisible, auraRes.stageRecessEnabled)
         } else {
             drawLayer1Stage(stage, fxSpec.characterVisible, auraRes.stageRecessEnabled)
@@ -3114,8 +3184,8 @@ class ModularStageRenderer(
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uContactShadowAlpha"), activeCharacter.contactShadowAlpha)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uShowCharacter"), if (effectiveShowChar) 1.0f else 0.0f)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uPedestalFxEnabled"), if (pedestalFxEnabled) 1.0f else 0.0f)
-        val effNightDim = max(activeNightState.dimFactor, activeDualScene.extraStageDim)
-        val effAmoled = if (localAmoledDim || activeNightState.isNightActive || activeDualScene.forceAmoled) 1.0f else 0.0f
+        val effNightDim = resolveEffectiveVideoNightDim(activeNightState.dimFactor, activeDualScene.extraStageDim)
+        val effAmoled = if (localAmoledDim || activeDualScene.forceAmoled) 1.0f else 0.0f
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uStageRingDim"), if (pedestalFxEnabled) localStageRingDim else 0.0f)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uAmoledDim"), effAmoled)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStageVideoOes, "uNightDim"), effNightDim)
@@ -3166,8 +3236,17 @@ class ModularStageRenderer(
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uContactShadowAlpha"), activeCharacter.contactShadowAlpha)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uShowCharacter"), if (effectiveShowChar) 1.0f else 0.0f)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uPedestalFxEnabled"), if (pedestalFxEnabled) 1.0f else 0.0f)
-        val effNightDim = max(activeNightState.dimFactor, activeDualScene.extraStageDim)
-        val effAmoled = if (localAmoledDim || activeNightState.isNightActive || activeDualScene.forceAmoled) 1.0f else 0.0f
+        val isVideoPosterMode = (localThemeMode == WallpaperPrefs.THEME_USER_VIDEO) || isCustomStudioVideoActive()
+        val effNightDim = if (isVideoPosterMode) {
+            resolveEffectiveVideoNightDim(activeNightState.dimFactor, activeDualScene.extraStageDim)
+        } else {
+            max(activeNightState.dimFactor, activeDualScene.extraStageDim)
+        }
+        val effAmoled = if (isVideoPosterMode) {
+            if (localAmoledDim || activeDualScene.forceAmoled) 1.0f else 0.0f
+        } else {
+            if (localAmoledDim || activeNightState.isNightActive || activeDualScene.forceAmoled) 1.0f else 0.0f
+        }
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uStageRingDim"), if (pedestalFxEnabled) localStageRingDim else 0.0f)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uAmoledDim"), effAmoled)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uNightDim"), effNightDim)
@@ -3178,7 +3257,13 @@ class ModularStageRenderer(
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uReadabilityScrim"), localReadabilityScrim)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uColorGradeMode"), localColorGradeIndex.toFloat())
 
-        val hasBlurTex = texStageBlurred != 0 && (pedestalFxEnabled || isCustomStudioPackActive() || isCustomStudioPhotoActive() || localTriggerOnlyVideoEnabled)
+        val allowBlurForCurrentMode = if (isVideoPosterMode) {
+            // Keep active video poster crisp during frame-0 handoff; only blur if Trigger-Only Video is settled!
+            localTriggerOnlyVideoEnabled && triggerVideoFsm.shouldDrawPosterStage()
+        } else {
+            pedestalFxEnabled || isCustomStudioPackActive() || isCustomStudioPhotoActive()
+        }
+        val hasBlurTex = texStageBlurred != 0 && allowBlurForCurrentMode
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uHomeBlurProgress"), if (hasBlurTex) homeBlurProgress else 0.0f)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progStage, "uHomeDimAlpha"), activeThemeSet.homeScreen.dimOverlayAlpha)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
@@ -3694,19 +3779,19 @@ class ModularStageRenderer(
     }
 
     /**
-     * V3.5.0 One-Time Pre-Blur Generator (1/4 downsampled + 2-pass separable box blur).
-     * Runs strictly once on stage load; temporary Bitmap is recycled immediately after GL upload.
+     * V3.5.0 -> V3.7.3 One-Time Pre-Blur Generator (1/2 downsampled + 2-pass separable box blur).
+     * Bounded pass radius prevents 1/4-scale ~64px over-blur smudges while staying 0% runtime blur cost.
      */
     private fun buildPreBlurredStageBitmap(src: Bitmap, blurRadiusPx: Int): Bitmap? {
-        if (blurRadiusPx <= 0 || src.isRecycled) return null
+        val r = computeBoundedStageBlurPassRadius(blurRadiusPx)
+        if (r <= 0 || src.isRecycled) return null
         return try {
-            val dw = (src.width / 4).coerceIn(96, 320)
-            val dh = (src.height / 4).coerceIn(160, 540)
+            val dw = (src.width / 2).coerceIn(180, 540)
+            val dh = (src.height / 2).coerceIn(320, 960)
             val small = Bitmap.createScaledBitmap(src, dw, dh, true)
             val out = small.copy(Bitmap.Config.ARGB_8888, true)
             if (small !== src && !small.isRecycled) small.recycle()
 
-            val r = (blurRadiusPx / 4).coerceIn(2, 8)
             val pix = IntArray(dw * dh)
             val tmp = IntArray(dw * dh)
             out.getPixels(pix, 0, dw, 0, 0, dw, dh)
