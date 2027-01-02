@@ -181,6 +181,7 @@ class ModularStageRenderer(
             colorGradeIndex: Int,
             outBuf: FloatArray
         ) {
+            require(outBuf.size >= 7) { "resolveStageBrightnessParityInto requires outBuf.size >= 7" }
             val safeStageDim = if (pedestalFxEnabled && stageRingDim.isFinite()) {
                 stageRingDim.coerceIn(0.0f, 1.0f)
             } else {
@@ -204,7 +205,7 @@ class ModularStageRenderer(
             } else {
                 if (amoledDimEnabled || isNightActive || lockForceAmoled) 1.0f else 0.0f
             }
-            val effHomeDim = if (isPreviewMode || isVideoSurface || !homeDimOverlayAlpha.isFinite()) {
+            val effHomeDim = if (isVideoSurface || !homeDimOverlayAlpha.isFinite()) {
                 0.0f
             } else {
                 homeDimOverlayAlpha.coerceIn(0.0f, 0.85f)
@@ -577,6 +578,29 @@ class ModularStageRenderer(
         }
     }
 
+    private fun computeCurrentActiveSamplerCount(): Int {
+        if (!isInitialized) return 0
+        var count = 0
+        val charActive = localShowCharacter && texChar != 0
+        if (charActive) {
+            if (texChar != 0) count++
+            if (texBlink != 0) count++
+            if (texSwayMask != 0) count++
+            if (texDepthOrPacked != 0) count++
+            if (texNormal != 0) count++
+            if (texEmissive != 0) count++
+            if (texSmile != 0) count++
+            if (useHybridVideoOes) count++
+        } else {
+            if (useHybridVideoOes || texStage != 0) count++
+            if (texStageBlurred != 0 && homeBlurProgress > 0.01f) count++
+            if (texCustomStudioCutout != 0) count++
+            if (texDepthClock != 0) count++
+            if (texHud != 0 && localVideoHudOverlay) count++
+        }
+        return count.coerceIn(0, 8)
+    }
+
     private fun handleRenderFrameThrowable(t: Throwable) {
         val eglErrHex = "0x" + Integer.toHexString(EGL14.eglGetError())
         val glErrHex = "0x" + Integer.toHexString(GLES20.glGetError())
@@ -594,7 +618,7 @@ class ModularStageRenderer(
             toMode = localThemeMode,
             eglErr = eglErrHex,
             glErr = glErrHex,
-            activeSamplers = if (useHybridVideoOes) 8 else 7,
+            activeSamplers = computeCurrentActiveSamplerCount(),
             battPct = targetBatteryPercent,
             exceptionClass = t.javaClass.simpleName
         )
@@ -2389,6 +2413,7 @@ class ModularStageRenderer(
                             if (isVideoFastPassthroughActive) {
                                 SafeModeStateGuard.promotePendingToLkg(context)
                             }
+                            EmergencyMedicV2.notifyRecoveryHealthy(context, "VIDEO_PLAY_OK")
                             glHandler?.post {
                                 if (isVisible && isInitialized && hybridSessionCounter.get() == sessionToken) {
                                     renderFrame()
@@ -2401,12 +2426,18 @@ class ModularStageRenderer(
 
                         override fun onPlayerError(error: PlaybackException) {
                             val codeName = error.errorCodeName
+                            val incidentCode = EmergencyMedicV2.classifyIncident(
+                                failStage = EmergencyMedicV2.FailStage.VIDEO_DECODE,
+                                throwable = error,
+                                errorCodeName = codeName
+                            )
+                            val activeSamplerCount = computeCurrentActiveSamplerCount()
                             BlackboxRecorder.recordEvent(
                                 context = context,
                                 tag = "UniversalVideo",
                                 event = "VIDEO_PLAYBACK_FALLBACK",
                                 enginePath = hybridOwnerTag,
-                                detail = "code=$codeName"
+                                detail = "code=$codeName fp=${incidentCode.code}"
                             )
                             // Graceful poster.webp fallback WITHOUT tripping SafeMode TIER_C_ROLLBACK_RESCUE!
                             hybridVideoInitInFlight = false
@@ -2417,18 +2448,22 @@ class ModularStageRenderer(
                             releaseHybridVideoPlayerOnlyOnMain()
                             EmergencyMedicV2.handleIncident(
                                 context = context,
-                                code = EmergencyMedicV2.IncidentCode.CODEC_01,
+                                code = incidentCode,
                                 failStage = EmergencyMedicV2.FailStage.VIDEO_DECODE,
                                 fromMode = localThemeMode,
                                 toMode = localThemeMode,
                                 eglErr = "0x3000",
                                 glErr = "0x0",
-                                activeSamplers = 8,
+                                activeSamplers = activeSamplerCount,
                                 battPct = targetBatteryPercent,
                                 exceptionClass = codeName,
-                                onSoftHandoffRebind = {
-                                    if (!isPreviewMode && isVisible && isInitialized) {
-                                        reacquireHybridVideoIfNeeded()
+                                onSoftHandoffRebind = if (incidentCode == EmergencyMedicV2.IncidentCode.MEDIA_UNSUPPORTED) {
+                                    null
+                                } else {
+                                    {
+                                        if (!isPreviewMode && isVisible && isInitialized) {
+                                            reacquireHybridVideoIfNeeded()
+                                        }
                                     }
                                 }
                             )
@@ -3783,7 +3818,23 @@ class ModularStageRenderer(
         val intensity = (snap.fxIntensity.scale * motionBoost).coerceIn(0.0f, 1.0f)
         if (weatherType < 0.5f || intensity <= 0.01f) return
 
-        val effNightDim = max(activeNightState.dimFactor, activeDualScene.extraStageDim)
+        resolveStageBrightnessParityInto(
+            isPreviewMode = isPreviewMode,
+            isVideoSurface = useHybridVideoOes,
+            pedestalFxEnabled = false,
+            stageRingDim = localStageRingDim,
+            amoledDimEnabled = localAmoledDim,
+            isNightActive = activeNightState.isNightActive,
+            nightDimFactor = activeNightState.dimFactor,
+            dualSceneLockActive = activeDualScene.isLockScreenActive,
+            dualSceneExtraStageDim = activeDualScene.extraStageDim,
+            dualSceneForceAmoled = activeDualScene.forceAmoled,
+            homeDimOverlayAlpha = activeThemeSet.homeScreen.dimOverlayAlpha,
+            readabilityScrimAlpha = localReadabilityScrim,
+            colorGradeIndex = localColorGradeIndex,
+            outBuf = brightnessParityBuf
+        )
+        val effNightDim = brightnessParityBuf[PARITY_IDX_NIGHT_DIM]
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFuncSeparate(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA, GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
         GLES20.glUseProgram(progWeatherFx)

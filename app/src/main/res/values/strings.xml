@@ -929,5 +929,10 @@
     <string name="toast_imported_local_video">Imported local video (%1$s MB • %2$s • ready to preview)</string>
     <string name="toast_import_local_video_failed">Failed to import local video: %1$s</string>
     <string name="studio_preview_subtitle_format">%1$s • %2$d/6 Layers • Local-Only</string>
+    <!-- V3.7.5 Hardening Patch Localized Copy -->
+    <string name="bbv2_dialog_title">🛠️ Diagnostics &amp; Emergency Medic</string>
+    <string name="toast_import_local_video_unsupported">Unsupported or corrupted video file — please choose a standard .mp4 or .webm clip</string>
+    <string name="preview_clock_mode_smart_fit_label">Smart Fit</string>
+    <string name="preview_clock_mode_depth_label">Depth Clock</string>
 </resources>
 <!-- EOF_VERIFIED: strings.xml -->

@@ -51,6 +51,9 @@ object BlackboxV2Store {
     const val MAX_LINE_CHARS = 140
     const val MAX_INFO_DETAIL_CHARS = 96
     const val MAX_INCIDENT_DETAIL_CHARS = 120
+    const val MAX_EXCEPTION_CLASS_CHARS = 48
+    const val MAX_FP_CHARS = 28
+    const val MAX_LEGACY_INCIDENT_BRIEF_LINES = 3
     const val FRAME_HISTOGRAM_WRITE_COOLDOWN_MS = 15_000L
     const val FRAME_HISTOGRAM_MIN_FRAMES = 5
 
@@ -186,7 +189,7 @@ object BlackboxV2Store {
         val failStage: String
     ) {
         fun toBoundedJsonLine(): String {
-            val safeFp = sanitizeAllowlistToken(fp, 20, "NIRA-UNK-00")
+            val safeFp = sanitizeAllowlistToken(fp, MAX_FP_CHARS, "NIRA-UNK-00")
             val safeFrom = allowMode(fromMode)
             val safeTo = allowMode(toMode)
             val safeCodec = allowCodecHolder(codecHolder)
@@ -197,7 +200,7 @@ object BlackboxV2Store {
             val safeBat = battPct.coerceIn(0, 100)
             val safeRam = availRamMb.coerceAtLeast(0)
             val safeStage = sanitizeAllowlistToken(failStage, 20, "UNKNOWN")
-            var safeEx = sanitizeAllowlistToken(exceptionClass, 32, "None")
+            var safeEx = sanitizeAllowlistToken(exceptionClass, MAX_EXCEPTION_CLASS_CHARS, "None")
 
             fun encode(exText: String): String {
                 val obj = JSONObject()
@@ -317,6 +320,14 @@ object BlackboxV2Store {
 
         private var lastInfoCollapseKey: String? = null
         private var lastInfoRepCount: Int = 0
+        private var lastWrittenSeq: Long = 0L
+
+        private fun allocateMonotonicSeqLocked(): Long {
+            val raw = seqProvider()
+            val seq = if (raw > lastWrittenSeq) raw else (lastWrittenSeq + 1L)
+            lastWrittenSeq = seq
+            return seq
+        }
 
         fun getIoErrorCount(): Int = ioErrors.get()
 
@@ -328,14 +339,14 @@ object BlackboxV2Store {
             val safeTag = sanitizeAllowlistToken(tag, 24, "INFO")
             val safeEvent = sanitizeAllowlistToken(event, 36, "EVENT")
             val safeDetail = sanitizeZeroPiiV2(detail, MAX_INFO_DETAIL_CHARS)
-            val upMs = uptimeProvider()
-            val seq = seqProvider()
-            val ts = formatIsoUtcNow()
             val collapseKey = "$safeTag|$safeEvent|$safeDetail"
 
             synchronized(ioLock) {
                 return try {
                     ensureDir()
+                    val upMs = uptimeProvider()
+                    val seq = allocateMonotonicSeqLocked()
+                    val ts = formatIsoUtcNow()
                     val file = infoFile()
                     val lines = readNonBlankLinesLocked(file)
 
@@ -389,8 +400,23 @@ object BlackboxV2Store {
         }
 
         fun appendIncidentSnapshotSync(snapshot: FrozenIncidentSnapshot): Boolean {
-            val line = snapshot.toBoundedJsonLine()
-            return appendRawIncidentLineSync(line)
+            synchronized(ioLock) {
+                return try {
+                    ensureDir()
+                    val orderedSnap = if (snapshot.seq > lastWrittenSeq) {
+                        lastWrittenSeq = snapshot.seq
+                        snapshot
+                    } else {
+                        val monotonicSeq = allocateMonotonicSeqLocked()
+                        snapshot.copy(seq = monotonicSeq)
+                    }
+                    appendRawIncidentLineLocked(orderedSnap.toBoundedJsonLine())
+                    true
+                } catch (_: Throwable) {
+                    ioErrors.incrementAndGet()
+                    false
+                }
+            }
         }
 
         fun appendIncidentEventSync(
@@ -401,36 +427,36 @@ object BlackboxV2Store {
         ): Boolean {
             val safeTag = sanitizeAllowlistToken(tag, 24, "INC")
             val safeEvent = sanitizeAllowlistToken(event, 36, "INCIDENT")
-            val safeFp = if (fp.isNotBlank()) sanitizeAllowlistToken(fp, 20, "") else ""
+            val safeFp = if (fp.isNotBlank()) sanitizeAllowlistToken(fp, MAX_FP_CHARS, "") else ""
             val safeDetail = sanitizeZeroPiiV2(detail, MAX_INCIDENT_DETAIL_CHARS)
-            val obj = JSONObject()
-            obj.put("t", "INC")
-            obj.put("vc", versionCode)
-            obj.put("sid", sid.take(4))
-            obj.put("upMs", uptimeProvider())
-            obj.put("seq", seqProvider())
-            obj.put("tag", safeTag)
-            obj.put("ev", safeEvent)
-            if (safeFp.isNotEmpty()) obj.put("fp", safeFp)
-            if (safeDetail.isNotEmpty()) obj.put("d", safeDetail)
-            return appendRawIncidentLineSync(obj.toString())
-        }
-
-        private fun appendRawIncidentLineSync(jsonLine: String): Boolean {
             synchronized(ioLock) {
                 return try {
                     ensureDir()
-                    val file = incidentFile()
-                    val lines = readNonBlankLinesLocked(file)
-                    lines.add(jsonLine)
-                    val bounded = trimLinesToByteBudget(lines, maxIncidentBytes)
-                    writeAtomicLocked(file, bounded, doFsync = true)
+                    val obj = JSONObject()
+                    obj.put("t", "INC")
+                    obj.put("vc", versionCode)
+                    obj.put("sid", sid.take(4))
+                    obj.put("upMs", uptimeProvider())
+                    obj.put("seq", allocateMonotonicSeqLocked())
+                    obj.put("tag", safeTag)
+                    obj.put("ev", safeEvent)
+                    if (safeFp.isNotEmpty()) obj.put("fp", safeFp)
+                    if (safeDetail.isNotEmpty()) obj.put("d", safeDetail)
+                    appendRawIncidentLineLocked(obj.toString())
                     true
                 } catch (_: Throwable) {
                     ioErrors.incrementAndGet()
                     false
                 }
             }
+        }
+
+        private fun appendRawIncidentLineLocked(jsonLine: String) {
+            val file = incidentFile()
+            val lines = readNonBlankLinesLocked(file)
+            lines.add(jsonLine)
+            val bounded = trimLinesToByteBudget(lines, maxIncidentBytes)
+            writeAtomicLocked(file, bounded, doFsync = true)
         }
 
         fun readInfoLines(maxLines: Int = 40): List<String> {
@@ -880,7 +906,7 @@ object BlackboxV2Store {
                 rssKb = 0L,
                 status = 0,
                 isCurrentVersionFatal = false,
-                descriptionSanitized = sanitizeZeroPiiV2(t.javaClass.simpleName, 32)
+                descriptionSanitized = sanitizeZeroPiiV2(t.javaClass.simpleName, MAX_EXCEPTION_CLASS_CHARS)
             )
             lastExitForensicsV2 = err
             err
@@ -894,6 +920,48 @@ object BlackboxV2Store {
     fun getStats(context: Context): StorageStats = getEngine(context).getStats()
 
     /**
+     * Truncates a `" -> "` breadcrumb chain strictly on separator boundaries (never mid-token),
+     * preserving the most recent complete actions within [maxChars].
+     */
+    fun truncateBreadcrumbChainAtBoundary(rawChain: String?, maxChars: Int = MAX_LINE_CHARS): String {
+        val clean = sanitizeZeroPiiV2(rawChain, MAX_SNAPSHOT_BYTES)
+        if (clean.isEmpty()) return ""
+        val cap = maxChars.coerceIn(16, MAX_SNAPSHOT_BYTES)
+        if (clean.length <= cap) return clean
+        val sep = " -> "
+        val parts = clean.split(sep).map { tok: String -> tok.trim() }.filter { tok: String -> tok.isNotEmpty() }
+        if (parts.isEmpty()) return clean.take(cap)
+        val kept = ArrayList<String>(parts.size)
+        var used = 0
+        for (idx in parts.indices.reversed()) {
+            val token = parts[idx]
+            val added = if (kept.isEmpty()) token.length else (sep.length + token.length)
+            if (used + added > cap) break
+            kept.add(token)
+            used += added
+        }
+        if (kept.isEmpty()) {
+            return parts.last().take(cap)
+        }
+        kept.reverse()
+        return kept.joinToString(sep)
+    }
+
+    /**
+     * Extracts integer `vc` from a JSONL record line, returning null if absent or non-JSON.
+     */
+    fun extractRecordVersionCode(rawLine: String): Int? {
+        val trimmed = rawLine.trim()
+        if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) return null
+        return try {
+            val obj = JSONObject(trimmed)
+            if (obj.has("vc")) obj.optInt("vc", -1).takeIf { v: Int -> v > 0 } else null
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /**
      * Builds the bounded 3-Stage AI Debug Brief (Before -> Incident -> After Heal, <= 16 KB, Zero-PII).
      */
     fun buildThreeStageBrief(
@@ -902,7 +970,8 @@ object BlackboxV2Store {
         userNote: String = "",
         enginePath: String = "",
         fpsMode: String = "",
-        dispMaxHz: Int = 60
+        dispMaxHz: Int = 60,
+        filterCurrentVersionCodeOnly: Boolean = true
     ): String {
         val eng = getEngine(context)
         val exitV2 = getLastExitForensicsV2(context)
@@ -935,7 +1004,8 @@ object BlackboxV2Store {
             ephemeralSummary = shedSummary,
             watchdogLine = "LKG=$lkgBadge | Breaker=$breakerBadge | Lease=$codecOwner",
             stats = stats,
-            infoLines = eng.readInfoLines(20)
+            infoLines = eng.readInfoLines(20),
+            filterCurrentVersionCodeOnly = filterCurrentVersionCodeOnly
         )
     }
 
@@ -961,7 +1031,9 @@ object BlackboxV2Store {
         watchdogLine: String,
         stats: StorageStats,
         infoLines: List<String>,
-        maxBytes: Int = MAX_EXPORT_BYTES
+        maxBytes: Int = MAX_EXPORT_BYTES,
+        filterCurrentVersionCodeOnly: Boolean = true,
+        maxLegacyIncidentLines: Int = MAX_LEGACY_INCIDENT_BRIEF_LINES
     ): String {
         val limit = maxBytes.coerceIn(1024, MAX_EXPORT_BYTES)
         val safeCat = sanitizeZeroPiiV2(categoryKey, 36)
@@ -980,30 +1052,78 @@ object BlackboxV2Store {
         sb.appendLine("--- [1/3 BEFORE] ---")
         sb.appendLine("LastExit : ${sanitizeZeroPiiV2(exitCompact, MAX_LINE_CHARS)}")
         if (priorBreadcrumbs.isNotEmpty()) {
-            sb.appendLine("PrevUI12 : ${sanitizeZeroPiiV2(priorBreadcrumbs.joinToString(" -> "), MAX_LINE_CHARS)}")
+            sb.appendLine("PrevUI12 : ${truncateBreadcrumbChainAtBoundary(priorBreadcrumbs.joinToString(" -> "), MAX_LINE_CHARS)}")
         }
-        sb.appendLine("CurrUI12 : ${sanitizeZeroPiiV2(currentBreadcrumbs, MAX_LINE_CHARS)}")
+        sb.appendLine("CurrUI12 : ${truncateBreadcrumbChainAtBoundary(currentBreadcrumbs, MAX_LINE_CHARS)}")
         sb.appendLine("FramePcg : ${sanitizeZeroPiiV2(frameHistogram, MAX_LINE_CHARS)}")
 
         sb.appendLine("--- [2/3 INCIDENT] ---")
         if (lastSnapshotLine.isNotEmpty()) {
-            sb.appendLine("Snap     : $lastSnapshotLine")
+            val snapVc = extractRecordVersionCode(lastSnapshotLine)
+            if (!filterCurrentVersionCodeOnly || snapVc == null || snapVc == versionCode) {
+                sb.appendLine("Snap     : $lastSnapshotLine")
+            }
         }
+        val currentVcInc = ArrayList<String>(incidentLines.size)
+        val legacyVcInc = ArrayList<String>(incidentLines.size)
+        for (rawInc in incidentLines) {
+            if (!filterCurrentVersionCodeOnly) {
+                currentVcInc.add(rawInc)
+            } else {
+                val recVc = extractRecordVersionCode(rawInc)
+                if (recVc == null || recVc == versionCode) {
+                    currentVcInc.add(rawInc)
+                } else if (recVc < versionCode) {
+                    legacyVcInc.add(rawInc)
+                }
+            }
+        }
+
         val incBudget = (limit * 45) / 100
         var incUsed = 0
-        val keptInc = ArrayList<String>(incidentLines.size)
-        for (i in incidentLines.indices.reversed()) {
-            val ln = sanitizeJsonRecordLineForBrief(incidentLines[i], MAX_INCIDENT_DETAIL_CHARS)
+        val keptInc = ArrayList<String>(currentVcInc.size)
+        for (i in currentVcInc.indices.reversed()) {
+            val ln = sanitizeJsonRecordLineForBrief(currentVcInc[i], MAX_INCIDENT_DETAIL_CHARS)
+            if (ln.isEmpty()) continue
             val b = ln.toByteArray(Charsets.UTF_8).size + 1
             if (incUsed + b > incBudget) break
             keptInc.add(ln)
             incUsed += b
         }
         keptInc.reverse()
-        if (keptInc.isEmpty()) {
+
+        val legacyCap = maxLegacyIncidentLines.coerceIn(0, MAX_LEGACY_INCIDENT_BRIEF_LINES)
+        val keptLegacy = ArrayList<String>(legacyCap)
+        if (filterCurrentVersionCodeOnly && legacyCap > 0 && legacyVcInc.isNotEmpty()) {
+            val legacyHeader = "LegacyInc(vc<$versionCode):"
+            val headerBytes = legacyHeader.toByteArray(Charsets.UTF_8).size + 1
+            if (incUsed + headerBytes < incBudget) {
+                var legUsed = headerBytes
+                for (i in legacyVcInc.indices.reversed()) {
+                    if (keptLegacy.size >= legacyCap) break
+                    val ln = sanitizeJsonRecordLineForBrief(legacyVcInc[i], MAX_INCIDENT_DETAIL_CHARS)
+                    if (ln.isEmpty()) continue
+                    val b = ln.toByteArray(Charsets.UTF_8).size + 1
+                    if (incUsed + legUsed + b > incBudget) break
+                    keptLegacy.add(ln)
+                    legUsed += b
+                }
+                keptLegacy.reverse()
+            }
+        }
+
+        if (keptInc.isEmpty() && keptLegacy.isEmpty()) {
             sb.appendLine("(no incident records)")
         } else {
-            for (ln in keptInc) sb.appendLine(ln)
+            if (keptInc.isEmpty()) {
+                sb.appendLine("(no current-version vc=$versionCode incident records)")
+            } else {
+                for (ln in keptInc) sb.appendLine(ln)
+            }
+            if (keptLegacy.isNotEmpty()) {
+                sb.appendLine("LegacyInc(vc<$versionCode):")
+                for (ln in keptLegacy) sb.appendLine(ln)
+            }
         }
 
         sb.appendLine("--- [3/3 AFTER HEAL] ---")
@@ -1038,7 +1158,7 @@ object BlackboxV2Store {
     }
 
     /**
-     * JSON-aware Zero-PII sanitizer for brief export (V3.7.3):
+     * JSON-aware Zero-PII sanitizer for brief export (V3.7.3 -> V3.7.5):
      * - Restricts PII regexes & length truncation strictly to message/detail fields (`d`, `ex`, `tag`, `ev`)
      *   BEFORE re-serialization so every JSONL line remains valid parseable JSON.
      * - Preserves ISO-8601 `ts` intact (never misclassifying `YYYY-MM-DD` as `[PHONE]`).
@@ -1059,7 +1179,7 @@ object BlackboxV2Store {
                     obj.put("ev", sanitizeAllowlistToken(obj.optString("ev", ""), 36, "EVENT"))
                 }
                 if (obj.has("ex")) {
-                    obj.put("ex", sanitizeAllowlistToken(obj.optString("ex", ""), 32, "None"))
+                    obj.put("ex", sanitizeAllowlistToken(obj.optString("ex", ""), MAX_EXCEPTION_CLASS_CHARS, "None"))
                 }
                 if (obj.has("ts")) {
                     val rawTs = obj.optString("ts", "").trim()
@@ -1141,6 +1261,8 @@ object BlackboxV2Store {
     }
 
     fun nextSeq(): Long = seqCounter.incrementAndGet()
+
+    fun currentSeq(): Long = seqCounter.get()
 
     fun currentUptimeMs(): Long {
         return try {

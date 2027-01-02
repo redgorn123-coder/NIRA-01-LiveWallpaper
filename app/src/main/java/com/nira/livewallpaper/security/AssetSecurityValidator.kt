@@ -25,8 +25,10 @@ import java.util.Locale
 object AssetSecurityValidator {
 
     const val DEFAULT_MAX_IMAGE_DIM = 2048
+    const val MAX_IMAGE_FILE_BYTES: Long = 8L * 1024L * 1024L
     const val MAX_DIRECT_VIDEO_BYTES: Long = 15L * 1024L * 1024L
     const val MAX_GLB_V2_BYTES: Long = 5L * 1024L * 1024L
+    const val GLB_CHUNK_TYPE_JSON: Long = 0x4E4F534AL // "JSON" (little-endian)
     private const val IO_BUFFER_BYTES = 16 * 1024
 
     val ZIP_PACK_ALLOWED_EXTENSIONS: Set<String> = setOf("png", "webp", "json", "glsl")
@@ -36,14 +38,21 @@ object AssetSecurityValidator {
     val ZIP_PACK_BLOCKED_EXTENSIONS: Set<String> = ALWAYS_BLOCKED_EXTENSIONS + setOf("mp4", "webm", "mov", "mkv")
     val ALLOWED_MP4_BRANDS: Set<String> = setOf("isom", "mp41", "mp42", "avc1")
 
+    val PUBLIC_WILDCARD_R2_SUFFIXES: Set<String> = setOf(
+        ".r2.dev",
+        ".workers.dev",
+        ".r2.cloudflarestorage.com"
+    )
+
+    val STRICT_PRODUCTION_ALLOWED_HOSTS: Set<String> = setOf(
+        ".nira-assets.app"
+    )
+
     val DEFAULT_R2_ALLOWED_HOSTS: Set<String> = setOf(
         ".r2.dev",
         ".workers.dev",
         ".r2.cloudflarestorage.com",
-        ".nira-assets.app",
-        "r2.example.com",
-        "cdn.example.com",
-        "r2-themes.example.com"
+        ".nira-assets.app"
     )
 
     private val WALL_ID_REGEX = Regex("^[a-zA-Z0-9_-]{2,64}$")
@@ -198,32 +207,41 @@ object AssetSecurityValidator {
     }
 
     /**
-     * Validates a binary glTF 2.0 (`.glb`) container header (`glTF` magic + version 2 + <= 5 MB).
+     * Validates a binary glTF 2.0 (`.glb`) container header + first JSON chunk header:
+     * - Reads >= 20 bytes, enforces `totalSizeBytes in 22L..MAX_GLB_V2_BYTES`
+     * - Enforces `declaredLen == totalSizeBytes`
+     * - Enforces first chunk type == `0x4E4F534AL` ("JSON"), `firstChunkLen >= 2L`,
+     *   4-byte alignment (`firstChunkLen % 4L == 0L`), and `20L + firstChunkLen <= totalSizeBytes`.
      */
     fun isValidGlbV2(bytes: ByteArray, totalSizeBytes: Long = bytes.size.toLong()): Boolean {
-        if (bytes.size < 12) return false
-        if (totalSizeBytes < 12L || totalSizeBytes > MAX_GLB_V2_BYTES) return false
+        if (bytes.size < 20) return false
+        if (totalSizeBytes < 22L || totalSizeBytes > MAX_GLB_V2_BYTES) return false
         for (i in GLB_MAGIC.indices) {
             if (bytes[i] != GLB_MAGIC[i]) return false
         }
         val version = readUInt32LE(bytes, 4)
         if (version != 2L) return false
         val declaredLen = readUInt32LE(bytes, 8)
-        if (declaredLen < 12L || declaredLen > MAX_GLB_V2_BYTES) return false
+        if (declaredLen != totalSizeBytes) return false
+        val firstChunkLen = readUInt32LE(bytes, 12)
+        val firstChunkType = readUInt32LE(bytes, 16)
+        if (firstChunkType != GLB_CHUNK_TYPE_JSON) return false
+        if (firstChunkLen < 2L || (firstChunkLen % 4L) != 0L) return false
+        if (20L + firstChunkLen > totalSizeBytes) return false
         return true
     }
 
-    fun isValidPngFile(file: File): Boolean = readHeaderBytes(file, 16)?.let { isValidPngMagic(it) } == true
+    fun isValidPngFile(file: File): Boolean = readHeaderBytes(file, 16)?.let { bytes: ByteArray -> isValidPngMagic(bytes) } == true
 
-    fun isValidWebpFile(file: File): Boolean = readHeaderBytes(file, 16)?.let { isValidWebpMagic(it) } == true
+    fun isValidWebpFile(file: File): Boolean = readHeaderBytes(file, 16)?.let { bytes: ByteArray -> isValidWebpMagic(bytes) } == true
 
-    fun isValidMp4File(file: File): Boolean = readHeaderBytes(file, 64)?.let { isValidMp4Magic(it) } == true
+    fun isValidMp4File(file: File): Boolean = readHeaderBytes(file, 64)?.let { bytes: ByteArray -> isValidMp4Magic(bytes) } == true
 
     fun isValidGlbV2File(file: File): Boolean {
         if (!file.isFile) return false
         val len = file.length()
-        if (len < 12L || len > MAX_GLB_V2_BYTES) return false
-        val header = readHeaderBytes(file, 16) ?: return false
+        if (len < 22L || len > MAX_GLB_V2_BYTES) return false
+        val header = readHeaderBytes(file, 24) ?: return false
         return isValidGlbV2(header, len)
     }
 
@@ -242,12 +260,15 @@ object AssetSecurityValidator {
     }
 
     /**
-     * Guards against decompression bombs by probing image dimensions without decoding full pixels.
+     * Guards against decompression bombs by probing image dimensions without decoding full pixels,
+     * and enforces a hard <= 8 MB compressed file ceiling.
      * Uses `BitmapFactory.Options.inJustDecodeBounds = true` on Android and falls back to strict
      * PNG (`IHDR`) / WebP (`VP8`/`VP8L`/`VP8X`) header parsing when running on pure JVM stubs.
      */
     fun isWithinImageBounds(file: File, maxDim: Int = DEFAULT_MAX_IMAGE_DIM): Boolean {
-        if (maxDim <= 0 || !file.isFile || file.length() <= 0L) return false
+        if (maxDim <= 0 || !file.isFile) return false
+        val len = file.length()
+        if (len <= 0L || len > MAX_IMAGE_FILE_BYTES) return false
         val header = readHeaderBytes(file, 64) ?: return false
         if (!isValidPngMagic(header) && !isValidWebpMagic(header)) return false
 
@@ -335,7 +356,7 @@ object AssetSecurityValidator {
 
     fun computeFileSha256Bytes(file: File): ByteArray {
         val md = MessageDigest.getInstance("SHA-256")
-        FileInputStream(file).use { input ->
+        FileInputStream(file).use { input: FileInputStream ->
             val buf = ByteArray(IO_BUFFER_BYTES)
             while (true) {
                 val read = input.read(buf)
@@ -392,6 +413,42 @@ object AssetSecurityValidator {
     }
 
     /**
+     * Resolves allowed R2 hosts. When [productionStrictHostLock] is true (Queue 9C production rollout),
+     * public shared wildcards (`.r2.dev`, `.workers.dev`, `.r2.cloudflarestorage.com`) and example domains
+     * are strictly stripped so only pinned production domains (e.g. `cdn.nira-assets.app` / `.nira-assets.app`) pass.
+     */
+    fun resolveAllowedR2Hosts(
+        productionStrictHostLock: Boolean,
+        pinnedProductionHosts: Set<String> = STRICT_PRODUCTION_ALLOWED_HOSTS
+    ): Set<String> {
+        if (!productionStrictHostLock) return DEFAULT_R2_ALLOWED_HOSTS
+        val locked = LinkedHashSet<String>()
+        for (raw in pinnedProductionHosts) {
+            val norm = raw.trim().lowercase(Locale.US)
+            if (norm.isEmpty()) continue
+            if (norm in PUBLIC_WILDCARD_R2_SUFFIXES) continue
+            if (norm == "example.com" || norm.endsWith(".example.com")) continue
+            locked.add(norm)
+        }
+        return locked
+    }
+
+    /**
+     * Queue 9C Production Host Lock: verifies [rawUrl] is HTTPS and matches only pinned production
+     * hostnames (strictly rejecting `.r2.dev`, `.workers.dev`, `.r2.cloudflarestorage.com`, and `*.example.com`).
+     */
+    fun isAllowedProductionHttpsHost(
+        rawUrl: String?,
+        pinnedProductionHosts: Set<String> = STRICT_PRODUCTION_ALLOWED_HOSTS
+    ): Boolean {
+        val strictHosts = resolveAllowedR2Hosts(
+            productionStrictHostLock = true,
+            pinnedProductionHosts = pinnedProductionHosts
+        )
+        return strictHosts.isNotEmpty() && isAllowedHttpsHost(rawUrl, strictHosts)
+    }
+
+    /**
      * Enforces HTTPS-only URL + strict host allowlist matching (exact host or `.suffix` match).
      */
     fun isAllowedHttpsHost(
@@ -418,6 +475,136 @@ object AssetSecurityValidator {
             false
         } catch (_: Throwable) {
             false
+        }
+    }
+
+    /**
+     * Streaming 7-Gate `DIRECT_VIDEO_MP4` validator & atomic installer (V3.7.5 — Zero 15 MB heap copy).
+     * Strictly targets `<vaultRootDir>/wallpapers/<wallId>/<media_vN.mp4>`, runs `fd.sync()` before `renameTo()`,
+     * and never buffers the entire MP4 in RAM.
+     */
+    fun validateAndInstallDirectVideoMp4Atomic(
+        vaultRootDir: File,
+        stagingRootDir: File,
+        wallId: String,
+        mediaFileName: String,
+        sourceUrl: String,
+        stagedFile: File,
+        expectedSha256Hex: String,
+        allowedHosts: Set<String> = DEFAULT_R2_ALLOWED_HOSTS
+    ): DirectVideoValidationResult {
+        // Gate 1: Strict wallId & media_vN.mp4 filename
+        val cleanWallId = wallId.trim()
+        val cleanMediaName = mediaFileName.trim()
+        if (!isValidVaultId(cleanWallId)) {
+            return DirectVideoValidationResult(false, 1, "GATE1_INVALID_WALL_ID", "Invalid wallId")
+        }
+        if (!isValidDirectVideoFileName(cleanMediaName)) {
+            return DirectVideoValidationResult(false, 1, "GATE1_INVALID_MEDIA_NAME", "Expected media_vN.mp4")
+        }
+
+        // Gate 2: HTTPS-only URL + strict host allowlist
+        if (!isAllowedHttpsHost(sourceUrl, allowedHosts)) {
+            return DirectVideoValidationResult(false, 2, "GATE2_HOST_BLOCKED", "Blocked non-HTTPS or disallowed host")
+        }
+
+        // Gate 3: Strict <= 15 MB size ceiling
+        if (!stagedFile.isFile) {
+            return DirectVideoValidationResult(false, 3, "GATE3_STAGED_MISSING", "Staged MP4 file missing")
+        }
+        val sizeBytes = stagedFile.length()
+        if (sizeBytes < 12L || sizeBytes > MAX_DIRECT_VIDEO_BYTES) {
+            return DirectVideoValidationResult(false, 3, "GATE3_SIZE_OUT_OF_BOUNDS", "MP4 size exceeds 15 MB or empty")
+        }
+
+        // Gate 4: Constant-time streaming SHA-256 verification via MessageDigest.isEqual
+        if (!verifyFileSha256ConstantTime(stagedFile, expectedSha256Hex)) {
+            return DirectVideoValidationResult(false, 4, "GATE4_SHA256_MISMATCH", "SHA-256 mismatch")
+        }
+
+        // Gate 5: Strict ISO BMFF `ftyp` magic bytes + allowed brands (isom/mp41/mp42/avc1)
+        val header = readHeaderBytes(stagedFile, 64)
+        if (header == null || !isValidMp4Magic(header)) {
+            return DirectVideoValidationResult(false, 5, "GATE5_INVALID_MP4_MAGIC", "Invalid MP4 ftyp magic or brand")
+        }
+
+        // Gate 6: Anti-executable header & canonical vault destination confinement
+        if (startsWithForbiddenExecutableHeader(header)) {
+            return DirectVideoValidationResult(false, 6, "GATE6_FORBIDDEN_EXECUTABLE", "Executable header blocked")
+        }
+        val wallDir = File(File(vaultRootDir, "wallpapers"), cleanWallId)
+        val finalFile = File(wallDir, cleanMediaName)
+        if (!isSafeDestination(vaultRootDir, finalFile)) {
+            return DirectVideoValidationResult(false, 6, "GATE6_PATH_ESCAPE", "Destination escaped vault confinement")
+        }
+
+        // Gate 7: Streaming copy to swapTmp + fd.sync() + atomic rename into nira_vault/wallpapers/<wallId>/
+        val swapTmp = File(wallDir, "$cleanMediaName.swap_tmp")
+        val swapBak = File(wallDir, "$cleanMediaName.swap_bak")
+        return try {
+            if (!stagingRootDir.exists()) stagingRootDir.mkdirs()
+            wallDir.mkdirs()
+            if (!isSafeDestination(vaultRootDir, finalFile)) {
+                return DirectVideoValidationResult(false, 7, "GATE7_CONFINEMENT_FAIL", "Post-mkdir confinement failed")
+            }
+            if (swapTmp.exists()) swapTmp.delete()
+            if (swapBak.exists()) swapBak.delete()
+
+            FileInputStream(stagedFile).use { input: FileInputStream ->
+                FileOutputStream(swapTmp).use { output: FileOutputStream ->
+                    val buf = ByteArray(IO_BUFFER_BYTES)
+                    while (true) {
+                        val read = input.read(buf)
+                        if (read <= 0) break
+                        output.write(buf, 0, read)
+                    }
+                    output.flush()
+                    try {
+                        output.fd.sync()
+                    } catch (_: Throwable) {
+                    }
+                }
+            }
+
+            if (!isValidMp4File(swapTmp) || !verifyFileSha256ConstantTime(swapTmp, expectedSha256Hex)) {
+                swapTmp.delete()
+                return DirectVideoValidationResult(false, 7, "GATE7_SWAP_VERIFY_FAIL", "Swapped temp verification failed")
+            }
+
+            var backedUp = false
+            try {
+                if (finalFile.exists()) {
+                    if (!finalFile.renameTo(swapBak)) {
+                        throw IllegalStateException("Cannot back up existing wallpaper media")
+                    }
+                    backedUp = true
+                }
+                if (!swapTmp.renameTo(finalFile)) {
+                    throw IllegalStateException("Atomic rename to final wallpaper failed")
+                }
+                if (backedUp && swapBak.exists()) swapBak.delete()
+            } catch (swapErr: Throwable) {
+                if (finalFile.exists()) finalFile.delete()
+                if (backedUp && swapBak.exists()) swapBak.renameTo(finalFile)
+                if (swapTmp.exists()) swapTmp.delete()
+                throw swapErr
+            }
+
+            DirectVideoValidationResult(
+                allowed = true,
+                failedGate = 0,
+                code = "DIRECT_MP4_OK",
+                detail = "Verified all 7 gates (streaming + fsync) and swapped atomically",
+                installedFile = finalFile
+            )
+        } catch (t: Throwable) {
+            if (swapTmp.exists()) swapTmp.delete()
+            DirectVideoValidationResult(
+                allowed = false,
+                failedGate = 7,
+                code = "GATE7_ATOMIC_SWAP_FAIL",
+                detail = (t.message ?: t.javaClass.simpleName).take(80)
+            )
         }
     }
 
@@ -484,9 +671,13 @@ object AssetSecurityValidator {
         val swapBak = File(wallDir, "$cleanMediaName.swap_bak")
         return try {
             stageDir.mkdirs()
-            FileOutputStream(stageFile).use { fos ->
+            FileOutputStream(stageFile).use { fos: FileOutputStream ->
                 fos.write(mp4Bytes)
                 fos.flush()
+                try {
+                    fos.fd.sync()
+                } catch (_: Throwable) {
+                }
             }
             if (!isValidMp4File(stageFile) || !verifyFileSha256ConstantTime(stageFile, expectedSha256Hex)) {
                 stageFile.delete()
@@ -501,8 +692,8 @@ object AssetSecurityValidator {
             if (swapTmp.exists()) swapTmp.delete()
             if (swapBak.exists()) swapBak.delete()
 
-            FileInputStream(stageFile).use { input ->
-                FileOutputStream(swapTmp).use { output ->
+            FileInputStream(stageFile).use { input: FileInputStream ->
+                FileOutputStream(swapTmp).use { output: FileOutputStream ->
                     val buf = ByteArray(IO_BUFFER_BYTES)
                     while (true) {
                         val read = input.read(buf)
@@ -510,6 +701,10 @@ object AssetSecurityValidator {
                         output.write(buf, 0, read)
                     }
                     output.flush()
+                    try {
+                        output.fd.sync()
+                    } catch (_: Throwable) {
+                    }
                 }
             }
 
@@ -578,7 +773,7 @@ object AssetSecurityValidator {
         return try {
             val toRead = minOf(file.length(), maxBytes.toLong()).toInt()
             val buf = ByteArray(toRead)
-            FileInputStream(file).use { input ->
+            FileInputStream(file).use { input: FileInputStream ->
                 var offset = 0
                 while (offset < toRead) {
                     val r = input.read(buf, offset, toRead - offset)

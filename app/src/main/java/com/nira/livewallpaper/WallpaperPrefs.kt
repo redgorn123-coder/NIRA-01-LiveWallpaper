@@ -2,6 +2,7 @@ package com.nira.livewallpaper
 
 import android.content.Context
 import org.json.JSONObject
+import java.util.Locale
 import java.util.UUID
 
 /**
@@ -194,6 +195,10 @@ object WallpaperPrefs {
     const val KEY_TRIGGER_ONLY_VIDEO_ENABLED = "local_trigger_only_video_enabled"
     const val KEY_HAPTIC_FEEDBACK_ENABLED = "local_haptic_feedback_enabled"
     const val KEY_V374_BRIGHTNESS_PARITY_MIGRATED = "local_v374_brightness_parity_migrated"
+    // V3.7.5 Hardening Patch Local-Only Banner Ack & VC Tracking Keys (Never Synced to Firestore)
+    const val KEY_ACKED_INCIDENT_SEQ = "local_acked_incident_seq"
+    const val KEY_LAST_SEEN_APP_VC = "local_last_seen_app_vc"
+    const val KEY_SAFE_MODE_SEEN_EPOCH_MS = "local_safe_mode_seen_epoch_ms"
 
     const val WIDGET_GLASS_AMOLED = "amoled_solid"
     const val WIDGET_GLASS_FROST_65 = "frost_65"
@@ -216,7 +221,7 @@ object WallpaperPrefs {
     const val FALLBACK_CHARACTER_ID = "nira_01"
     const val DEFAULT_STAGE_ASSET = "stages/cyberlab_calm.png"
     const val DEFAULT_SHOW_CHARACTER = true
-    const val DEFAULT_PATCH_VERSION = "Bundled V3.7.4"
+    const val DEFAULT_PATCH_VERSION = "Bundled V3.7.5"
     const val DEFAULT_PATCH_MANIFEST_URL = "https://redgorn123-coder.github.io/NIRA-01-LiveWallpaper/patch_manifest.json"
 
     // Local-Only 3D Resolution Quality ("low" | "medium" | "high")
@@ -263,7 +268,8 @@ object WallpaperPrefs {
                 prefs.edit().putBoolean(KEY_ONBOARDING_COMPLETED, true).apply()
             }
         }
-        if (curPatchVer.equals("Bundled V3.7.3", ignoreCase = true) ||
+        if (curPatchVer.equals("Bundled V3.7.4", ignoreCase = true) ||
+            curPatchVer.equals("Bundled V3.7.3", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.7.2", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.7.1", ignoreCase = true) ||
             curPatchVer.equals("Bundled V3.7.0", ignoreCase = true) ||
@@ -299,11 +305,26 @@ object WallpaperPrefs {
         ) {
             prefs.edit().putString(KEY_ACTIVE_PATCH_VERSION, DEFAULT_PATCH_VERSION).apply()
         }
-        if (!prefs.getBoolean(KEY_V374_BRIGHTNESS_PARITY_MIGRATED, false)) {
+        val prevSeenVc = prefs.getInt(KEY_LAST_SEEN_APP_VC, 0)
+        if (prevSeenVc != BuildConfig.VERSION_CODE) {
+            if (prevSeenVc != 0 && SafeModeStateGuard.isSafeModeRecovered(context)) {
+                SafeModeStateGuard.dismissSafeModeBanner(context)
+            }
+            prefs.edit()
+                .putInt(KEY_LAST_SEEN_APP_VC, BuildConfig.VERSION_CODE)
+                .putLong(KEY_SAFE_MODE_SEEN_EPOCH_MS, 0L)
+                .apply()
+        }
+        val activeModeNow = prefs.getString(KEY_THEME_MODE, DEFAULT_THEME_MODE)?.trim()?.lowercase(Locale.US).orEmpty()
+        if (!prefs.getBoolean(KEY_V374_BRIGHTNESS_PARITY_MIGRATED, false) ||
+            (activeModeNow == THEME_USER_VIDEO && prefs.getBoolean(KEY_AMOLED_DIM, DEFAULT_AMOLED_DIM))
+        ) {
             val v374Ed = prefs.edit()
-            val presetNow = prefs.getString(KEY_STYLE_PRESET, DEFAULT_STYLE_PRESET)?.trim()?.lowercase().orEmpty()
+            val presetNow = prefs.getString(KEY_STYLE_PRESET, DEFAULT_STYLE_PRESET)?.trim()?.lowercase(Locale.US).orEmpty()
             val exp3dNow = prefs.getBoolean(KEY_ENABLE_3D_EXPERIMENTAL, DEFAULT_ENABLE_3D_EXPERIMENTAL)
-            if (presetNow != "amoled_eco" && !exp3dNow && prefs.getBoolean(KEY_AMOLED_DIM, DEFAULT_AMOLED_DIM)) {
+            val shouldClearAmoled = (activeModeNow == THEME_USER_VIDEO || (presetNow != "amoled_eco" && !exp3dNow)) &&
+                prefs.getBoolean(KEY_AMOLED_DIM, DEFAULT_AMOLED_DIM)
+            if (shouldClearAmoled) {
                 v374Ed.putBoolean(KEY_AMOLED_DIM, false)
             }
             v374Ed.putBoolean(KEY_V374_BRIGHTNESS_PARITY_MIGRATED, true)
@@ -313,7 +334,7 @@ object WallpaperPrefs {
         val editor = prefs.edit()
         editor.putBoolean(KEY_SHOW_CHARACTER, true)
         val exp3d = prefs.getBoolean(KEY_ENABLE_3D_EXPERIMENTAL, DEFAULT_ENABLE_3D_EXPERIMENTAL)
-        val preset = prefs.getString(KEY_STYLE_PRESET, DEFAULT_STYLE_PRESET)?.trim()?.lowercase().orEmpty()
+        val preset = prefs.getString(KEY_STYLE_PRESET, DEFAULT_STYLE_PRESET)?.trim()?.lowercase(Locale.US).orEmpty()
         val storedDim = prefs.getFloat(KEY_STAGE_RING_DIM, DEFAULT_STAGE_RING_DIM)
         if (!exp3d && preset != "amoled_eco" && storedDim in 0.65f..0.76f) {
             editor.putFloat(KEY_STAGE_RING_DIM, 0.00f)
@@ -328,11 +349,11 @@ object WallpaperPrefs {
 
     /**
      * V3.7.4 Brightness Parity Guard: clears orphaned AMOLED dim carry-over when applying standard
-     * daytime modes (or switching into User Video from an older amoled_eco preset).
+     * daytime modes (or switching into User Video / Custom Studio Video from an older amoled_eco preset).
      */
     fun clearNonAmoledBrightnessDimCarryOver(context: Context, forceClearForVideoMode: Boolean = false) {
         val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-        val presetNow = prefs.getString(KEY_STYLE_PRESET, DEFAULT_STYLE_PRESET)?.trim()?.lowercase().orEmpty()
+        val presetNow = prefs.getString(KEY_STYLE_PRESET, DEFAULT_STYLE_PRESET)?.trim()?.lowercase(Locale.US).orEmpty()
         if (forceClearForVideoMode || presetNow != "amoled_eco") {
             val ed = prefs.edit()
             var dirty = false
@@ -792,16 +813,24 @@ object WallpaperPrefs {
             .apply()
     }
 
+    fun sanitizeNightDimStrength(rawStrength: Float): Float {
+        return if (rawStrength.isFinite()) {
+            rawStrength.coerceIn(0.65f, 0.80f)
+        } else {
+            NightModeScheduler.DEFAULT_NIGHT_DIM_STRENGTH
+        }
+    }
+
     fun getNightDimStrength(context: Context): Float {
-        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        val raw = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             .getFloat(KEY_NIGHT_DIM_STRENGTH, NightModeScheduler.DEFAULT_NIGHT_DIM_STRENGTH)
-            .coerceIn(0.65f, 0.80f)
+        return sanitizeNightDimStrength(raw)
     }
 
     fun setNightDimStrength(context: Context, strength: Float) {
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putFloat(KEY_NIGHT_DIM_STRENGTH, strength.coerceIn(0.65f, 0.80f))
+            .putFloat(KEY_NIGHT_DIM_STRENGTH, sanitizeNightDimStrength(strength))
             .apply()
     }
 
@@ -2291,6 +2320,46 @@ object WallpaperPrefs {
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_HAPTIC_FEEDBACK_ENABLED, enabled)
+            .apply()
+    }
+
+    fun getAckedIncidentSeq(context: Context): Long {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getLong(KEY_ACKED_INCIDENT_SEQ, 0L)
+            .coerceAtLeast(0L)
+    }
+
+    fun setAckedIncidentSeq(context: Context, seq: Long) {
+        val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        val cur = prefs.getLong(KEY_ACKED_INCIDENT_SEQ, 0L).coerceAtLeast(0L)
+        val next = maxOf(cur, seq.coerceAtLeast(0L))
+        if (next != cur) {
+            prefs.edit().putLong(KEY_ACKED_INCIDENT_SEQ, next).apply()
+        }
+    }
+
+    fun getLastSeenAppVc(context: Context): Int {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getInt(KEY_LAST_SEEN_APP_VC, 0)
+    }
+
+    fun setLastSeenAppVc(context: Context, vc: Int) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_LAST_SEEN_APP_VC, vc)
+            .apply()
+    }
+
+    fun getSafeModeSeenEpochMs(context: Context): Long {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getLong(KEY_SAFE_MODE_SEEN_EPOCH_MS, 0L)
+            .coerceAtLeast(0L)
+    }
+
+    fun setSafeModeSeenEpochMs(context: Context, epochMs: Long) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putLong(KEY_SAFE_MODE_SEEN_EPOCH_MS, epochMs.coerceAtLeast(0L))
             .apply()
     }
 

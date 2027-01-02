@@ -30,6 +30,7 @@ object EmergencyMedicV2 {
     const val SAFE_FLOOR_FAILURE_THRESHOLD = 3 // Strictly > 2 failures within 60s
     const val SOFT_HANDOFF_DELAY_MS = 150L
     const val BANNER_COOLDOWN_MS = 60_000L
+    const val BANNER_TTL_MS = 1_800_000L // 30 minutes stale banner guard TTL
     const val LOW_RAM_PREFLIGHT_MB = 320
     const val RESTORE_RAM_HEALTHY_MB = 384
 
@@ -45,6 +46,7 @@ object EmergencyMedicV2 {
 
     enum class IncidentCode(val code: String) {
         CODEC_01("NIRA-CODEC-01"),
+        MEDIA_UNSUPPORTED("NIRA-MEDIA-UNSUPPORTED"),
         EGL_02("NIRA-EGL-02"),
         BMP_03("NIRA-BMP-03"),
         THM_04("NIRA-THM-04"),
@@ -166,6 +168,18 @@ object EmergencyMedicV2 {
         private var rescueBannerReason: String = ""
 
         @Volatile
+        private var rescueBannerIncidentSeq: Long = 0L
+
+        @Volatile
+        private var rescueBannerIncidentUpMs: Long = -1L
+
+        @Volatile
+        private var rescueBannerIncidentVc: Int = 0
+
+        @Volatile
+        private var latestIncidentSeq: Long = 0L
+
+        @Volatile
         private var lastBannerShownUptimeMs: Long = -1L
 
         fun getEphemeralShedMask(): Int = shedMask
@@ -195,6 +209,14 @@ object EmergencyMedicV2 {
             }
         }
 
+        fun getLatestIncidentSeq(): Long = latestIncidentSeq
+
+        fun getBannerIncidentSeq(): Long = rescueBannerIncidentSeq
+
+        fun getBannerIncidentUpMs(): Long = rescueBannerIncidentUpMs
+
+        fun getBannerIncidentVc(): Int = rescueBannerIncidentVc
+
         fun isBannerPendingWithCooldown(): Boolean {
             if (!rescueBannerPending) return false
             val now = uptimeProvider()
@@ -203,6 +225,24 @@ object EmergencyMedicV2 {
                 return false
             }
             return true
+        }
+
+        fun isBannerEligible(
+            ackedIncidentSeq: Long,
+            currentVersionCode: Int,
+            circuitTripped: Boolean
+        ): Boolean {
+            return shouldAutoShowRescueBannerPure(
+                bannerPending = rescueBannerPending,
+                incidentSeq = rescueBannerIncidentSeq,
+                incidentUpMs = rescueBannerIncidentUpMs,
+                incidentVc = rescueBannerIncidentVc,
+                ackedIncidentSeq = ackedIncidentSeq,
+                currentVersionCode = currentVersionCode,
+                nowUpMs = uptimeProvider(),
+                lastBannerShownUpMs = lastBannerShownUptimeMs,
+                circuitTripped = circuitTripped
+            )
         }
 
         fun getPendingRescueReason(): String = rescueBannerReason
@@ -214,12 +254,26 @@ object EmergencyMedicV2 {
         fun dismissBanner() {
             rescueBannerPending = false
             rescueBannerReason = ""
+            rescueBannerIncidentSeq = 0L
+            rescueBannerIncidentUpMs = -1L
+            rescueBannerIncidentVc = 0
             lastBannerShownUptimeMs = uptimeProvider()
         }
 
-        fun armBanner(reason: String) {
+        fun armBanner(
+            reason: String,
+            incidentSeq: Long = 0L,
+            incidentUpMs: Long = uptimeProvider(),
+            incidentVc: Int = 0
+        ) {
             rescueBannerPending = true
             rescueBannerReason = BlackboxV2Store.sanitizeZeroPiiV2(reason, 48)
+            rescueBannerIncidentSeq = incidentSeq.coerceAtLeast(0L)
+            rescueBannerIncidentUpMs = incidentUpMs
+            rescueBannerIncidentVc = incidentVc
+            if (incidentSeq > latestIncidentSeq) {
+                latestIncidentSeq = incidentSeq
+            }
         }
 
         fun formatShedSummary(): String {
@@ -236,6 +290,8 @@ object EmergencyMedicV2 {
 
         /**
          * Executes deterministic 4-Step Ladder with strict Record-Before-Heal & Bounded 1x/60s Retry.
+         * Unsupported media (`MEDIA_UNSUPPORTED`) bypasses Step 1 soft-handoff & CircuitBreaker completely
+         * and falls back directly to poster/2.5D stage.
          */
         fun executeLadder(
             code: IncidentCode,
@@ -252,6 +308,29 @@ object EmergencyMedicV2 {
 
             // IRON RULE #1: Record-Before-Heal (always write Frozen Snapshot BEFORE recovery)
             recordSnapshotBeforeHeal(snapshot)
+            if (snapshot.seq > latestIncidentSeq) {
+                latestIncidentSeq = snapshot.seq
+            }
+
+            if (code == IncidentCode.MEDIA_UNSUPPORTED) {
+                // Unsupported container/codec file: skip Step 1 soft-handoff & NEVER trip CircuitBreaker
+                val appliedMask = SHED_VIDEO_OES
+                applyEphemeralShed(appliedMask)
+                val healedOk = onStep2LayerShed(appliedMask)
+                val detail = "media_unsupported_fallback_poster"
+                val elapsedMs = (uptimeProvider() - startMs).coerceAtLeast(0L)
+                recordHealOutcome(code.code, healedOk, RecoveryStep.STEP_2_LAYER_SHEDDING.stepNumber, elapsedMs, detail)
+                return RecoveryOutcome(
+                    fp = code,
+                    step = RecoveryStep.STEP_2_LAYER_SHEDDING,
+                    healedOk = healedOk,
+                    boundedRetryConsumed = false,
+                    handedOffToCircuitBreaker = false,
+                    appliedShedMask = appliedMask,
+                    elapsedMs = elapsedMs,
+                    detail = detail
+                )
+            }
 
             val recentCount: Int
             val canRetryStep1: Boolean
@@ -284,7 +363,7 @@ object EmergencyMedicV2 {
                 handedOffToBreaker = true
                 onTripCircuitBreaker("${code.code}:SAFE_FLOOR_n$recentCount")
                 healedOk = onStep4SafeFloor()
-                armBanner("${code.code} SafeFloor")
+                armBanner("${code.code} SafeFloor", snapshot.seq, snapshot.upMs, snapshot.vc)
                 detail = "safe_floor_25d n60s=$recentCount"
             } else if (code == IncidentCode.CODEC_01 && canRetryStep1) {
                 // Step 1: Soft Handoff (release preview lease -> 150 ms -> re-bind, max 1x per 60s)
@@ -320,7 +399,7 @@ object EmergencyMedicV2 {
                 }
                 healedOk = onStep2LayerShed(appliedMask)
                 if (code != IncidentCode.THM_04) {
-                    armBanner("${code.code} LayerShed")
+                    armBanner("${code.code} LayerShed", snapshot.seq, snapshot.upMs, snapshot.vc)
                 }
                 detail = "shed=${formatShedSummary()}"
             } else if (code == IncidentCode.STUDIO_OOM || code == IncidentCode.STUDIO_CODEC) {
@@ -336,7 +415,7 @@ object EmergencyMedicV2 {
                 handedOffToBreaker = true
                 onTripCircuitBreaker("${code.code}:EGL_LKG_ROLLBACK")
                 healedOk = onStep3LkgRollback()
-                armBanner("${code.code} LKG")
+                armBanner("${code.code} LKG", snapshot.seq, snapshot.upMs, snapshot.vc)
                 detail = "lkg_tier_c_rollback"
             }
 
@@ -366,6 +445,66 @@ object EmergencyMedicV2 {
     }
 
     /**
+     * Pure-JVM Stale Banner Guard (V3.7.5):
+     * Enforces vc == currentVersionCode, incidentSeq > ackedIncidentSeq, and 30-min TTL when breaker is OK.
+     */
+    fun shouldAutoShowRescueBannerPure(
+        bannerPending: Boolean,
+        incidentSeq: Long,
+        incidentUpMs: Long,
+        incidentVc: Int,
+        ackedIncidentSeq: Long,
+        currentVersionCode: Int,
+        nowUpMs: Long,
+        lastBannerShownUpMs: Long,
+        circuitTripped: Boolean,
+        safeModeRecovered: Boolean = false,
+        safeModeRecordedVc: Int = currentVersionCode,
+        safeModeAgeMs: Long = 0L,
+        bannerCooldownMs: Long = BANNER_COOLDOWN_MS,
+        bannerTtlMs: Long = BANNER_TTL_MS
+    ): Boolean {
+        val cooldownActive = lastBannerShownUpMs >= 0L && (nowUpMs - lastBannerShownUpMs) < bannerCooldownMs
+        if (cooldownActive) return false
+
+        if (bannerPending) {
+            if (incidentVc > 0 && incidentVc != currentVersionCode) return false
+            if (incidentSeq > 0L && incidentSeq <= ackedIncidentSeq) return false
+            val ageMs = if (incidentUpMs >= 0L) (nowUpMs - incidentUpMs).coerceAtLeast(0L) else 0L
+            if (incidentUpMs >= 0L && ageMs > bannerTtlMs && !circuitTripped) return false
+            return true
+        }
+
+        if (safeModeRecovered) {
+            if (safeModeRecordedVc > 0 && safeModeRecordedVc != currentVersionCode) return false
+            if (safeModeAgeMs > bannerTtlMs && !circuitTripped) return false
+            return true
+        }
+
+        return false
+    }
+
+    /**
+     * Pure-JVM classifier detecting unsupported container/parsing errors (e.g. ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED).
+     */
+    fun isUnsupportedMediaError(errorCodeName: String?, throwable: Throwable? = null): Boolean {
+        val upperCode = errorCodeName?.trim()?.uppercase(Locale.US).orEmpty()
+        if (upperCode.startsWith("ERROR_CODE_PARSING_") ||
+            upperCode.contains("CONTAINER_UNSUPPORTED") ||
+            upperCode.contains("MANIFEST_UNSUPPORTED") ||
+            upperCode.contains("UNRECOGNIZED_INPUT_FORMAT")
+        ) {
+            return true
+        }
+        val clsName = throwable?.javaClass?.simpleName.orEmpty().lowercase(Locale.US)
+        val msg = throwable?.message.orEmpty().lowercase(Locale.US)
+        return clsName.contains("unrecognizedinputformat") ||
+            clsName.contains("parserexception") ||
+            msg.contains("error_code_parsing_") ||
+            msg.contains("container_unsupported")
+    }
+
+    /**
      * Fast < 1 ms Incident Fingerprinter.
      */
     fun classifyIncident(
@@ -373,10 +512,14 @@ object EmergencyMedicV2 {
         throwable: Throwable? = null,
         eglErrHex: String = "0x3000",
         glErrHex: String = "0x0",
-        thermalStatus: Int = 0
+        thermalStatus: Int = 0,
+        errorCodeName: String = ""
     ): IncidentCode {
         if (failStage == FailStage.STUDIO_CANARY) {
             return if (throwable is OutOfMemoryError) IncidentCode.STUDIO_OOM else IncidentCode.STUDIO_CODEC
+        }
+        if (isUnsupportedMediaError(errorCodeName, throwable)) {
+            return IncidentCode.MEDIA_UNSUPPORTED
         }
         if (throwable is OutOfMemoryError || failStage == FailStage.BMP_DECODE) {
             return IncidentCode.BMP_03
@@ -618,8 +761,56 @@ object EmergencyMedicV2 {
     }
 
     fun shouldShowPostRescueBanner(context: Context): Boolean {
-        return defaultCoordinator.isBannerPendingWithCooldown() ||
-            SafeModeStateGuard.isSafeModeRecovered(context)
+        val appCtx = context.applicationContext
+        val ackedSeq = WallpaperPrefs.getAckedIncidentSeq(appCtx)
+        val curVc = BuildConfig.VERSION_CODE
+        val breakerTripped = MediaCodecLeaseGuard.isCircuitTripped()
+
+        if (defaultCoordinator.isBannerEligible(ackedSeq, curVc, breakerTripped)) {
+            return true
+        }
+
+        val safeRecovered = SafeModeStateGuard.isSafeModeRecovered(appCtx)
+        if (!safeRecovered) {
+            if (WallpaperPrefs.getSafeModeSeenEpochMs(appCtx) != 0L) {
+                WallpaperPrefs.setSafeModeSeenEpochMs(appCtx, 0L)
+            }
+            return false
+        }
+
+        val recordedVc = WallpaperPrefs.getLastSeenAppVc(appCtx)
+        if (recordedVc != 0 && recordedVc != curVc) {
+            SafeModeStateGuard.dismissSafeModeBanner(appCtx)
+            WallpaperPrefs.setSafeModeSeenEpochMs(appCtx, 0L)
+            return false
+        }
+
+        val nowEpoch = System.currentTimeMillis()
+        var seenEpoch = WallpaperPrefs.getSafeModeSeenEpochMs(appCtx)
+        if (seenEpoch <= 0L) {
+            seenEpoch = nowEpoch
+            WallpaperPrefs.setSafeModeSeenEpochMs(appCtx, seenEpoch)
+        }
+        val safeAgeMs = (nowEpoch - seenEpoch).coerceAtLeast(0L)
+        val showSafe = shouldAutoShowRescueBannerPure(
+            bannerPending = false,
+            incidentSeq = 0L,
+            incidentUpMs = -1L,
+            incidentVc = curVc,
+            ackedIncidentSeq = ackedSeq,
+            currentVersionCode = curVc,
+            nowUpMs = BlackboxV2Store.currentUptimeMs(),
+            lastBannerShownUpMs = -1L,
+            circuitTripped = breakerTripped,
+            safeModeRecovered = true,
+            safeModeRecordedVc = if (recordedVc > 0) recordedVc else curVc,
+            safeModeAgeMs = safeAgeMs
+        )
+        if (!showSafe && safeAgeMs > BANNER_TTL_MS && !breakerTripped) {
+            SafeModeStateGuard.dismissSafeModeBanner(appCtx)
+            WallpaperPrefs.setSafeModeSeenEpochMs(appCtx, 0L)
+        }
+        return showSafe
     }
 
     fun getPostRescueBannerReason(context: Context): String {
@@ -632,10 +823,31 @@ object EmergencyMedicV2 {
         defaultCoordinator.markBannerShown()
     }
 
+    fun acknowledgeRescueBanner(context: Context, reasonEvent: String = "USER_ACK") {
+        val appCtx = context.applicationContext
+        val seqToAck = maxOf(
+            defaultCoordinator.getLatestIncidentSeq(),
+            BlackboxV2Store.getLastSnapshotCached()?.seq ?: 0L,
+            BlackboxV2Store.currentSeq()
+        )
+        if (seqToAck > 0L) {
+            WallpaperPrefs.setAckedIncidentSeq(appCtx, seqToAck)
+        }
+        WallpaperPrefs.setSafeModeSeenEpochMs(appCtx, 0L)
+        defaultCoordinator.dismissBanner()
+        SafeModeStateGuard.dismissSafeModeBanner(appCtx)
+        BlackboxV2Store.recordInfo(appCtx, "MedicV2", "BANNER_ACKED", "by=$reasonEvent seq=$seqToAck")
+    }
+
+    fun notifyRecoveryHealthy(context: Context, event: String = "VIDEO_PLAY_OK") {
+        val appCtx = context.applicationContext
+        acknowledgeRescueBanner(appCtx, event)
+        BlackboxV2Store.recordInfo(appCtx, "MedicV2", event, "recovery_healthy")
+    }
+
     fun dismissPostRescueBanner(context: Context) {
         UiBreadcrumbTracker.record(UiBreadcrumbTracker.UiAction.DISMISS_RESCUE_BANNER)
-        defaultCoordinator.dismissBanner()
-        SafeModeStateGuard.dismissSafeModeBanner(context)
+        acknowledgeRescueBanner(context, "DISMISS_RESCUE_BANNER")
     }
 
     /**
@@ -648,8 +860,7 @@ object EmergencyMedicV2 {
         UiBreadcrumbTracker.record(UiBreadcrumbTracker.UiAction.QUICKFIX_RESET_TIERC)
         val ok = applyTierCSafeFloor25d(appCtx)
         defaultCoordinator.clearEphemeralShed()
-        defaultCoordinator.dismissBanner()
-        SafeModeStateGuard.dismissSafeModeBanner(appCtx)
+        acknowledgeRescueBanner(appCtx, "USER_QUICKFIX_RESET_TIERC")
         MediaCodecLeaseGuard.resetCircuitBreaker()
         MediaCodecLeaseGuard.tryRecoverMemoryPressureIfHealthy(appCtx, forceNow = true)
         BlackboxV2Store.recordInfo(appCtx, "MedicV2", "USER_QUICKFIX_RESET_TIERC", "mode=25d_cyberlab")

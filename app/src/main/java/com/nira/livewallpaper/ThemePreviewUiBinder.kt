@@ -55,6 +55,22 @@ data class PreviewFxSimState(
 
 object ThemePreviewUiBinder {
 
+    /**
+     * Scoped Override NIRA-OVR-2027-V375-HARDENING-01:
+     * Maps raw Lock Clock mode key (`SMART_FIT` / `DEPTH_CLOCK`) to localized display text.
+     */
+    fun formatLockClockModeDisplayLabel(
+        rawMode: String?,
+        smartFitLabel: String,
+        depthClockLabel: String
+    ): String {
+        return if (rawMode.equals(ThemeSetManifest.CLOCK_MODE_DEPTH_CLOCK, ignoreCase = true)) {
+            depthClockLabel
+        } else {
+            smartFitLabel
+        }
+    }
+
     fun showThemePreviewDialog(
         activity: Activity,
         themeSet: ThemeSetManifest,
@@ -254,9 +270,14 @@ object ThemePreviewUiBinder {
                     themeSet.homeScreen.subjectScale.toString()
                 )
             } else {
+                val clockDisplay = formatLockClockModeDisplayLabel(
+                    rawMode = WallpaperPrefs.getLockClockMode(activity),
+                    smartFitLabel = activity.getString(R.string.preview_clock_mode_smart_fit_label),
+                    depthClockLabel = activity.getString(R.string.preview_clock_mode_depth_label)
+                )
                 activity.getString(
                     R.string.preview_lock_caption_format,
-                    WallpaperPrefs.getLockClockMode(activity)
+                    clockDisplay
                 )
             }
             homeAnimator?.cancel()
@@ -503,7 +524,18 @@ object ThemePreviewUiBinder {
             val pct = (WallpaperPrefs.getDepthClockYPct(activity) * 100f).roundToInt()
             yPctLabel.text = activity.getString(R.string.preview_clock_y_format, pct)
             if (!showingHome) {
-                previewModeCaption.text = activity.getString(R.string.preview_lock_caption_format, curMode)
+                val clockDisplay = formatLockClockModeDisplayLabel(
+                    rawMode = curMode,
+                    smartFitLabel = activity.getString(R.string.preview_clock_mode_smart_fit_label),
+                    depthClockLabel = activity.getString(R.string.preview_clock_mode_depth_label)
+                )
+                previewModeCaption.text = activity.getString(R.string.preview_lock_caption_format, clockDisplay)
+            } else {
+                previewModeCaption.text = activity.getString(
+                    R.string.preview_home_caption_format,
+                    themeSet.homeScreen.blurRadius,
+                    themeSet.homeScreen.subjectScale.toString()
+                )
             }
         }
         btnSmartFit.setOnClickListener {

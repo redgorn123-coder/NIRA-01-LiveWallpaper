@@ -79,7 +79,7 @@ import kotlin.math.roundToInt
 class MainActivity : Activity(), SurfaceHolder.Callback {
 
     companion object {
-        private const val APP_VERSION_DISPLAY = "V3.7.4 (VC 40)"
+        private const val APP_VERSION_DISPLAY = "V3.7.5 (VC 41)"
         private const val REQ_IMPORT_PATCH_ZIP = 2101
         private const val REQ_IMPORT_LOCAL_VIDEO = 2102
         private const val REQ_PICK_STUDIO_PHOTO = 2103
@@ -1304,6 +1304,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                         pushDraftToPreviewRenderer()
                         notifyWallpaperLocalReload(immediate = true)
                         refreshAllUi()
+                    },
+                    onBannerAcknowledged = {
+                        refreshSafeModeBanner()
+                        applySafeInsetsToAllViews()
                     }
                 )
             }
@@ -2479,6 +2483,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                         pushDraftToPreviewRenderer()
                         notifyWallpaperLocalReload(immediate = true)
                         refreshAllUi()
+                    },
+                    onBannerAcknowledged = {
+                        refreshSafeModeBanner()
+                        applySafeInsetsToAllViews()
                     }
                 )
             }
@@ -3546,12 +3554,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         WallpaperPrefs.setActiveThemeMode(this, mode)
         WallpaperPrefs.setActiveThemeId(this, draftThemeId)
         WallpaperPrefs.clearActiveCustomStudioIfNonCustomTheme(this, draftThemeId)
+        val isCustomStudioVideo = CustomStudioThemeStore.isCustomStudioThemeId(draftThemeId) &&
+            CustomStudioThemeStore.resolveVideoBgFile(this, draftThemeId) != null
         WallpaperPrefs.clearNonAmoledBrightnessDimCarryOver(
             context = this,
-            forceClearForVideoMode = (mode == WallpaperPrefs.THEME_USER_VIDEO)
+            forceClearForVideoMode = (mode == WallpaperPrefs.THEME_USER_VIDEO || isCustomStudioVideo)
         )
         WallpaperPrefs.setShowCharacterForMode(this, mode, draftShowChar, syncLegacyKey = true)
         WallpaperPrefs.setVideoHudOverlayEnabled(this, draftVideoHud)
+        EmergencyMedicV2.notifyRecoveryHealthy(this, "THEME_APPLIED_OK")
+        refreshSafeModeBanner()
         hasUnappliedThemeDraft = false
         pushDraftToPreviewRenderer()
         armLkgTrialIfRiskyTransition("ApplyThemeToWallpaper")
