@@ -581,7 +581,7 @@ class ModularStageRenderer(
     private fun computeCurrentActiveSamplerCount(): Int {
         if (!isInitialized) return 0
         var count = 0
-        val charActive = localShowCharacter && texChar != 0
+        val charActive = showCharacterLayer && texChar != 0
         if (charActive) {
             if (texChar != 0) count++
             if (texBlink != 0) count++
