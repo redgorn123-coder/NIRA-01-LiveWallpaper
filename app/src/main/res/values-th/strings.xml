@@ -301,15 +301,15 @@
     <string name="store_empty_search">ไม่พบชุดธีมที่ตรงกับคำค้นหา</string>
 
     <!-- ThemePreviewUiBinder -->
-    <string name="preview_lock_caption_default">Lock Scene: คมชัด 100% • ตัวละคร 1.0x • Smart Fit Clock</string>
-    <string name="preview_home_caption_format">Home Scene: Pre-Blur %1$dpx (Dim 0%%) • ตัวละคร %2$sx • วิดเจ็ต &amp; ไอคอน</string>
-    <string name="preview_lock_caption_format">Lock Scene: คมชัด 100%% • ตัวละคร 1.0x • โหมดนาฬิกา %1$s</string>
-    <string name="preview_fx_title">ทดสอบเอฟเฟกต์สดก่อนใช้งาน (Live FX Preview Simulation)</string>
-    <string name="preview_fx_status_default">สถานะจำลอง: DEFAULT (แตะปุ่มด้านล่างเพื่อทดสอบ Charging Surge / Rain / Night AMOLED)</string>
+    <string name="preview_lock_caption_default">หน้าจอล็อก: คมชัด 100% • ตัวละคร 1.0x • นาฬิกาจัดตำแหน่งอัตโนมัติ</string>
+    <string name="preview_home_caption_format">หน้าโฮม: พรีเบลอ %1$dpx (ไม่ดรอปแสง 0%%) • ตัวละคร %2$sx • วิดเจ็ต &amp; ไอคอน</string>
+    <string name="preview_lock_caption_format">หน้าจอล็อก: คมชัด 100%% • ตัวละคร 1.0x • โหมดนาฬิกา %1$s</string>
+    <string name="preview_fx_title">ทดสอบเอฟเฟกต์สดก่อนใช้งาน</string>
+    <string name="preview_fx_status_default">สถานะจำลอง: ค่าเริ่มต้น (แตะปุ่มด้านล่างเพื่อลองเอฟเฟกต์ชาร์จ / ฝนตก / กลางคืน AMOLED)</string>
     <string name="preview_fx_status_format">สถานะจำลอง: %1$s</string>
-    <string name="preview_clock_mode_title">โหมดนาฬิกาหน้าจอล็อก (Smart Fit vs Depth Clock)</string>
-    <string name="preview_clock_smart_fit">Smart Fit (แนะนำ)</string>
-    <string name="preview_clock_depth">Depth Clock (หลังตัวละคร)</string>
+    <string name="preview_clock_mode_title">โหมดนาฬิกาหน้าจอล็อก (จัดตำแหน่งอัตโนมัติ / ซ้อนหลังตัวละคร)</string>
+    <string name="preview_clock_smart_fit">จัดตำแหน่งอัตโนมัติ (แนะนำ)</string>
+    <string name="preview_clock_depth">นาฬิกาซ้อนหลังตัวละคร</string>
     <string name="preview_clock_y_format">ตำแหน่งความสูง Depth Clock: %1$d%% จากขอบบน</string>
     <string name="preview_clock_vivo_guide">วิธีใช้ Depth Clock บน vivo ไม่ให้ซ้อนนาฬิกาเครื่อง (2 ขั้นตอน):\n1) แตะค้างที่หน้าจอล็อก -&gt; เลือกปรับแต่งนาฬิกาเป็นขนาดเล็กสุดหรือซ่อน\n2) เลื่อนแถบความสูงด้านบนให้ตัวเลขอยู่หลังศีรษะ NIRA พอดี (หน้าโฮมซ่อนอัตโนมัติ)</string>
     <string name="preview_btn_apply_now">⚡ ใช้ธีมนี้เลย</string>
@@ -420,30 +420,30 @@
 
     <string name="store_launch_10_title">10 ชุดธีมเปิดตัว (60% Mass • 40% NIRA 2.5D)</string>
     <string name="store_cat_mass">แมส</string>
-    <string name="store_badge_mass">MASS PREMIUM</string>
+    <string name="store_badge_mass">ธีมยอดนิยม</string>
     <string name="store_badge_fanbase">NIRA 2.5D</string>
     <string name="store_price_free">ฟรี</string>
     <string name="store_price_owned">มีแล้ว</string>
     <string name="preview_btn_unlock_price">🔓 ปลดล็อก %1$s</string>
 
-    <string name="billing_hybrid_card_title">🛒 ร้านค้า Hybrid: ซื้อเดี่ยว • Studio Pass • Lifetime Pro</string>
+    <string name="billing_hybrid_card_title">🛒 ร้านค้าแพ็กเกจ: ซื้อเดี่ยว • Studio Pass • Lifetime Pro</string>
     <string name="billing_tier_lifetime">👑 Lifetime Pro Active (ปลดล็อกครบทั้ง 10 ธีม &amp; Smart Dock 3 ทรงตลอดชีพ)</string>
     <string name="billing_no_blackout_guarantee">🛡️ การันตีไร้จอดำ (No-Blackout): แม้ Subscription หมดอายุ วอลเปเปอร์จะไม่ดับดำและไม่ลบวิดีโอส่วนตัว — คง Free Core ใช้งานต่อได้ 100%</string>
-    <string name="billing_btn_verifier_cfg">⚙️ Verifier</string>
+    <string name="billing_btn_verifier_cfg">⚙️ ตรวจใบเสร็จ</string>
     <string name="billing_verifier_worker_ready">ระบบตรวจใบเสร็จ: Cloudflare Worker HTTPS (%1$s)</string>
-    <string name="billing_verifier_fallback_option_a">ระบบตรวจใบเสร็จ: Option A / Sideload No-Op (ยังไม่ได้ตั้งค่า Worker URL)</string>
+    <string name="billing_verifier_fallback_option_a">ระบบตรวจใบเสร็จ: โหมดสำรอง Option A / Sideload (ยังไม่ได้ตั้งค่า Worker URL)</string>
     <string name="billing_verifier_hint">https://your-worker.workers.dev/verify</string>
     <string name="billing_verifier_dialog_title">URL ตัวตรวจใบเสร็จ Cloudflare Worker (HTTPS เท่านั้น)</string>
     <string name="billing_verifier_dialog_msg">ระบุลิงก์ HTTPS ของ Cloudflare Worker สำหรับตรวจใบเสร็จ Google Play (ไทม์เอาต์ 8 วิ, ไม่ฝังคีย์ลับ) เว้นว่างเพื่อใช้ Option A / Sideload</string>
     <string name="billing_verifier_cleared_toast">ล้าง URL แล้ว — ใช้โหมดสำรอง Option A</string>
     <string name="billing_verifier_saved_toast">บันทึกลิงก์ HTTPS Cloudflare Receipt Verifier แล้ว</string>
     <string name="billing_verifier_invalid_toast">ต้องใช้ลิงก์ HTTPS Worker ที่ถูกต้องเท่านั้น (ไม่อนุญาต HTTP)</string>
-    <string name="billing_group_lifetime">👑 LIFETIME PRO (ซื้อขาดตลอดชีพ)</string>
-    <string name="billing_group_pass">✨ NIRA STUDIO PASS (สมาชิกรายเดือน/รายปี)</string>
-    <string name="billing_group_single_packs">💎 SINGLE THEME PACKS (ซื้อแยกแพ็กขาด)</string>
-    <string name="billing_sku_single_t1_title">แพ็กธีมเดี่ยว — Tier 1</string>
+    <string name="billing_group_lifetime">👑 Lifetime Pro (ซื้อขาดตลอดชีพ)</string>
+    <string name="billing_group_pass">✨ NIRA Studio Pass (สมาชิกรายเดือน/รายปี)</string>
+    <string name="billing_group_single_packs">💎 แพ็กธีมเดี่ยว (ซื้อแยกแพ็กขาด)</string>
+    <string name="billing_sku_single_t1_title">แพ็กธีมเดี่ยว — ชุดที่ 1</string>
     <string name="billing_sku_single_t1_sub">ซื้อขาด • ปลดล็อก Carbon, Aurora Prism และ Solar Eclipse</string>
-    <string name="billing_sku_single_t2_title">แพ็กธีมเดี่ยว — Tier 2</string>
+    <string name="billing_sku_single_t2_title">แพ็กธีมเดี่ยว — ชุดที่ 2</string>
     <string name="billing_sku_single_t2_sub">ซื้อขาด • ปลดล็อก Cyber Matrix Pulse และ NIRA Crimson Protocol</string>
     <string name="billing_sku_cyber_neon_title">แพ็ก Cyber Neon v2</string>
     <string name="billing_sku_cyber_neon_sub">ซื้อขาด • ปลดล็อก Cyber Neon v2 + Royal Gold &amp; Orbit Ring</string>
@@ -929,5 +929,10 @@
     <string name="toast_imported_local_video">นำเข้าวิดีโอจากเครื่องแล้ว (%1$s MB • %2$s • พร้อมพรีวิว)</string>
     <string name="toast_import_local_video_failed">นำเข้าวิดีโอจากเครื่องไม่สำเร็จ: %1$s</string>
     <string name="studio_preview_subtitle_format">%1$s • มิกซ์ %2$d/6 เลเยอร์ • เก็บในเครื่องเท่านั้น</string>
+    <!-- V3.7.5 Hardening Patch Localized Copy -->
+    <string name="bbv2_dialog_title">🛠️ วินิจฉัยระบบและกู้คืนฉุกเฉิน</string>
+    <string name="toast_import_local_video_unsupported">ไฟล์วิดีโอไม่รองรับหรือเสียหาย — กรุณาเลือกคลิป .mp4 หรือ .webm มาตรฐาน</string>
+    <string name="preview_clock_mode_smart_fit_label">จัดตำแหน่งอัตโนมัติ</string>
+    <string name="preview_clock_mode_depth_label">นาฬิกาซ้อนหลังตัวละคร</string>
 </resources>
 <!-- EOF_VERIFIED: strings.xml -->

@@ -20,20 +20,20 @@ import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.ViewConfiguration
 import androidx.core.content.ContextCompat
-import java.io.File
 
 /**
- * Native Android Live Wallpaper Service for NIRA 01 — V3.3.1 (VC 15 • Hybrid GL Rescue & Watchdog Edition).
+ * Native Android Live Wallpaper Service for NIRA 01 — V3.7.5 (VC 41 • Unified Single-EGL-Surface & Hardening Edition).
  *
  * - Strictly 100% Offline (Zero-Network / Zero-Cloud-SDK / Zero-PII / Zero-GC render path).
- * - Zero-Uninstall Boot-Loop Rescue: runs SafeModeStateGuard.evaluateAndRescueIfNeeded() in Engine.onCreate().
+ * - Unified Single-EGL-Surface Architecture (`ModularStageRenderer` owns the Engine's `SurfaceHolder` across all modes
+ *   with `PixelFormat.OPAQUE`, eliminating Android 15–17 EGL<->MediaCodec BLASTBufferQueue collisions).
+ * - Zero-Uninstall Cold-Boot Rescue: runs `ProcessBootRescueGate.evaluateColdBootOnly()` in `Engine.onCreate()`.
  * - Device Blast-Radius Containment:
- *   * DirectVideoWallpaperRenderer shares Singleton MediaCodecLeaseGuard ("WallpaperService").
- *   * PowerManager.OnThermalStatusChangedListener (API 29+) downgrades Hybrid GL immediately on SEVERE+.
- *   * Offline Local BlackboxRecorder records engine errors/fallbacks to filesDir/nira_blackbox.jsonl (<= 64 KB).
- * - Preserves 100% V3.3.0 / V3.2.0 / V3.1.2: Material You onComputeColors(), AudioDeviceTrigger (0 BT perms),
- *   Smart Dock 5% battery bucket sync, Dual-Path Exclusive Engine Lifecycle, Piggyback Auto-Clean, Gyro ~30Hz,
- *   Unlock Greeting (3m cooldown), Short-Tap + COMMAND_TAP, 5s BatteryManager polling & RECEIVER_NOT_EXPORTED.
+ *   * Shares Singleton `MediaCodecLeaseGuard` (`HybridGLService` / `PickerGL`) with foreground isolation.
+ *   * `PowerManager.OnThermalStatusChangedListener` (API 29+) applies `EmergencyMedicV2` ephemeral mitigation on SEVERE+.
+ *   * Offline Dual-Blackbox V2 records telemetry to `noBackupFilesDir/nira_blackbox_v2` (<= 64 KB).
+ * - Material You `onComputeColors()` tracks both `primaryArgb` and `darkWallpaperActive` (06:00/22:00 & AMOLED Dim),
+ *   plus AudioDeviceTrigger (0 BT perms), Smart Dock sync, Gyro ~30Hz, Unlock Greeting, and `RECEIVER_NOT_EXPORTED`.
  */
 class NiraWallpaperService : WallpaperService() {
 
@@ -47,7 +47,6 @@ class NiraWallpaperService : WallpaperService() {
 
     private enum class ActiveEnginePath {
         NONE,
-        DIRECT_VIDEO_FAST_PATH,
         GL_STAGE_OR_HYBRID
     }
 
@@ -64,6 +63,7 @@ class NiraWallpaperService : WallpaperService() {
         private var engineLeaseTag: String = "HybridGLService"
         private var lastMaterialYouNotifyMs: Long = 0L
         private var lastNotifiedPrimaryArgb: Int = 0
+        private var lastNotifiedDarkWallpaperActive: Boolean? = null
         private var currentSurfaceHolder: SurfaceHolder? = null
         private var surfW: Int = 1080
         private var surfH: Int = 2400
@@ -223,9 +223,12 @@ class NiraWallpaperService : WallpaperService() {
         private val timeTickReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 if (!engineAlive) return
-                // Zero Screen-Off Wakeup: only refresh Depth Clock & Smart Dock when screen is visible!
-                if (engineVisible && activePath == ActiveEnginePath.GL_STAGE_OR_HYBRID && !isVideoFastPassthroughDesired()) {
-                    stageRenderer?.notifyTimeMinuteTick()
+                // Zero Screen-Off Wakeup: only refresh Depth Clock & Material You dark hint when screen is visible!
+                if (engineVisible) {
+                    maybeNotifyMaterialYouColors(force = false)
+                    if (activePath == ActiveEnginePath.GL_STAGE_OR_HYBRID && !isVideoFastPassthroughDesired()) {
+                        stageRenderer?.notifyTimeMinuteTick()
+                    }
                 }
             }
         }
@@ -521,31 +524,6 @@ class NiraWallpaperService : WallpaperService() {
             super.onDestroy()
         }
 
-        private fun resolveDesiredVideoFile(): File? {
-            if (videoFallbackTriggered || MediaCodecLeaseGuard.isCircuitTripped()) return null
-            val mode = WallpaperPrefs.getActiveThemeMode(applicationContext)
-            val customId = WallpaperPrefs.resolveEffectiveCustomStudioId(
-                overrideActiveThemeId = null,
-                prefActiveThemeId = WallpaperPrefs.getActiveThemeId(applicationContext),
-                prefCustomStudioId = WallpaperPrefs.getActiveCustomStudioId(applicationContext),
-                prefActiveThemeSetId = WallpaperPrefs.getActiveThemeSetId(applicationContext)
-            )
-            val customVideo = if (CustomStudioThemeStore.isCustomStudioThemeId(customId)) {
-                CustomStudioThemeStore.resolveVideoBgFile(applicationContext, customId)
-            } else {
-                null
-            }
-            if (customVideo != null) return customVideo
-            val rel = WallpaperPrefs.resolveActiveVideoRelPath(
-                themeMode = mode,
-                effectiveCustomStudioId = customId,
-                customStudioHasVideo = false,
-                localVideoRelPath = WallpaperPrefs.getLocalVideoPath(applicationContext)
-            )
-            if (rel.isEmpty()) return null
-            return PatchAssetResolver.resolveLocalFile(applicationContext, rel)
-        }
-
         private fun isVideoFastPassthroughDesired(): Boolean {
             val mode = WallpaperPrefs.getActiveThemeMode(applicationContext)
             if (mode != WallpaperPrefs.THEME_USER_VIDEO) return false
@@ -764,9 +742,14 @@ class NiraWallpaperService : WallpaperService() {
                 batteryPercent,
                 batteryCharging
             )
-            if (!force && primaryArgb == lastNotifiedPrimaryArgb) return
+            val nightActive = NightModeScheduler.evaluateNightState(applicationContext).isNightActive
+            val darkWallpaperActive = nightActive || WallpaperPrefs.isAmoledDimEnabled(applicationContext)
+            val colorUnchanged = (primaryArgb == lastNotifiedPrimaryArgb) &&
+                (darkWallpaperActive == lastNotifiedDarkWallpaperActive)
+            if (!force && colorUnchanged) return
             if (!force && (now - lastMaterialYouNotifyMs) < 2000L) return
             lastNotifiedPrimaryArgb = primaryArgb
+            lastNotifiedDarkWallpaperActive = darkWallpaperActive
             lastMaterialYouNotifyMs = now
             try {
                 notifyColorsChanged()

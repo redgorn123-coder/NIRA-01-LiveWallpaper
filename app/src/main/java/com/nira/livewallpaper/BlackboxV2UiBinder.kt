@@ -55,7 +55,8 @@ object BlackboxV2UiBinder {
         enginePath: String,
         fpsMode: String,
         dispMaxHz: Int,
-        onTierCResetDone: () -> Unit
+        onTierCResetDone: () -> Unit,
+        onBannerAcknowledged: (() -> Unit)? = null
     ) {
         UiBreadcrumbTracker.record(UiBreadcrumbTracker.UiAction.OPEN_ISSUE_V2)
         val density = activity.resources.displayMetrics.density
@@ -110,6 +111,7 @@ object BlackboxV2UiBinder {
                     activity.getString(R.string.bbv2_toast_reset_ok),
                     Toast.LENGTH_LONG
                 ).show()
+                onBannerAcknowledged?.invoke()
                 onTierCResetDone()
             } else {
                 Toast.makeText(activity, activity.getString(R.string.bbv2_toast_reset_err), Toast.LENGTH_SHORT).show()
@@ -187,7 +189,8 @@ object BlackboxV2UiBinder {
                     userNote = cleanNote,
                     enginePath = enginePath,
                     fpsMode = fpsMode,
-                    dispMaxHz = dispMaxHz
+                    dispMaxHz = dispMaxHz,
+                    filterCurrentVersionCodeOnly = true
                 )
                 previewBox.visibility = View.VISIBLE
             }
@@ -198,7 +201,7 @@ object BlackboxV2UiBinder {
         rootScroll.addView(bodyLayout)
 
         val dlg = AlertDialog.Builder(activity)
-            .setTitle("🛠️ Dual-Blackbox V2 & Emergency Medic")
+            .setTitle(activity.getString(R.string.bbv2_dialog_title))
             .setView(rootScroll)
             .setNeutralButton(activity.getString(R.string.bbv2_btn_copy_share), null)
             .setNegativeButton(activity.getString(R.string.common_close), null)
@@ -237,7 +240,8 @@ object BlackboxV2UiBinder {
                     userNote = safeNote,
                     enginePath = enginePath,
                     fpsMode = fpsMode,
-                    dispMaxHz = dispMaxHz
+                    dispMaxHz = dispMaxHz,
+                    filterCurrentVersionCodeOnly = true
                 )
                 val sent = CrashTelemetry.submitOptInUserIssueReport(
                     context = activity,
@@ -250,6 +254,8 @@ object BlackboxV2UiBinder {
                 )
                 if (sent) {
                     lastSentUptimeMs = now
+                    EmergencyMedicV2.acknowledgeRescueBanner(activity, "OPT_IN_BRIEF_SENT")
+                    onBannerAcknowledged?.invoke()
                     BlackboxV2Store.recordInfo(activity, "IssueV2", "OPT_IN_BRIEF_SENT", "cat=$selectedKey")
                     Toast.makeText(
                         activity,
@@ -274,8 +280,11 @@ object BlackboxV2UiBinder {
                     userNote = safeNote,
                     enginePath = enginePath,
                     fpsMode = fpsMode,
-                    dispMaxHz = dispMaxHz
+                    dispMaxHz = dispMaxHz,
+                    filterCurrentVersionCodeOnly = true
                 )
+                EmergencyMedicV2.acknowledgeRescueBanner(activity, "COPY_SHARE_BRIEF")
+                onBannerAcknowledged?.invoke()
                 copyAndShareOffline(activity, briefPayload)
                 dlg.dismiss()
             }

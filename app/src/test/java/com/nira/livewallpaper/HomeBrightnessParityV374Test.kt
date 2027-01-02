@@ -278,13 +278,21 @@ class HomeBrightnessParityV374Test {
     @Test
     fun gateD_versionAlignment_localOnlySchemaKey_andEofIntegrity() {
         val gradleSrc = resolveAppFile("build.gradle.kts").readText(Charsets.UTF_8)
-        assertTrue("app/build.gradle.kts must set versionCode = 40", gradleSrc.contains("versionCode = 40"))
-        assertTrue("app/build.gradle.kts must set versionName = \"3.7.4\"", gradleSrc.contains("versionName = \"3.7.4\""))
+        val vcMatch = Regex("""versionCode\s*=\s*(\d+)""").find(gradleSrc)
+        val vcVal = vcMatch?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        assertTrue("app/build.gradle.kts versionCode must be >= 40 (got $vcVal)", vcVal >= 40)
+        val vnMatch = Regex("versionName\\s*=\\s*\"(\\d+)\\.(\\d+)\\.(\\d+)\"").find(gradleSrc)
+        assertTrue("app/build.gradle.kts must declare semantic versionName", vnMatch != null)
+        val vMajor = vnMatch!!.groupValues[1].toInt()
+        val vMinor = vnMatch.groupValues[2].toInt()
+        val vPatch = vnMatch.groupValues[3].toInt()
+        val semVerAtLeast374 = (vMajor > 3) || (vMajor == 3 && vMinor > 7) || (vMajor == 3 && vMinor == 7 && vPatch >= 4)
+        assertTrue("app/build.gradle.kts versionName must be >= 3.7.4 (got $vMajor.$vMinor.$vPatch)", semVerAtLeast374)
 
         val mainActSrc = resolveAppFile("src/main/java/com/nira/livewallpaper/MainActivity.kt").readText(Charsets.UTF_8)
         assertTrue(
-            "MainActivity must set APP_VERSION_DISPLAY = \"V3.7.4 (VC 40)\"",
-            mainActSrc.contains("APP_VERSION_DISPLAY = \"V3.7.4 (VC 40)\"")
+            "MainActivity must set APP_VERSION_DISPLAY = \"V$vMajor.$vMinor.$vPatch (VC $vcVal)\"",
+            mainActSrc.contains("APP_VERSION_DISPLAY = \"V$vMajor.$vMinor.$vPatch (VC $vcVal)\"")
         )
         assertTrue(
             "MainActivity must clear orphaned AMOLED dim carry-over on theme apply",
@@ -293,8 +301,8 @@ class HomeBrightnessParityV374Test {
 
         val prefsSrc = resolveAppFile("src/main/java/com/nira/livewallpaper/WallpaperPrefs.kt").readText(Charsets.UTF_8)
         assertTrue(
-            "WallpaperPrefs must set DEFAULT_PATCH_VERSION = \"Bundled V3.7.4\"",
-            prefsSrc.contains("DEFAULT_PATCH_VERSION = \"Bundled V3.7.4\"")
+            "WallpaperPrefs must set DEFAULT_PATCH_VERSION = \"Bundled V$vMajor.$vMinor.$vPatch\"",
+            prefsSrc.contains("DEFAULT_PATCH_VERSION = \"Bundled V$vMajor.$vMinor.$vPatch\"")
         )
         assertTrue("WallpaperPrefs must migrate Bundled V3.7.3", prefsSrc.contains("\"Bundled V3.7.3\""))
         assertTrue(

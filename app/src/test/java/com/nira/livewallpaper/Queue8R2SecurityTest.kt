@@ -173,6 +173,10 @@ class Queue8R2SecurityTest {
         out[9] = ((declaredLength ushr 8) and 0xFF).toByte()
         out[10] = ((declaredLength ushr 16) and 0xFF).toByte()
         out[11] = ((declaredLength ushr 24) and 0xFF).toByte()
+        // First chunk header: length = 4 (4-byte aligned, >= 2), type = 0x4E4F534A ("JSON"), payload = "{}  "
+        out[12] = 0x04; out[13] = 0x00; out[14] = 0x00; out[15] = 0x00
+        out[16] = 0x4A; out[17] = 0x53; out[18] = 0x4F; out[19] = 0x4E
+        out[20] = 0x7B; out[21] = 0x7D; out[22] = 0x20; out[23] = 0x20
         return out
     }
 
@@ -475,6 +479,7 @@ class Queue8R2SecurityTest {
             val validMp4 = buildMinimalMp4Bytes(brand = "mp42", totalSize = 128)
             val validSha = AssetSecurityValidator.bytesToHexLower(AssetSecurityValidator.computeSha256Bytes(validMp4))
             val validUrl = "https://cdn.example.com/nira-01/wallpapers/cyber_rain_01/media_v1.mp4"
+            val testAllowedHosts = AssetSecurityValidator.DEFAULT_R2_ALLOWED_HOSTS + setOf("cdn.example.com")
 
             // 1. Valid MP4 passes all 7 gates & swaps atomically into nira_vault/wallpapers/cyber_rain_01/media_v1.mp4
             val okRes = AssetSecurityValidator.validateAndInstallDirectVideoMp4Atomic(
@@ -484,7 +489,8 @@ class Queue8R2SecurityTest {
                 mediaFileName = "media_v1.mp4",
                 sourceUrl = validUrl,
                 mp4Bytes = validMp4,
-                expectedSha256Hex = validSha
+                expectedSha256Hex = validSha,
+                allowedHosts = testAllowedHosts
             )
             assertTrue("Valid DIRECT_VIDEO_MP4 must pass all 7 gates: ${okRes.detail}", okRes.allowed)
             assertEquals(0, okRes.failedGate)
@@ -494,14 +500,14 @@ class Queue8R2SecurityTest {
 
             // 2. Reject invalid wallId traversal (Gate 1)
             val badWall = AssetSecurityValidator.validateAndInstallDirectVideoMp4Atomic(
-                vaultRoot, stagingRoot, "../videos", "media_v1.mp4", validUrl, validMp4, validSha
+                vaultRoot, stagingRoot, "../videos", "media_v1.mp4", validUrl, validMp4, validSha, testAllowedHosts
             )
             assertFalse(badWall.allowed)
             assertEquals(1, badWall.failedGate)
 
             // 3. Reject non-media_vN.mp4 filename (Gate 1)
             val badName = AssetSecurityValidator.validateAndInstallDirectVideoMp4Atomic(
-                vaultRoot, stagingRoot, "cyber_rain_01", "evil.sh", validUrl, validMp4, validSha
+                vaultRoot, stagingRoot, "cyber_rain_01", "evil.sh", validUrl, validMp4, validSha, testAllowedHosts
             )
             assertFalse(badName.allowed)
             assertEquals(1, badName.failedGate)
@@ -509,14 +515,14 @@ class Queue8R2SecurityTest {
             // 4. Reject http:// and non-allowlisted host (Gate 2)
             val httpRes = AssetSecurityValidator.validateAndInstallDirectVideoMp4Atomic(
                 vaultRoot, stagingRoot, "cyber_rain_02", "media_v1.mp4",
-                "http://cdn.example.com/media_v1.mp4", validMp4, validSha
+                "http://cdn.example.com/media_v1.mp4", validMp4, validSha, testAllowedHosts
             )
             assertFalse(httpRes.allowed)
             assertEquals(2, httpRes.failedGate)
 
             val badHostRes = AssetSecurityValidator.validateAndInstallDirectVideoMp4Atomic(
                 vaultRoot, stagingRoot, "cyber_rain_02", "media_v1.mp4",
-                "https://untrusted-host.invalid/media_v1.mp4", validMp4, validSha
+                "https://untrusted-host.invalid/media_v1.mp4", validMp4, validSha, testAllowedHosts
             )
             assertFalse(badHostRes.allowed)
             assertEquals(2, badHostRes.failedGate)
@@ -525,14 +531,14 @@ class Queue8R2SecurityTest {
             val oversized = ByteArray((AssetSecurityValidator.MAX_DIRECT_VIDEO_BYTES + 1L).toInt())
             val oversizeSha = AssetSecurityValidator.bytesToHexLower(AssetSecurityValidator.computeSha256Bytes(oversized))
             val oversizeRes = AssetSecurityValidator.validateAndInstallDirectVideoMp4Atomic(
-                vaultRoot, stagingRoot, "cyber_rain_03", "media_v1.mp4", validUrl, oversized, oversizeSha
+                vaultRoot, stagingRoot, "cyber_rain_03", "media_v1.mp4", validUrl, oversized, oversizeSha, testAllowedHosts
             )
             assertFalse(oversizeRes.allowed)
             assertEquals(3, oversizeRes.failedGate)
 
             // 6. Reject bad SHA-256 (Gate 4)
             val badShaRes = AssetSecurityValidator.validateAndInstallDirectVideoMp4Atomic(
-                vaultRoot, stagingRoot, "cyber_rain_04", "media_v1.mp4", validUrl, validMp4, "f".repeat(64)
+                vaultRoot, stagingRoot, "cyber_rain_04", "media_v1.mp4", validUrl, validMp4, "f".repeat(64), testAllowedHosts
             )
             assertFalse(badShaRes.allowed)
             assertEquals(4, badShaRes.failedGate)
@@ -541,7 +547,7 @@ class Queue8R2SecurityTest {
             val spoofText = "THIS IS PLAIN TEXT DISGUISED AS MP4".toByteArray(Charsets.UTF_8)
             val spoofTextSha = AssetSecurityValidator.bytesToHexLower(AssetSecurityValidator.computeSha256Bytes(spoofText))
             val spoofTextRes = AssetSecurityValidator.validateAndInstallDirectVideoMp4Atomic(
-                vaultRoot, stagingRoot, "cyber_rain_05", "media_v1.mp4", validUrl, spoofText, spoofTextSha
+                vaultRoot, stagingRoot, "cyber_rain_05", "media_v1.mp4", validUrl, spoofText, spoofTextSha, testAllowedHosts
             )
             assertFalse(spoofTextRes.allowed)
             assertEquals(5, spoofTextRes.failedGate)
@@ -549,7 +555,7 @@ class Queue8R2SecurityTest {
             val spoofElf = byteArrayOf(0x7F, 0x45, 0x4C, 0x46, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6F, 0x6D, 0, 0, 0, 0)
             val spoofElfSha = AssetSecurityValidator.bytesToHexLower(AssetSecurityValidator.computeSha256Bytes(spoofElf))
             val spoofElfRes = AssetSecurityValidator.validateAndInstallDirectVideoMp4Atomic(
-                vaultRoot, stagingRoot, "cyber_rain_06", "media_v1.mp4", validUrl, spoofElf, spoofElfSha
+                vaultRoot, stagingRoot, "cyber_rain_06", "media_v1.mp4", validUrl, spoofElf, spoofElfSha, testAllowedHosts
             )
             assertFalse(spoofElfRes.allowed)
             assertEquals(5, spoofElfRes.failedGate)

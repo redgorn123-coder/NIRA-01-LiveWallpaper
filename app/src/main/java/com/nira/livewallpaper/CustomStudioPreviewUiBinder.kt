@@ -400,9 +400,14 @@ object CustomStudioPreviewUiBinder {
                     themeSet.homeScreen.subjectScale.toString()
                 )
             } else {
+                val clockDisplay = ThemePreviewUiBinder.formatLockClockModeDisplayLabel(
+                    rawMode = WallpaperPrefs.getLockClockMode(activity),
+                    smartFitLabel = activity.getString(R.string.preview_clock_mode_smart_fit_label),
+                    depthClockLabel = activity.getString(R.string.preview_clock_mode_depth_label)
+                )
                 activity.getString(
                     R.string.preview_lock_caption_format,
-                    WallpaperPrefs.getLockClockMode(activity)
+                    clockDisplay
                 )
             }
             homeAnimator?.cancel()
@@ -502,7 +507,18 @@ object CustomStudioPreviewUiBinder {
             val pct = (WallpaperPrefs.getDepthClockYPct(activity) * 100f).roundToInt()
             yPctLabel.text = activity.getString(R.string.preview_clock_y_format, pct)
             if (!showingHome) {
-                previewModeCaption.text = activity.getString(R.string.preview_lock_caption_format, curMode)
+                val clockDisplay = ThemePreviewUiBinder.formatLockClockModeDisplayLabel(
+                    rawMode = curMode,
+                    smartFitLabel = activity.getString(R.string.preview_clock_mode_smart_fit_label),
+                    depthClockLabel = activity.getString(R.string.preview_clock_mode_depth_label)
+                )
+                previewModeCaption.text = activity.getString(R.string.preview_lock_caption_format, clockDisplay)
+            } else {
+                previewModeCaption.text = activity.getString(
+                    R.string.preview_home_caption_format,
+                    themeSet.homeScreen.blurRadius,
+                    themeSet.homeScreen.subjectScale.toString()
+                )
             }
             rebuildLockPreviewBitmap()
         }
