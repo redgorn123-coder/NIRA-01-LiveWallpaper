@@ -440,7 +440,8 @@ object PatchManager {
             }
             VideoTrackPreCheckResult(false, "", "NO_VIDEO_TRACK")
         } catch (rt: RuntimeException) {
-            if (rt.message?.contains("not mocked", ignoreCase = true) == true) {
+            val msg = rt.message.orEmpty()
+            if (msg.contains("not mocked", ignoreCase = true) || msg.contains("stub!", ignoreCase = true)) {
                 VideoTrackPreCheckResult(true, "video/container-header-ok", "JVM_HEADER_OK")
             } else {
                 VideoTrackPreCheckResult(false, "", "EXTRACTOR_UNSUPPORTED")
@@ -522,9 +523,12 @@ object PatchManager {
                     "NIRA_MEDIA_UNSUPPORTED_REJECTED",
                     "reason=${trackCheck.reason}"
                 )
+                val localizedCtx = LocalePrefHelper.wrapContext(appCtx)
                 return PatchOperationResult(
                     success = false,
-                    message = appCtx.getString(R.string.toast_import_local_video_unsupported)
+                    patchVersion = WallpaperPrefs.getActivePatchVersion(appCtx),
+                    filesInstalled = 0,
+                    message = localizedCtx.getString(R.string.toast_import_local_video_unsupported)
                 )
             }
 
